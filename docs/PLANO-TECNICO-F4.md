@@ -90,7 +90,13 @@ Regras: a categoria e as contas precisam existir no login (a prévia aponta as q
 
 São 14 sessões, dentro das 15 horas previstas.
 
-## Decisões em aberto (para o usuário, na sessão 2)
+## Decisões do usuário (30/11/2026)
+
+1. **Data de início:** 01/01/2026. O saldo inicial de cada conta é o saldo de fechamento de 31/12/2025, com data 01/01/2026 (o app soma os movimentos a partir dessa data).
+2. **Lançamentos futuros:** não entram. A importação vai só até a data da importação; dali em diante o usuário lança um a um no app, no dia em que pagar ou receber.
+3. **Contas:** as mesmas da planilha, com os mesmos nomes (o usuário informa a lista).
+
+## Decisões em aberto (para o usuário, na sessão 2) — respondidas acima
 
 1. **Data de início:** começar em 01/01/2026 (recomendado) ou noutra data em que a planilha tenha saldos confiáveis.
 2. **Lançamentos futuros da planilha** (vencimentos de dezembro de 2026 em diante): importar como em aberto (recomendado) ou só até hoje.
