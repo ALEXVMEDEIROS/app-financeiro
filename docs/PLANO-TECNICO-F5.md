@@ -56,7 +56,7 @@ A **homologação vem primeiro**. Desde a F4 o site tem dados reais, e o resto d
 | Migrações | Toda mudança no banco vai primeiro para homologação (`db push` no projeto de teste) e só depois para o oficial | Mesmo caminho para o código e para o banco |
 | E-mail | Resend (plano gratuito: 3.000 e-mails por mês e 100 por dia), com os registros de verificação no registro.br; o Supabase envia por ele (SMTP próprio) | Gratuito na escala do beta, entrega confiável com o domínio verificado |
 | Boas-vindas | Guardar `boas_vindas_em` no perfil; o painel leva à tela de boas-vindas enquanto ela estiver vazia | Aparece só uma vez e pode ser refeita pelo menu |
-| Excluir conta | Feita no servidor com a chave secreta do Supabase, que fica só nas variáveis da Vercel; apaga o usuário, e o banco apaga em cascata todos os dados dele | Nenhum resto fica no banco; a chave nunca passa pelo navegador nem pelo chat |
+| Excluir conta | Em dois tempos (decisão do dono). (1) O pedido grava `exclusao_pedida_em` no perfil; com essa data preenchida, o app mostra só a tela "Sua conta será excluída em X dias", com o botão "Cancelar exclusão", e envia um e-mail de aviso. (2) Uma tarefa diária no próprio banco (`pg_cron`, disponível no plano gratuito) apaga os usuários com pedido de mais de 30 dias, e o banco apaga em cascata todos os dados deles | Prazo para desistir; nenhum resto fica no banco depois; a exclusão não depende de chave secreta no site |
 | Exportar dados | Um arquivo `.zip` com um CSV por tabela (contas, lançamentos, pessoas, plano de contas, bens) | Formato que abre no Excel; atende a portabilidade da LGPD |
 | Termos | Texto-base escrito pelo Claude a partir do que o app faz de verdade (dados guardados, onde ficam, por quanto tempo), para o advogado revisar; versão e data do aceite guardadas no perfil | Advogado revisa em vez de começar do zero; o aceite fica comprovado |
 | Login com Google | Provedor Google do Supabase; o dono cria o projeto e a credencial no Google Cloud (escopos só de nome e e-mail, sem revisão do Google) | Gratuito; os escopos básicos não exigem verificação |
@@ -64,7 +64,8 @@ A **homologação vem primeiro**. Desde a F4 o site tem dados reais, e o resto d
 
 ## Mudanças no banco
 
-- `perfis`: colunas `boas_vindas_em`, `termos_versao` e `termos_aceitos_em`.
+- `perfis`: colunas `boas_vindas_em`, `termos_versao`, `termos_aceitos_em` e `exclusao_pedida_em`.
+- Função de exclusão definitiva (só a tarefa diária pode executar) e agendamento diário no `pg_cron`.
 - `lancamentos`: coluna `importacao_id` e tabela `importacoes` (como no plano da F4).
 - Função de exportação dos dados do próprio usuário, com a proteção por usuário de sempre.
 - Nada muda nas funções de relatório.
@@ -88,25 +89,26 @@ A **homologação vem primeiro**. Desde a F4 o site tem dados reais, e o resto d
 | 13 | Exportar CSV | Botão no Resultado do ano |
 | 14 | Login com Google | Credencial no Google Cloud (dono) e botão no cadastro e no login |
 | 15 | Meus dados (1) | Exportar meus dados (.zip com CSVs) |
-| 16 | Meus dados (2) | Excluir minha conta, testada em homologação com um login descartável |
-| 17 | Termos (1) | Texto-base dos termos e da privacidade para o advogado |
-| 18 | Termos (2) | Páginas, aceite no cadastro, versão guardada |
-| 19 | Segurança (1) | Alertas do Supabase, proteção por usuário com 2 logins, chaves |
-| 20 | Segurança (2) | Cabeçalhos, limites de tentativa, dependências |
-| 21 | Ensaio do beta | 1 ou 2 testadores fazem o caminho sozinho; ajustes |
-| 22 | Revisão da F5 | Conferir o critério de pronto e preparar o convite do beta |
-| 23–24 | Folga | Ajustes do ensaio ou da revisão do advogado |
+| 16 | Meus dados (2) | Pedido de exclusão: conta bloqueada, tela "será excluída em X dias", cancelar exclusão, e-mail de aviso |
+| 17 | Meus dados (3) | Exclusão definitiva depois de 30 dias (tarefa diária no banco), testada em homologação com um login descartável e a data adiantada |
+| 18 | Termos (1) | Texto-base dos termos e da privacidade para o advogado |
+| 19 | Termos (2) | Páginas, aceite no cadastro, versão guardada |
+| 20 | Segurança (1) | Alertas do Supabase, proteção por usuário com 2 logins, chaves |
+| 21 | Segurança (2) | Cabeçalhos, limites de tentativa, dependências |
+| 22 | Ensaio do beta | 1 ou 2 testadores fazem o caminho sozinho; ajustes |
+| 23 | Revisão da F5 | Conferir o critério de pronto e preparar o convite do beta |
+| 24 | Folga | Ajustes do ensaio ou da revisão do advogado |
 
-São 22 sessões e 2 de folga, dentro das 25 horas previstas.
+São 23 sessões e 1 de folga, dentro das 25 horas previstas (a exclusão com prazo de 30 dias usou uma das folgas).
 
-## Decisões em aberto (para o usuário)
+## Decisões do usuário (30/11/2026)
 
-1. **Serviço de e-mail:** Resend (recomendado, gratuito até 3.000 por mês) ou outro. A conta é criada por você.
-2. **Login com Google no beta:** sim (recomendado; você cria a credencial no Google Cloud, cerca de 15 minutos guiados) ou deixar para a F7.
-3. **Termos e privacidade:** o Claude escreve o texto-base e o seu advogado revisa (recomendado), ou o advogado escreve do zero. Quem é o advogado e qual o prazo dele.
-4. **Excluir conta:** apagar na hora, depois da confirmação (recomendado, e a exportação é oferecida antes), ou com 30 dias para desistir.
-5. **Página de apresentação:** mostrar ou não um preço futuro ("gratuito durante o beta" já basta, recomendado).
-6. **Nome em inglês:** se for trocar antes do beta, a troca entra aqui (cerca de 1 sessão); senão fica para antes da F7.
+1. **Serviço de e-mail:** Resend. A conta é criada pelo dono.
+2. **Login com Google:** entra no beta. O dono cria a credencial no Google Cloud, com passo a passo.
+3. **Termos e privacidade:** o Claude escreve o texto-base, e o advogado do dono revisa (nome e prazo a combinar).
+4. **Excluir conta:** **com 30 dias para desistir.** No pedido, a conta fica bloqueada. Se a pessoa entrar de novo nesse prazo, vê "Sua conta será excluída em X dias" e pode cancelar; tudo volta como estava. Passados 30 dias, tudo é apagado de vez. A exportação dos dados é oferecida antes do pedido.
+5. **Página de apresentação:** só "gratuito durante o beta", sem preço futuro.
+6. **Nome em inglês:** fica para antes da F7, sem troca na F5.
 
 ## Pontos de atenção
 
