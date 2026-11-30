@@ -2,6 +2,8 @@
 
 Sobra Vida · escrito em 27/11/2026 · fontes: documento de produto, as notas da fase e o que as fases F1 a F3 deixaram pronto.
 
+> **F4 concluída em 30/11/2026, em 4 sessões.** A pedido do dono, a planilha foi carregada direto no banco do login novo, no lugar da tela de importação: 38 contas, 2.020 lançamentos e 473 pessoas. A DRE bateu centavo a centavo, nos 11 meses e nas 41 categorias presentes nos dois lados. A diferença com a aba "DRE Detalhado" é erro da planilha: ela não soma 16 categorias renomeadas ou criadas depois. A tela de importação, o modelo CSV e o "Exportar CSV" (sessões 5 a 7 e 11 abaixo) passaram para a F5, pensando nos clientes. O resto deste documento é o plano original.
+
 ## Objetivo e critério de pronto
 
 A F4 coloca o Sobra Vida à prova com dados reais: os lançamentos de 2026 da planilha do dono entram num **login novo** (conta privada) e o relatório Resultado do ano é comparado com a planilha.
