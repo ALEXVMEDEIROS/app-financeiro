@@ -256,6 +256,7 @@ const AVISOS: Record<string, string> = {
   desfeito: "Pagamento desfeito: o lançamento voltou a ficar em aberto.",
   editado: "Alterações salvas.",
   excluido: "Lançamento excluído.",
+  "email-trocado": "E-mail confirmado: a partir de agora, entre com o e-mail novo.",
 };
 
 async function Aviso({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
