@@ -20,6 +20,11 @@ const ITENS = [
     texto: "Trazer lançamentos de uma planilha (arquivo CSV), com conferência linha a linha.",
   },
   {
+    href: "/configuracoes/meus-dados",
+    titulo: "Meus dados",
+    texto: "Baixar uma cópia de todos os seus dados (arquivo .zip com planilhas).",
+  },
+  {
     href: "/boas-vindas",
     titulo: "Primeiros passos",
     texto: "Rever o guia de começo: primeira conta, plano de contas e primeiro lançamento.",
