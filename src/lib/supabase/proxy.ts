@@ -6,7 +6,9 @@ import type { Database } from "./tipos";
 // nova nasce protegida, mesmo que ninguém se lembre de incluí-la aqui.
 // (A checagem no layout da área logada não basta: páginas sem dados podem ser
 // entregues antes dela rodar.)
-const ROTAS_PUBLICAS = ["/", "/cadastrar", "/entrar", "/recuperar-senha", "/auth"];
+const ROTAS_PUBLICAS = [
+  "/", "/cadastrar", "/entrar", "/recuperar-senha", "/auth", "/diagnostico", "/robots.txt", "/sitemap.xml",
+];
 
 function exigeLogin(caminho: string) {
   return !ROTAS_PUBLICAS.some((p) =>

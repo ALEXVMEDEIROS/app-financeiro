@@ -1,13 +1,42 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
-import { connection } from "next/server";
+
+const DESCRICAO =
+  "Controle financeiro pessoal com a lógica de uma empresa: quanto sobrou no mês, o que vence, o saldo de cada conta e o resultado do ano. Para profissionais liberais e autônomos. Gratuito durante o beta.";
 
 export const metadata: Metadata = {
   title: "Sobra Vida · Finanças em ordem. Sobra mais vida.",
-  description:
-    "Controle financeiro pessoal com a lógica de uma empresa: quanto sobrou no mês, o que vence, o saldo de cada conta e o resultado do ano. Para profissionais liberais e autônomos. Gratuito durante o beta.",
+  description: DESCRICAO,
+  alternates: { canonical: "/" },
+  // O openGraph da página substitui o do layout inteiro, por isso repete imagem, idioma e nome.
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Sobra Vida",
+    title: "Sobra Vida · Finanças em ordem. Sobra mais vida.",
+    description: DESCRICAO,
+    url: "/",
+    images: [{ url: "/telas/painel-computador.png", width: 1920, height: 1200, alt: "Painel do Sobra Vida com dados fictícios" }],
+  },
 };
+
+// Imagens das telas: tiradas do login de demonstração da homologação, com dados
+// 100% fictícios (nunca do login real). Arquivos em public/telas/.
+const TELAS = [
+  {
+    src: "/telas/lancamentos-celular.png", largura: 780, altura: 1688, celular: true,
+    titulo: "Lançamentos do mês", texto: "O que está em aberto, o que atrasou e o resultado do mês, no celular.",
+  },
+  {
+    src: "/telas/resultado-computador.png", largura: 1920, altura: 1200, celular: false,
+    titulo: "Resultado do ano", texto: "Receitas e despesas por grupo, mês a mês. Toque numa linha para abrir as categorias.",
+  },
+  {
+    src: "/telas/fluxo-computador.png", largura: 1920, altura: 1200, celular: false,
+    titulo: "Fluxo de caixa", texto: "O saldo dia a dia, com o que já aconteceu e o que está previsto.",
+  },
+];
 
 // Página de apresentação (pública): é a porta de entrada de quem ainda não tem conta.
 // Quem já está logado e clica em "Entrar" é levado para dentro do app pelo proxy.
@@ -65,33 +94,6 @@ const PASSOS = [
   { titulo: "Lance o dia a dia", texto: "Pagou ou recebeu? Registre em segundos, inclusive parcelado." },
 ];
 
-// Diagnóstico técnico: confirma que o site alcança o banco de dados.
-// Vai para /diagnostico na próxima sessão (F5, sessão 7).
-async function StatusBanco() {
-  await connection();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  let ok = false;
-  if (url && key) {
-    try {
-      const r = await fetch(`${url.trim()}/auth/v1/settings`, {
-        headers: { apikey: key.trim() },
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      });
-      ok = r.ok;
-    } catch {
-      ok = false;
-    }
-  }
-  return (
-    <span className="flex items-center gap-2">
-      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${ok ? "bg-pos" : "bg-neg"}`} aria-hidden="true" />
-      {ok ? "Sistema no ar" : "Sistema com instabilidade"}
-    </span>
-  );
-}
-
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
@@ -130,6 +132,28 @@ export default function Home() {
               Já tenho conta
             </Link>
           </div>
+
+          {/* Painel no computador com o celular à frente; no celular, só a imagem do celular. */}
+          <div className="relative mt-6 sm:pb-10 sm:pr-16">
+            <Image
+              src="/telas/painel-computador.png"
+              alt="Painel do Sobra Vida no computador: saldo de hoje, previsto para o fim do mês e contas a pagar e a receber"
+              width={1920}
+              height={1200}
+              priority
+              sizes="(min-width: 1024px) 900px, 90vw"
+              className="hidden rounded-xl border border-line shadow-lg sm:block"
+            />
+            <Image
+              src="/telas/painel-celular.png"
+              alt="Painel do Sobra Vida no celular"
+              width={780}
+              height={1688}
+              priority
+              sizes="(min-width: 640px) 220px, 70vw"
+              className="mx-auto w-64 rounded-[1.75rem] border-4 border-fg/80 shadow-xl sm:absolute sm:bottom-0 sm:right-0 sm:mx-0 sm:w-52 lg:w-60"
+            />
+          </div>
         </section>
 
         <section className="border-t border-line bg-surface" aria-labelledby="para-quem">
@@ -164,7 +188,43 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line bg-surface" aria-labelledby="como-comeca">
+        <section className="border-t border-line bg-surface" aria-labelledby="telas">
+          <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
+            <div className="flex flex-col gap-2">
+              <h2 id="telas" className="font-display text-2xl font-extrabold tracking-tight">
+                Veja as telas
+              </h2>
+              <p className="text-muted">Funciona no celular e no computador. Dados de exemplo, todos fictícios.</p>
+            </div>
+            <ul className="grid items-start gap-8 lg:grid-cols-[1fr_2fr]">
+              {TELAS.map((tela) => (
+                <li
+                  key={tela.src}
+                  className={`flex flex-col gap-3 ${tela.celular ? "lg:row-span-2" : ""}`}
+                >
+                  <Image
+                    src={tela.src}
+                    alt={`${tela.titulo} no Sobra Vida, com dados fictícios`}
+                    width={tela.largura}
+                    height={tela.altura}
+                    sizes={tela.celular ? "(min-width: 1024px) 300px, 70vw" : "(min-width: 1024px) 620px, 92vw"}
+                    className={
+                      tela.celular
+                        ? "mx-auto w-64 rounded-[1.75rem] border-4 border-fg/80 shadow-lg lg:w-full lg:max-w-72"
+                        : "rounded-xl border border-line shadow-md"
+                    }
+                  />
+                  <div className={tela.celular ? "text-center lg:text-left" : ""}>
+                    <h3 className="font-display text-lg font-bold">{tela.titulo}</h3>
+                    <p className="text-muted">{tela.texto}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="border-t border-line" aria-labelledby="como-comeca">
           <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
             <h2 id="como-comeca" className="font-display text-2xl font-extrabold tracking-tight">
               Como começar
@@ -188,7 +248,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line" aria-labelledby="beta">
+        <section className="border-t border-line bg-surface" aria-labelledby="beta">
           <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-14">
             <h2 id="beta" className="font-display text-2xl font-extrabold tracking-tight">
               Gratuito durante o beta
@@ -213,9 +273,7 @@ export default function Home() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <span>Sobra Vida · Finanças em ordem. Sobra mais vida.</span>
-          <Suspense fallback={<span>Verificando o sistema…</span>}>
-            <StatusBanco />
-          </Suspense>
+          <span>Imagens das telas com dados fictícios.</span>
         </div>
       </footer>
     </div>
