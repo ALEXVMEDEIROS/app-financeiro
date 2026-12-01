@@ -21,6 +21,11 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: st
           Senha alterada. Entre com a senha nova.
         </p>
       )}
+      {params.senha === "mantida" && (
+        <p className="rounded-lg bg-pos/10 px-3 py-2 text-sm text-pos" role="status">
+          Essa já era a sua senha. Entre com ela.
+        </p>
+      )}
       <FormEntrar proxima={proxima} />
     </>
   );

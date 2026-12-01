@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { motivoErroSenha } from "@/lib/erro-senha";
 import { createClient } from "@/lib/supabase/server";
 
 export type EstadoNovaSenha = {
@@ -26,20 +27,23 @@ export async function definirNovaSenha(
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: senha });
 
+  // A senha escolhida pode ser exatamente a que a pessoa já tem: o Supabase
+  // recusa, mas não há nada a trocar, então segue como sucesso com outro aviso.
+  let aviso = "alterada";
   if (error) {
-    const texto = error.message.toLowerCase();
-    if (texto.includes("same") || texto.includes("different")) {
-      return { erros: { senha: "A senha nova precisa ser diferente da anterior." } };
-    }
-    if (texto.includes("session") || error.status === 401) {
+    const motivo = motivoErroSenha(error);
+    if (motivo === "mesma-senha") {
+      aviso = "mantida";
+    } else if (motivo === "sessao-expirada") {
       return {
         mensagem: "O link de recuperação expirou. Peça um novo em \"Esqueci a senha\".",
       };
+    } else {
+      return { mensagem: "Não foi possível alterar a senha agora. Tente de novo em alguns minutos." };
     }
-    return { mensagem: "Não foi possível alterar a senha agora. Tente de novo em alguns minutos." };
   }
 
-  // Encerra a sessão temporária e pede login com a senha nova.
+  // Encerra a sessão temporária e pede login com a senha.
   await supabase.auth.signOut();
-  redirect("/entrar?senha=alterada");
+  redirect(`/entrar?senha=${aviso}`);
 }
