@@ -24,6 +24,7 @@ const ORDEM = [
   "contas_financeiras",
   "pessoas",
   "bens",
+  "importacoes",
   "lancamentos",
 ];
 
