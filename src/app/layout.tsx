@@ -7,7 +7,7 @@ const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], weight
 
 export const metadata: Metadata = {
   title: "Sobra Vida",
-  description: "Finanças em ordem, sobra mais vida. Gestão financeira pessoal para profissionais liberais. Em construção.",
+  description: "Finanças em ordem, sobra mais vida. Gestão financeira pessoal para profissionais liberais e autônomos.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
