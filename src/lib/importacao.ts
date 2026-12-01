@@ -429,7 +429,7 @@ export function decodificarArquivo(bytes: Uint8Array): string {
 // ---------------------------------------------------------------------------
 
 /** Escreve um campo de CSV, com aspas quando precisa. */
-function campoCsv(texto: string): string {
+export function campoCsv(texto: string): string {
   return /[;"\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
 }
 

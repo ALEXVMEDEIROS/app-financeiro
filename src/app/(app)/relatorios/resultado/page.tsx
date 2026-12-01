@@ -179,6 +179,13 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
         </div>
       ) : (
         <>
+        <a
+          href={`/relatorios/resultado/csv?ano=${ano}&visao=${visao}`}
+          download
+          className="inline-flex min-h-11 w-fit items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-semibold hover:border-muted"
+        >
+          Exportar CSV ({visao === "caixa" ? "realizado" : "previsto"} {ano})
+        </a>
         <div className="sm:hidden">
           <MesAMes dre={dre} mes={mesCelular} ano={ano} hrefMes={hrefMes} baseDetalhe={baseDetalhe} />
         </div>
