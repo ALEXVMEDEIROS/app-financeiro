@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { sair } from "./acoes";
 
 // Layout da área logada. A proteção principal é o proxy (src/proxy.ts), que
-// exige login em toda página que não seja pública. Aqui só montamos o visual.
+// exige login em toda página que não seja pública. Aqui montamos o visual e
+// mandamos para /conta-em-exclusao quem pediu a exclusão da conta.
 
 async function Usuario() {
   const supabase = await createClient();
@@ -16,9 +17,11 @@ async function Usuario() {
 
   const { data: perfil } = await supabase
     .from("perfis")
-    .select("nome")
+    .select("nome, exclusao_pedida_em")
     .eq("id", usuarioId)
     .single();
+  // Conta com exclusão pedida fica bloqueada: só a tela de cancelar ou baixar os dados.
+  if (perfil?.exclusao_pedida_em) redirect("/conta-em-exclusao");
   const nome = perfil?.nome?.trim() || "Minha conta";
 
   return (

@@ -376,6 +376,7 @@ export type Database = {
         Row: {
           boas_vindas_em: string | null
           criado_em: string
+          exclusao_pedida_em: string | null
           id: string
           nome: string
           plano: string
@@ -383,6 +384,7 @@ export type Database = {
         Insert: {
           boas_vindas_em?: string | null
           criado_em?: string
+          exclusao_pedida_em?: string | null
           id: string
           nome?: string
           plano?: string
@@ -390,6 +392,7 @@ export type Database = {
         Update: {
           boas_vindas_em?: string | null
           criado_em?: string
+          exclusao_pedida_em?: string | null
           id?: string
           nome?: string
           plano?: string
@@ -458,6 +461,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancelar_exclusao_conta: {
+        Args: never
+        Returns: undefined
+      }
       desfazer_importacao: {
         Args: { p_id: string }
         Returns: number
@@ -524,6 +531,10 @@ export type Database = {
           pessoa_id: string
           tipo: string
         }[]
+      }
+      pedir_exclusao_conta: {
+        Args: never
+        Returns: string
       }
       resultado_mensal: {
         Args: { p_ano: number; p_visao?: string }
