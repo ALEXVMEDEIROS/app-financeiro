@@ -162,9 +162,21 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
         {mesesMedia > 0 && mesesMedia < 12 && ` A média considera ${mesesMedia} meses (até o mês atual).`}
       </p>
       {vazio ? (
-        <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-muted">
-          {visao === "caixa" ? `Nenhuma receita ou despesa paga em ${ano}.` : `Nenhuma receita ou despesa com vencimento em ${ano}.`}
-        </p>
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line bg-surface p-6">
+          <p className="font-semibold">
+            {visao === "caixa" ? `Nenhuma receita ou despesa paga em ${ano}.` : `Nenhuma receita ou despesa com vencimento em ${ano}.`}
+          </p>
+          <p className="text-muted">
+            O resultado do ano se monta sozinho com os seus lançamentos: cada receita e despesa entra no
+            mês e no grupo do plano de contas.
+          </p>
+          <Link
+            href="/lancamentos/novo"
+            className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-semibold text-bg"
+          >
+            Fazer lançamento
+          </Link>
+        </div>
       ) : (
         <>
         <div className="sm:hidden">

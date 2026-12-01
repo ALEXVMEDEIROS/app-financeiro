@@ -136,8 +136,8 @@ export function FormConta({
         erro={estado.erros?.tipo}
         ajuda={
           <Ajuda titulo="Tipo da conta">
-            Ajuda a separar o dinheiro do dia a dia (banco, carteira, caixa) do que está investido.
-            No patrimônio, as contas de investimento aparecem à parte.
+            Ajuda a separar o dinheiro do dia a dia (banco, carteira, caixa) do que está investido
+            (corretora). Na dúvida, escolha banco: dá para mudar depois.
           </Ajuda>
         }
       />

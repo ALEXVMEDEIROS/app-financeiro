@@ -18,35 +18,63 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-function PrimeirosPassos({ contas, lancamentos }: { contas: number; lancamentos: number }) {
-  const passos = [
-    { feito: contas > 0, texto: "Cadastre suas contas com o saldo de hoje", href: "/contas/nova" },
-    { feito: lancamentos > 0, texto: "Lance suas receitas e despesas", href: "/lancamentos/novo" },
-    { feito: false, texto: "Ajuste o plano de contas ao seu jeito", href: "/configuracoes/plano-de-contas" },
-  ];
+const botaoPrimario =
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 font-semibold text-bg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const botaoSecundario =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 font-semibold hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+/** Painel de quem ainda não tem conta: explica o que vai aparecer aqui e qual é o primeiro passo. */
+function PainelSemContas() {
   return (
-    <section className="flex flex-col gap-2" aria-label="Primeiros passos">
-      <h2 className="font-display text-lg font-bold">Primeiros passos</h2>
-      <ol className="flex flex-col gap-2">
-        {passos.map((p, i) => (
-          <li key={p.href}>
-            <Link
-              href={p.href}
-              className="flex min-h-11 items-center gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted"
-            >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                  p.feito ? "bg-pos text-bg" : "bg-bg text-muted"
-                }`}
-                aria-hidden
-              >
-                {p.feito ? "✓" : i + 1}
-              </span>
-              <span className={`font-semibold ${p.feito ? "text-muted line-through" : ""}`}>{p.texto}</span>
-            </Link>
-          </li>
-        ))}
-      </ol>
+    <section
+      className="flex flex-col gap-4 rounded-xl border border-dashed border-line bg-surface p-6"
+      aria-label="Painel vazio"
+    >
+      <div className="flex flex-col gap-2">
+        <h2 className="font-display text-xl font-bold">Seu painel ainda está vazio</h2>
+        <p className="text-muted">
+          Aqui vão aparecer o saldo de hoje, o previsto para o fim do mês, o que vence nos próximos dias e
+          quanto sobrou no mês. Para isso, o Sobra Vida precisa saber onde está o seu dinheiro.
+        </p>
+        <p className="text-muted">
+          <strong className="text-fg">Primeiro passo:</strong> cadastre a conta que você mais usa, com o saldo de hoje.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/contas/nova" className={botaoPrimario}>
+          Cadastrar conta
+        </Link>
+        <Link href="/boas-vindas" className={botaoSecundario}>
+          Ver os primeiros passos
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Já tem conta, mas nenhum lançamento: mostra o saldo e aponta o próximo passo. */
+function FaltaLancamento() {
+  return (
+    <section
+      className="flex flex-col gap-4 rounded-xl border border-dashed border-line bg-surface p-6"
+      aria-label="Próximo passo"
+    >
+      <div className="flex flex-col gap-2">
+        <h2 className="font-display text-xl font-bold">Agora, o primeiro lançamento</h2>
+        <p className="text-muted">
+          Registre uma conta que você pagou ou um valor que recebeu. Contas que ainda vão vencer também
+          entram: use a data do vencimento e deixe &quot;Já paguei&quot; desmarcado. Com os lançamentos, o
+          painel passa a mostrar o que vence, quanto sobrou no mês e os últimos 6 meses.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/lancamentos/novo" className={botaoPrimario}>
+          Fazer lançamento
+        </Link>
+        <Link href="/configuracoes/plano-de-contas" className={botaoSecundario}>
+          Ver o plano de contas
+        </Link>
+      </div>
     </section>
   );
 }
@@ -229,10 +257,14 @@ async function Painel() {
           Não foi possível carregar todos os números agora. Atualize a página em alguns instantes.
         </p>
       )}
-      {ativas.length === 0 || (lancamentos ?? 0) === 0 ? (
-        <PrimeirosPassos contas={ativas.length} lancamentos={lancamentos ?? 0} />
-      ) : null}
-      {ativas.length > 0 && (
+      {ativas.length === 0 && !erro && <PainelSemContas />}
+      {ativas.length > 0 && (lancamentos ?? 0) === 0 && (
+        <>
+          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} />
+          <FaltaLancamento />
+        </>
+      )}
+      {ativas.length > 0 && (lancamentos ?? 0) > 0 && (
         <>
           <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} />
           <Link href="/relatorios/fluxo" className="-mt-2 self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">

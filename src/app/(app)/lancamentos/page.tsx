@@ -380,7 +380,8 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
             <>
               <p className="font-semibold">Nenhum lançamento neste mês</p>
               <p className="text-muted">
-                Use o botão &quot;+&quot; para lançar uma despesa, receita ou transferência.
+                Lance o que você pagou ou recebeu e também o que ainda vai vencer neste mês: assim o
+                Sobra Vida mostra o que falta pagar e quanto vai sobrar.
               </p>
               <Link
                 href="/lancamentos/novo"
