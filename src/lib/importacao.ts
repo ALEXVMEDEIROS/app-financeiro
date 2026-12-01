@@ -405,6 +405,26 @@ export function conferirImportacao(texto: string, cadastro: Cadastro, hoje: stri
 }
 
 // ---------------------------------------------------------------------------
+// Arquivo enviado
+// ---------------------------------------------------------------------------
+
+/** Tamanho máximo do arquivo enviado (5.000 lançamentos cabem com folga). */
+export const LIMITE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Transforma os bytes do arquivo em texto. Tenta UTF-8 (o "CSV UTF-8" do Excel
+ * e o modelo do app); se não for, usa Windows-1252, que é como o Excel salva o
+ * "CSV (separado por vírgulas)" no Windows em português.
+ */
+export function decodificarArquivo(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Modelo para baixar
 // ---------------------------------------------------------------------------
 

@@ -15,6 +15,11 @@ const ITENS = [
     texto: "Grupos e categorias de receitas e despesas.",
   },
   {
+    href: "/configuracoes/importar",
+    titulo: "Importar lançamentos",
+    texto: "Trazer lançamentos de uma planilha (arquivo CSV), com conferência linha a linha.",
+  },
+  {
     href: "/boas-vindas",
     titulo: "Primeiros passos",
     texto: "Rever o guia de começo: primeira conta, plano de contas e primeiro lançamento.",

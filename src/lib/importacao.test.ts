@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { COLUNAS, conferirImportacao, lerCsv, lerData, modeloCsv, type Cadastro } from "./importacao";
+import {
+  COLUNAS,
+  conferirImportacao,
+  decodificarArquivo,
+  lerCsv,
+  lerData,
+  modeloCsv,
+  type Cadastro,
+} from "./importacao";
 
 const HOJE = "2026-12-01";
 const CAB = COLUNAS.join(";");
@@ -200,6 +208,14 @@ describe("conferirImportacao", () => {
     );
     const muitas = Array.from({ length: 5001 }, () => linha({ tipo: "despesa" })).join("\n");
     expect(conferirImportacao(`${CAB}\n${muitas}`, cadastro, HOJE).erroGeral).toMatch(/5001 lançamentos. O limite é 5000/);
+  });
+
+  it("lê o arquivo em UTF-8 ou no formato antigo do Excel (Windows-1252)", () => {
+    const utf8 = new TextEncoder().encode("categoria\nHonorários e serviços");
+    expect(decodificarArquivo(utf8)).toBe("categoria\nHonorários e serviços");
+    // "Honorários" em Windows-1252: o "á" é o byte 0xE1 sozinho
+    const ansi = Uint8Array.from([0x48, 0x6f, 0x6e, 0x6f, 0x72, 0xe1, 0x72, 0x69, 0x6f, 0x73, 0x20, 0x80]);
+    expect(decodificarArquivo(ansi)).toBe("Honorários €");
   });
 
   it("o modelo começa com BOM e tem a linha de cabeçalho com todas as colunas", () => {
