@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 // Recebe o clique no link do e-mail (confirmação de cadastro, recuperação de
 // senha e troca de e-mail). Valida o link, cria a sessão de login e leva o
 // usuário para dentro do app. Modelos dos e-mails em docs/emails/.
+// Também é a volta do login com Google (?code=...&origem=google).
 //
 // Aceita os dois formatos do Supabase:
 //   ?token_hash=...&type=email|recovery|email_change  (modelos do Sobra Vida;
@@ -35,5 +36,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(destinoDoLink(tipo, proxima), origin));
   }
 
+  // Login com Google que não deu certo (inclusive quando a pessoa cancela na tela
+  // do Google): volta para o login com uma mensagem, em vez da página de link inválido.
+  if (searchParams.get("origem") === "google") {
+    return NextResponse.redirect(new URL("/entrar?google=erro", origin));
+  }
   return NextResponse.redirect(new URL("/auth/erro", origin));
 }

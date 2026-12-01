@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BotaoGoogle, DivisoriaOu } from "@/components/botao-google";
 import { FormCadastro } from "./form-cadastro";
 
 export const metadata: Metadata = {
@@ -21,6 +22,8 @@ export default function PaginaCadastrar() {
             Você recebe o plano de contas pronto e pode ajustar depois.
           </p>
         </div>
+        <BotaoGoogle texto="Criar conta com Google" />
+        <DivisoriaOu />
         <FormCadastro />
         <p className="text-center text-sm text-muted">
           Já tem conta?{" "}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BotaoGoogle, DivisoriaOu } from "@/components/botao-google";
 import { destinoSeguro } from "@/components/campo";
 import { FormEntrar } from "./form-entrar";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 // Quem já está logado é levado para dentro do app pelo proxy (src/proxy.ts),
 // então esta página não precisa consultar o login antes de mostrar o formulário.
-async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: string; senha?: string }> }) {
+async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: string; senha?: string; google?: string }> }) {
   const params = await searchParams;
   const proxima = destinoSeguro(params.proxima);
   return (
@@ -26,6 +27,13 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: st
           Essa já era a sua senha. Entre com ela.
         </p>
       )}
+      {params.google === "erro" && (
+        <p className="rounded-lg bg-neg/10 px-3 py-2 text-sm text-neg" role="alert">
+          Não foi possível entrar com o Google. Tente de novo ou entre com e-mail e senha.
+        </p>
+      )}
+      <BotaoGoogle texto="Entrar com Google" proxima={proxima} />
+      <DivisoriaOu />
       <FormEntrar proxima={proxima} />
     </>
   );
@@ -34,7 +42,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: st
 export default function PaginaEntrar({
   searchParams,
 }: {
-  searchParams: Promise<{ proxima?: string; senha?: string }>;
+  searchParams: Promise<{ proxima?: string; senha?: string; google?: string }>;
 }) {
   return (
     <main className="flex flex-1 items-center px-4 py-12">
