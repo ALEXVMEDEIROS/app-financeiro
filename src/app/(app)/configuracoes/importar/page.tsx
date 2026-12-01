@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { BotaoDesfazer } from "./botao-desfazer";
 import { LIMITE_LINHAS } from "@/lib/importacao";
 import { FormImportar } from "./form-importar";
 
@@ -15,7 +19,77 @@ const REGRAS = [
   `Até ${LIMITE_LINHAS.toLocaleString("pt-BR")} lançamentos por arquivo.`,
 ];
 
-export default function PaginaImportar() {
+const quando = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+async function Historico({ searchParams }: { searchParams: Promise<{ desfeita?: string }> }) {
+  await connection();
+  const { desfeita } = await searchParams;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("importacoes")
+    .select("id, arquivo, quantidade, criado_em, desfeita_em")
+    .order("criado_em", { ascending: false })
+    .limit(30);
+
+  const aviso =
+    desfeita === "erro" ? (
+      <p className="rounded-lg bg-neg/10 px-4 py-3 text-neg" role="alert">
+        Não foi possível desfazer a importação. Atualize a página e tente de novo.
+      </p>
+    ) : desfeita && /^\d+$/.test(desfeita) ? (
+      <p className="rounded-lg border border-pos/40 bg-pos/10 px-4 py-3" role="status">
+        Importação desfeita: {desfeita} {desfeita === "1" ? "lançamento apagado" : "lançamentos apagados"}.
+      </p>
+    ) : null;
+
+  if (error) {
+    return (
+      <p className="rounded-lg bg-neg/10 px-4 py-3 text-neg" role="alert">
+        Não foi possível carregar o histórico agora. Atualize a página em alguns instantes.
+      </p>
+    );
+  }
+  if (!data || data.length === 0) {
+    return (
+      <>
+        {aviso}
+        <p className="text-sm text-muted">Nenhuma importação ainda.</p>
+      </>
+    );
+  }
+  return (
+    <>
+      {aviso}
+      <ul className="flex flex-col gap-3">
+        {data.map((i) => (
+          <li
+            key={i.id}
+            className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{i.arquivo}</span>
+              <span className="block text-sm text-muted">
+                {quando(i.criado_em)} · {i.quantidade} {i.quantidade === 1 ? "lançamento" : "lançamentos"}
+                {i.desfeita_em ? ` · desfeita em ${quando(i.desfeita_em)}` : ""}
+              </span>
+            </span>
+            {!i.desfeita_em && <BotaoDesfazer id={i.id} quantidade={i.quantidade} />}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export default function PaginaImportar({ searchParams }: { searchParams: Promise<{ desfeita?: string }> }) {
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -55,6 +129,13 @@ export default function PaginaImportar() {
       <section className="flex flex-col gap-3" aria-label="Enviar">
         <h2 className="font-display text-lg font-bold">2. Envie o arquivo para conferir</h2>
         <FormImportar />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-label="Histórico">
+        <h2 className="font-display text-lg font-bold">Importações feitas</h2>
+        <Suspense fallback={<p className="text-sm text-muted">Carregando o histórico…</p>}>
+          <Historico searchParams={searchParams} />
+        </Suspense>
       </section>
     </div>
   );

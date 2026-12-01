@@ -211,6 +211,39 @@ export type Database = {
         }
         Relationships: []
       }
+      importacoes: {
+        Row: {
+          arquivo: string
+          assinatura: string
+          criado_em: string
+          desfeita_em: string | null
+          id: string
+          pessoas_criadas: string[]
+          quantidade: number
+          usuario_id: string
+        }
+        Insert: {
+          arquivo: string
+          assinatura: string
+          criado_em?: string
+          desfeita_em?: string | null
+          id?: string
+          pessoas_criadas?: string[]
+          quantidade: number
+          usuario_id?: string
+        }
+        Update: {
+          arquivo?: string
+          assinatura?: string
+          criado_em?: string
+          desfeita_em?: string | null
+          id?: string
+          pessoas_criadas?: string[]
+          quantidade?: number
+          usuario_id?: string
+        }
+        Relationships: []
+      }
       lancamentos: {
         Row: {
           atualizado_em: string
@@ -226,6 +259,7 @@ export type Database = {
           forma_pagamento_id: string | null
           grupo_parcelas_id: string | null
           id: string
+          importacao_id: string | null
           juros: number
           multa: number
           observacao: string | null
@@ -250,6 +284,7 @@ export type Database = {
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
+          importacao_id?: string | null
           juros?: number
           multa?: number
           observacao?: string | null
@@ -274,6 +309,7 @@ export type Database = {
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
+          importacao_id?: string | null
           juros?: number
           multa?: number
           observacao?: string | null
@@ -285,6 +321,13 @@ export type Database = {
           valor?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "lancamentos_usuario_id_importacao_id_fkey"
+            columns: ["usuario_id", "importacao_id"]
+            isOneToOne: false
+            referencedRelation: "importacoes"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "lancamentos_usuario_id_categoria_id_fkey"
             columns: ["usuario_id", "categoria_id"]
@@ -415,6 +458,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      desfazer_importacao: {
+        Args: { p_id: string }
+        Returns: number
+      }
       encargos_por_mes: {
         Args: { p_ano: number }
         Returns: {
@@ -458,6 +505,10 @@ export type Database = {
           saidas_previstas: number
           saldo: number
         }[]
+      }
+      importar_lancamentos: {
+        Args: { p_arquivo: string; p_assinatura: string; p_linhas: Json; p_pessoas: Json }
+        Returns: string
       }
       movimentos_contas: {
         Args: never

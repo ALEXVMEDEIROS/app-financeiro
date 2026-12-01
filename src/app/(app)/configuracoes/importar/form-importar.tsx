@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, startTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Valor } from "@/components/ui/valor";
 import { formatarData } from "@/lib/datas";
 import { LIMITE_BYTES } from "@/lib/importacao";
-import { previsualizarImportacao, type EstadoPrevia } from "./acoes";
+import { processarImportacao, type EstadoPrevia } from "./acoes";
 
 const LIMITE_ERROS_NA_TELA = 200;
 
@@ -120,12 +121,43 @@ function Amostra({ estado }: { estado: EstadoPrevia }) {
 }
 
 export function FormImportar() {
-  const [estado, acao, enviando] = useActionState(previsualizarImportacao, {} as EstadoPrevia);
+  const [estado, acao, enviando] = useActionState(processarImportacao, {} as EstadoPrevia);
   const [avisoTamanho, setAvisoTamanho] = useState<string | null>(null);
+  const [arquivoMudou, setArquivoMudou] = useState(false);
+  const [modo, setModo] = useState<"conferir" | "gravar">("conferir");
+  const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+
+  // Depois de gravar: limpa o arquivo escolhido e atualiza o histórico.
+  useEffect(() => {
+    if (estado.gravada) {
+      formRef.current?.reset();
+      router.refresh();
+    }
+  }, [estado.gravada, router]);
+
+  function enviar(m: "conferir" | "gravar") {
+    if (!formRef.current) return;
+    const dados = new FormData(formRef.current);
+    dados.set("modo", m);
+    setModo(m);
+    setArquivoMudou(false);
+    startTransition(() => acao(dados));
+  }
+
+  const podeGravar =
+    !estado.erroGeral && !estado.gravada && !arquivoMudou && (estado.validas ?? 0) > 0 && (estado.erros?.length ?? 0) === 0;
 
   return (
     <div className="flex flex-col gap-5">
-      <form action={acao} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+      <form
+        ref={formRef}
+        onSubmit={(e) => {
+          e.preventDefault();
+          enviar("conferir");
+        }}
+        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
+      >
         <label htmlFor="arquivo" className="font-semibold">
           Arquivo CSV com os lançamentos
         </label>
@@ -137,6 +169,7 @@ export function FormImportar() {
           required
           onChange={(e) => {
             const f = e.target.files?.[0];
+            setArquivoMudou(true);
             setAvisoTamanho(f && f.size > LIMITE_BYTES ? "O arquivo passa de 2 MB. Divida em mais de um arquivo." : null);
           }}
           className="min-h-11 rounded-lg border border-line bg-bg p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-2 file:font-semibold file:text-bg"
@@ -147,7 +180,7 @@ export function FormImportar() {
           disabled={enviando || avisoTamanho !== null}
           className="inline-flex min-h-11 w-fit items-center justify-center rounded-lg bg-accent px-5 font-semibold text-bg transition-opacity hover:opacity-90 disabled:opacity-60"
         >
-          {enviando ? "Conferindo…" : "Conferir arquivo"}
+          {enviando && modo === "conferir" ? "Conferindo…" : "Conferir arquivo"}
         </button>
         <p className="text-sm text-muted">Conferir não grava nada: você vê o resultado antes.</p>
       </form>
@@ -159,7 +192,24 @@ export function FormImportar() {
         </p>
       )}
 
-      {!estado.erroGeral && estado.total !== undefined && (
+      {estado.gravada && (
+        <div className="flex flex-col gap-1 rounded-xl border border-pos/40 bg-pos/10 px-4 py-3" role="status">
+          <p className="font-semibold">
+            Importação concluída: {estado.gravada.quantidade}{" "}
+            {estado.gravada.quantidade === 1 ? "lançamento gravado" : "lançamentos gravados"}
+            {estado.gravada.pessoas > 0
+              ? ` e ${estado.gravada.pessoas} ${estado.gravada.pessoas === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}`
+              : ""}
+            .
+          </p>
+          <p className="text-sm text-muted">
+            Eles já aparecem em Lançamentos, no Painel e nos relatórios. Se algo ficou errado, desfaça no histórico
+            abaixo.
+          </p>
+        </div>
+      )}
+
+      {!estado.erroGeral && !estado.gravada && estado.total !== undefined && (
         <div className="flex flex-col gap-5" aria-live="polite">
           <Resumo estado={estado} />
           <ListaDeErros estado={estado} />
@@ -176,12 +226,30 @@ export function FormImportar() {
             </p>
           )}
           <Amostra estado={estado} />
-          {(estado.validas ?? 0) > 0 && (
+          {podeGravar ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+              <button
+                type="button"
+                onClick={() => enviar("gravar")}
+                disabled={enviando}
+                className="inline-flex min-h-11 w-fit items-center justify-center rounded-lg bg-accent px-5 font-semibold text-bg transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                {enviando && modo === "gravar"
+                  ? "Gravando…"
+                  : `Importar ${estado.validas} ${estado.validas === 1 ? "lançamento" : "lançamentos"}`}
+              </button>
+              <p className="text-sm text-muted">
+                Grava tudo de uma vez. Se algo ficar errado, dá para desfazer a importação inteira no histórico.
+              </p>
+            </div>
+          ) : arquivoMudou ? (
+            <p className="text-sm text-muted">Você escolheu outro arquivo: confira de novo antes de importar.</p>
+          ) : (estado.erros?.length ?? 0) > 0 ? (
             <p className="rounded-lg border border-dashed border-line bg-surface px-4 py-3 text-sm text-muted">
-              Próxima etapa (em construção): o botão para gravar os lançamentos conferidos, com a opção de desfazer
-              a importação depois.
+              Para importar, corrija as linhas com erro na planilha e confira de novo. Só é possível importar um
+              arquivo sem erros, para nenhum lançamento ficar de fora.
             </p>
-          )}
+          ) : null}
         </div>
       )}
     </div>
