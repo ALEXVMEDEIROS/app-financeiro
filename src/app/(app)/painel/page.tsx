@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
+import { precisaDeBoasVindas } from "@/lib/boas-vindas";
 import { formatarData, hojeEmSaoPaulo, intervaloDoMes, nomeDoMes } from "@/lib/datas";
 import { formatarPercentual, resumir, serieDeMeses, ultimosMeses, type Resumo } from "@/lib/relatorios";
 import { createClient } from "@/lib/supabase/server";
@@ -187,7 +188,7 @@ async function Painel() {
   const meses6 = ultimosMeses(hoje, 6);
   const anoAnterior = meses6[0].ano < ano ? meses6[0].ano : null;
   const [{ data: perfil }, { count: lancamentos }, saldos, caixa, previsto, encargos, caixaAnterior] = await Promise.all([
-    supabase.from("perfis").select("nome").eq("id", usuarioId).single(),
+    supabase.from("perfis").select("nome, boas_vindas_em").eq("id", usuarioId).single(),
     supabase.from("lancamentos").select("id", { count: "exact", head: true }),
     supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: fim }),
     supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: "caixa" }),
@@ -209,6 +210,13 @@ async function Painel() {
 
   const primeiroNome = (perfil?.nome ?? "").split(" ")[0] || "por aqui";
   const ativas = (saldos.data ?? []).filter((c) => c.ativa);
+  if (
+    perfil &&
+    !saldos.error &&
+    precisaDeBoasVindas({ boasVindasEm: perfil.boas_vindas_em, contas: ativas.length, lancamentos: lancamentos ?? 0 })
+  ) {
+    redirect("/boas-vindas");
+  }
   const soma = (campo: "saldo_atual" | "saldo_previsto") =>
     ativas.reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
   const erro = saldos.error || caixa.error || previsto.error || encargos.error;

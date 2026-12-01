@@ -331,18 +331,21 @@ export type Database = {
       }
       perfis: {
         Row: {
+          boas_vindas_em: string | null
           criado_em: string
           id: string
           nome: string
           plano: string
         }
         Insert: {
+          boas_vindas_em?: string | null
           criado_em?: string
           id: string
           nome?: string
           plano?: string
         }
         Update: {
+          boas_vindas_em?: string | null
           criado_em?: string
           id?: string
           nome?: string

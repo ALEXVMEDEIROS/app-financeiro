@@ -14,6 +14,11 @@ const ITENS = [
     titulo: "Plano de contas",
     texto: "Grupos e categorias de receitas e despesas.",
   },
+  {
+    href: "/boas-vindas",
+    titulo: "Primeiros passos",
+    texto: "Rever o guia de começo: primeira conta, plano de contas e primeiro lançamento.",
+  },
 ];
 
 export default function PaginaConfiguracoes() {
