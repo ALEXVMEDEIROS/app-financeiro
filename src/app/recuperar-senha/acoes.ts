@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { MENSAGEM_LIMITE, permitirTentativa } from "@/lib/limite";
 import { createClient } from "@/lib/supabase/server";
 
 export type EstadoRecuperar = {
@@ -26,6 +27,9 @@ export async function recuperarSenha(
     `https://${cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host")}`;
 
   const supabase = await createClient();
+  if (!(await permitirTentativa(supabase, "recuperar", email))) {
+    return { status: "erro", mensagem: MENSAGEM_LIMITE.recuperar, email };
+  }
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origem}/auth/confirmar?proxima=/nova-senha`,
   });

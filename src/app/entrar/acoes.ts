@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { destinoSeguro } from "@/components/campo";
+import { MENSAGEM_LIMITE, permitirTentativa } from "@/lib/limite";
 import { createClient } from "@/lib/supabase/server";
 
 export type EstadoEntrar = {
@@ -19,6 +20,9 @@ export async function entrar(_anterior: EstadoEntrar, formData: FormData): Promi
   }
 
   const supabase = await createClient();
+  if (!(await permitirTentativa(supabase, "entrar", email))) {
+    return { mensagem: MENSAGEM_LIMITE.entrar, email };
+  }
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
 
   if (error) {

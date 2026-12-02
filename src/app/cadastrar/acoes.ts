@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { MENSAGEM_LIMITE, permitirTentativa } from "@/lib/limite";
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
 
@@ -43,6 +44,9 @@ export async function cadastrar(
     `https://${cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host")}`;
 
   const supabase = await createClient();
+  if (!(await permitirTentativa(supabase, "cadastrar"))) {
+    return { status: "erro", mensagem: MENSAGEM_LIMITE.cadastrar, valores: { nome, email } };
+  }
   const { error } = await supabase.auth.signUp({
     email,
     password: senha,

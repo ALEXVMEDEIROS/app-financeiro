@@ -539,6 +539,7 @@ export type Database = {
           tipo: string
         }[]
       }
+      registrar_tentativa: { Args: { p_acao: string; p_chaves: string[] }; Returns: boolean }
       pedir_exclusao_conta: {
         Args: never
         Returns: string
