@@ -2,11 +2,12 @@
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { TERMOS_VERSAO } from "@/lib/termos";
 
 export type EstadoCadastro = {
   status: "inicial" | "erro" | "enviado";
   mensagem?: string;
-  erros?: { nome?: string; email?: string; senha?: string; confirmacao?: string };
+  erros?: { nome?: string; email?: string; senha?: string; confirmacao?: string; aceite?: string };
   valores?: { nome: string; email: string };
   emailEnviado?: string;
 };
@@ -21,6 +22,7 @@ export async function cadastrar(
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const senha = String(formData.get("senha") ?? "");
   const confirmacao = String(formData.get("confirmacao") ?? "");
+  const aceitou = formData.get("aceite") === "sim";
 
   const erros: EstadoCadastro["erros"] = {};
   if (nome.length === 0) erros.nome = "Informe seu nome.";
@@ -29,6 +31,7 @@ export async function cadastrar(
   if (senha.length < 8) erros.senha = "A senha precisa ter pelo menos 8 caracteres.";
   else if (senha.length > 72) erros.senha = "Use no máximo 72 caracteres.";
   if (confirmacao !== senha) erros.confirmacao = "As duas senhas não são iguais.";
+  if (!aceitou) erros.aceite = "Para criar a conta, marque que leu e aceita os Termos de uso e a Política de privacidade.";
 
   if (Object.keys(erros).length > 0) {
     return { status: "erro", erros, valores: { nome, email } };
@@ -44,7 +47,8 @@ export async function cadastrar(
     email,
     password: senha,
     options: {
-      data: { nome },
+      // A versão aceita vai junto; o banco grava a versão e a data no perfil.
+      data: { nome, termos_versao: TERMOS_VERSAO },
       emailRedirectTo: `${origem}/auth/confirmar`,
     },
   });

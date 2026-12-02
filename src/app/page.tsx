@@ -273,7 +273,11 @@ export default function Home() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <span>Sobra Vida · Finanças em ordem. Sobra mais vida.</span>
-          <span>Imagens das telas com dados fictícios.</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href="/termos" className="underline-offset-4 hover:underline">Termos de uso</Link>
+            <Link href="/privacidade" className="underline-offset-4 hover:underline">Privacidade</Link>
+            <span>Imagens das telas com dados fictícios.</span>
+          </span>
         </div>
       </footer>
     </div>

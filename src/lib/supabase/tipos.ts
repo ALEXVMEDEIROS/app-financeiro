@@ -380,6 +380,8 @@ export type Database = {
           id: string
           nome: string
           plano: string
+          termos_aceitos_em: string | null
+          termos_versao: string | null
         }
         Insert: {
           boas_vindas_em?: string | null
@@ -388,6 +390,8 @@ export type Database = {
           id: string
           nome?: string
           plano?: string
+          termos_aceitos_em?: string | null
+          termos_versao?: string | null
         }
         Update: {
           boas_vindas_em?: string | null
@@ -396,6 +400,8 @@ export type Database = {
           id?: string
           nome?: string
           plano?: string
+          termos_aceitos_em?: string | null
+          termos_versao?: string | null
         }
         Relationships: []
       }
@@ -461,6 +467,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aceitar_termos: { Args: { p_versao: string }; Returns: string }
       cancelar_exclusao_conta: {
         Args: never
         Returns: undefined

@@ -3,11 +3,13 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AjustesCelular, BarraInferior, BotaoNovoCabecalho, MenuPrincipal } from "@/components/navegacao";
 import { createClient } from "@/lib/supabase/server";
+import { TERMOS_VERSAO } from "@/lib/termos";
 import { sair } from "./acoes";
 
 // Layout da área logada. A proteção principal é o proxy (src/proxy.ts), que
 // exige login em toda página que não seja pública. Aqui montamos o visual e
-// mandamos para /conta-em-exclusao quem pediu a exclusão da conta.
+// mandamos para /conta-em-exclusao quem pediu a exclusão da conta e para
+// /aceitar-termos quem ainda não aceitou a versão atual dos termos.
 
 async function Usuario() {
   const supabase = await createClient();
@@ -17,11 +19,13 @@ async function Usuario() {
 
   const { data: perfil } = await supabase
     .from("perfis")
-    .select("nome, exclusao_pedida_em")
+    .select("nome, exclusao_pedida_em, termos_versao")
     .eq("id", usuarioId)
     .single();
   // Conta com exclusão pedida fica bloqueada: só a tela de cancelar ou baixar os dados.
   if (perfil?.exclusao_pedida_em) redirect("/conta-em-exclusao");
+  // Sem o aceite da versão atual (login com Google, conta antiga ou termos novos), pede o aceite.
+  if (perfil && perfil.termos_versao !== TERMOS_VERSAO) redirect("/aceitar-termos");
   const nome = perfil?.nome?.trim() || "Minha conta";
 
   return (
