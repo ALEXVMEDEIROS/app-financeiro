@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { AjustesCelular, BarraInferior, BotaoNovoCabecalho, MenuPrincipal } from "@/components/navegacao";
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
@@ -12,6 +13,8 @@ import { sair } from "./acoes";
 // /aceitar-termos quem ainda não aceitou a versão atual dos termos.
 
 async function Usuario() {
+  // Leitura por pedido (o login confere a validade do token com a hora atual).
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const usuarioId = data?.claims?.sub;

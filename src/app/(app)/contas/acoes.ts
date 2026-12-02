@@ -79,7 +79,9 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     }
     return { mensagem: mensagemDeErro(error) };
   }
-  // Editando: volta ao extrato da conta; criando: vai para a lista.
+  // Editando: volta ao extrato da conta; criando: vai para a lista (ou ao roteiro
+  // de primeiros passos, se veio de lá).
+  if (!id && formData.get("volta") === "boas-vindas") redirect("/boas-vindas");
   redirect(id ? `/contas/${id}` : "/contas");
 }
 

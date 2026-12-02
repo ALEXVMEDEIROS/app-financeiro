@@ -198,6 +198,7 @@ export async function criarLancamento(
   // "n" muda a cada salvamento, para o formulário recomeçar limpo.
   const sufixo = parcelas > 1 ? `&parcelas=${parcelas}` : "";
   if (depois === "outro") redirect(`/lancamentos/novo?salvo=${tipo}&tipo=${tipo}&n=${Date.now()}${sufixo}`);
+  if (formData.get("volta") === "boas-vindas") redirect("/boas-vindas");
   redirect(`/contas?lancado=${tipo}${sufixo}`);
 }
 

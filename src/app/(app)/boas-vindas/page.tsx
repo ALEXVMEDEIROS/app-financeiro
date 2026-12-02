@@ -73,7 +73,7 @@ async function Conteudo() {
       titulo: "Cadastre sua primeira conta",
       texto:
         "Comece pela conta que você mais usa (o banco do dia a dia) com o saldo de hoje. Depois cadastre as outras: poupança, investimentos, dinheiro na carteira.",
-      href: "/contas/nova",
+      href: "/contas/nova?de=boas-vindas",
       acao: temConta ? "Cadastrar outra conta" : "Cadastrar conta",
       feito: temConta,
     },
@@ -89,7 +89,7 @@ async function Conteudo() {
       titulo: "Faça o primeiro lançamento",
       texto:
         "Registre uma conta que você pagou ou um valor que recebeu. Contas que ainda vão vencer também entram: use a data do vencimento e deixe \"Já paguei\" desmarcado.",
-      href: "/lancamentos/novo",
+      href: "/lancamentos/novo?de=boas-vindas",
       acao: temLancamento ? "Fazer outro lançamento" : "Fazer lançamento",
       feito: temLancamento,
     },

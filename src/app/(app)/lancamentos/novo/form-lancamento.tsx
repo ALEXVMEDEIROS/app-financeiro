@@ -57,7 +57,10 @@ export function FormLancamento({
   sugestoes,
   edicao,
   modelo,
+  volta,
 }: {
+  /** "boas-vindas": "Salvar" volta ao roteiro de primeiros passos. */
+  volta?: "boas-vindas";
   hoje: string;
   tipoInicial: Tipo;
   contas: Opcao[];
@@ -127,6 +130,7 @@ export function FormLancamento({
 
   return (
     <form action={acao} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
+      {volta && <input type="hidden" name="volta" value={volta} />}
       {edicao && (
         <>
           <input type="hidden" name="id" value={edicao.id} />

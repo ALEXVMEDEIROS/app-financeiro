@@ -8,7 +8,7 @@ import { FormLancamento, type CategoriaOpcao, type Modelo, type Sugestoes, type 
 
 export const metadata: Metadata = { title: "Novo lançamento · Sobra Vida", robots: { index: false } };
 
-type Parametros = Promise<{ salvo?: string; tipo?: string; n?: string; parcelas?: string; duplicar?: string }>;
+type Parametros = Promise<{ salvo?: string; tipo?: string; n?: string; parcelas?: string; duplicar?: string; de?: string }>;
 const TIPOS: Tipo[] = ["despesa", "receita", "transferencia"];
 const NOME_SALVO: Record<Tipo, string> = {
   despesa: "Despesa salva.",
@@ -135,6 +135,7 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
         pessoas={[...new Set((pessoas.data ?? []).map((p) => p.nome))]}
         sugestoes={sugestoes}
         modelo={modelo}
+        volta={params.de === "boas-vindas" ? "boas-vindas" : undefined}
       />
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 import { AvisoErro, BotaoEnviar, Campo } from "@/components/campo";
 import { cadastrar, type EstadoCadastro } from "./acoes";
 
@@ -9,6 +9,14 @@ const estadoInicial: EstadoCadastro = { status: "inicial" };
 
 export function FormCadastro() {
   const [estado, acao, enviando] = useActionState(cadastrar, estadoInicial);
+  // Aceite conferido antes de enviar: sem isso o envio volta com erro e as senhas
+  // digitadas se perdem (o formulário é limpo a cada envio).
+  const [faltaAceite, setFaltaAceite] = useState(false);
+  const conferirAceite = (e: FormEvent<HTMLFormElement>) => {
+    const marcado = (e.currentTarget.elements.namedItem("aceite") as HTMLInputElement | null)?.checked;
+    setFaltaAceite(!marcado);
+    if (!marcado) e.preventDefault();
+  };
 
   if (estado.status === "enviado") {
     return (
@@ -26,12 +34,15 @@ export function FormCadastro() {
   }
 
   return (
-    <form action={acao} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6">
+    <form action={acao} onSubmit={conferirAceite} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6">
       <Campo id="nome" rotulo="Seu nome" autoComplete="name" valorInicial={estado.valores?.nome} erro={estado.erros?.nome} />
       <Campo id="email" rotulo="E-mail" tipo="email" autoComplete="email" valorInicial={estado.valores?.email} erro={estado.erros?.email} />
       <Campo id="senha" rotulo="Senha" tipo="password" autoComplete="new-password" erro={estado.erros?.senha} dica="Pelo menos 8 caracteres." />
       <Campo id="confirmacao" rotulo="Repita a senha" tipo="password" autoComplete="new-password" erro={estado.erros?.confirmacao} />
-      <CaixaAceite erro={estado.erros?.aceite} />
+      <CaixaAceite
+        erro={faltaAceite ? "Para criar a conta, marque que leu e aceita os Termos de uso e a Política de privacidade." : estado.erros?.aceite}
+        aoMudar={() => setFaltaAceite(false)}
+      />
       <AvisoErro mensagem={estado.mensagem} />
       <BotaoEnviar enviando={enviando} texto="Criar conta" textoEnviando="Criando a conta…" />
     </form>
@@ -39,7 +50,7 @@ export function FormCadastro() {
 }
 
 /** Caixa obrigatória de aceite dos Termos de uso e da Política de privacidade. */
-export function CaixaAceite({ erro }: { erro?: string }) {
+export function CaixaAceite({ erro, aoMudar }: { erro?: string; aoMudar?: () => void }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label className="flex items-start gap-3 text-sm">
@@ -48,6 +59,7 @@ export function CaixaAceite({ erro }: { erro?: string }) {
           name="aceite"
           value="sim"
           required
+          onChange={aoMudar}
           aria-invalid={Boolean(erro)}
           aria-describedby={erro ? "aceite-erro" : undefined}
           className="mt-0.5 size-5 shrink-0 accent-accent"

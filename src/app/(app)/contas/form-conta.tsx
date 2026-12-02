@@ -32,10 +32,13 @@ export function FormConta({
   inicial,
   hoje,
   instituicoes = [],
+  volta,
 }: {
   inicial: DadosConta;
   hoje: string;
   instituicoes?: string[];
+  /** "boas-vindas": depois de criar, volta ao roteiro de primeiros passos. */
+  volta?: "boas-vindas";
 }) {
   const [estado, acao, salvando] = useActionState(salvarConta, {} as EstadoConta);
   const editando = Boolean(inicial.id);
@@ -49,6 +52,7 @@ export function FormConta({
   return (
     <form action={acao} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
       {inicial.id && <input type="hidden" name="id" value={inicial.id} />}
+      {volta && <input type="hidden" name="volta" value={volta} />}
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-2">
           <label htmlFor="instituicao" className="text-sm font-semibold">
