@@ -6,6 +6,7 @@ import { sair } from "@/app/(app)/acoes";
 import { dataBrasilia, dataDaExclusao, diasRestantes } from "@/lib/exclusao";
 import { createClient } from "@/lib/supabase/server";
 import { cancelarExclusao } from "./acoes";
+import { Marca } from "@/components/marca";
 
 export const metadata: Metadata = { title: "Conta em exclusão · Sobra Vida", robots: { index: false } };
 
@@ -65,7 +66,7 @@ export default function PaginaContaEmExclusao({ searchParams }: { searchParams: 
   return (
     <main className="flex flex-1 items-center px-4 py-12">
       <div className="mx-auto flex w-full max-w-lg flex-col gap-5">
-        <p className="font-display text-lg font-extrabold tracking-tight">Sobra Vida</p>
+        <p className="font-display text-lg font-extrabold tracking-tight"><Marca /></p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">Conta em exclusão</h1>
         <Suspense fallback={<p className="text-muted">Carregando…</p>}>
           <Conteudo searchParams={searchParams} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { AvisoErro, BotaoEnviar, Campo } from "@/components/campo";
 import { definirNovaSenha, type EstadoNovaSenha } from "./acoes";
+import { Marca } from "@/components/marca";
 
 // Protegida pelo proxy: só abre com a sessão criada pelo link de recuperação.
 export default function PaginaNovaSenha() {
@@ -16,7 +17,7 @@ export default function PaginaNovaSenha() {
       <div className="mx-auto flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
-            Sobra Vida
+            <Marca />
           </Link>
           <h1 className="font-display text-3xl font-extrabold tracking-tight">Criar senha nova</h1>
         </div>

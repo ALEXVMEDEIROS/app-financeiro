@@ -8,6 +8,7 @@ import { destinoSeguro } from "@/components/campo";
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
 import { FormAceite } from "./form-aceite";
+import { Marca } from "@/components/marca";
 
 export const metadata: Metadata = { title: "Termos de uso · Sobra Vida", robots: { index: false } };
 
@@ -64,7 +65,7 @@ export default function PaginaAceitarTermos({ searchParams }: { searchParams: Pr
     <main className="flex flex-1 items-center px-4 py-12">
       <div className="mx-auto flex w-full max-w-md flex-col gap-5">
         <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
-          Sobra Vida
+          <Marca />
         </Link>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">Termos de uso e privacidade</h1>
         <Suspense fallback={<p className="text-muted">Carregando…</p>}>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Marca } from "@/components/marca";
 
 const DESCRICAO =
   "Controle financeiro pessoal com a lógica de uma empresa: quanto sobrou no mês, o que vence, o saldo de cada conta e o resultado do ano. Para profissionais liberais e autônomos. Gratuito durante o beta.";
@@ -99,7 +100,7 @@ export default function Home() {
     <div className="flex flex-1 flex-col">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <span className="font-display text-lg font-extrabold tracking-tight">Sobra Vida</span>
+          <span className="font-display text-lg font-extrabold tracking-tight"><Marca /></span>
           <nav className="flex items-center gap-2" aria-label="Acesso">
             <Link href="/entrar" className={`${botaoBase} px-3 text-accent hover:underline underline-offset-4`}>
               Entrar

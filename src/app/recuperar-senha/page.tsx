@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { AvisoErro, BotaoEnviar, Campo } from "@/components/campo";
 import { recuperarSenha, type EstadoRecuperar } from "./acoes";
+import { Marca } from "@/components/marca";
 
 export default function PaginaRecuperarSenha() {
   const [estado, acao, enviando] = useActionState(recuperarSenha, { status: "inicial" } as EstadoRecuperar);
@@ -15,7 +16,7 @@ export default function PaginaRecuperarSenha() {
       <div className="mx-auto flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
-            Sobra Vida
+            <Marca />
           </Link>
           <h1 className="font-display text-3xl font-extrabold tracking-tight">Recuperar senha</h1>
           <p className="text-muted">Informe o e-mail da sua conta e enviaremos um link para você criar uma senha nova.</p>

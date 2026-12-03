@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { Marca } from "@/components/marca";
 
 export const metadata: Metadata = {
   title: "Diagnóstico · Sobra Vida",
@@ -45,7 +46,7 @@ export default function Diagnostico() {
   return (
     <main className="flex flex-1 items-center px-4 py-16">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
-        <p className="font-display text-xl font-extrabold tracking-tight">Sobra Vida</p>
+        <p className="font-display text-xl font-extrabold tracking-tight"><Marca /></p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">Diagnóstico</h1>
         <Suspense fallback={<p className="text-muted">Verificando o banco de dados…</p>}>
           <StatusBanco />

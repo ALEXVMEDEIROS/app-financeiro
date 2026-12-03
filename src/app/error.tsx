@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Marca } from "@/components/marca";
 
 export default function Erro({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -9,7 +10,7 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-4" role="alert">
-      <p className="font-display text-xl font-extrabold">Sobra Vida</p>
+      <p className="font-display text-xl font-extrabold"><Marca /></p>
       <h1 className="font-display text-3xl font-extrabold tracking-tight">Algo deu errado</h1>
       <p className="text-muted">Confira sua conexão com a internet e tente de novo em alguns instantes.</p>
       <button

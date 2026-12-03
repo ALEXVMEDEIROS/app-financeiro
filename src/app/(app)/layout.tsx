@@ -6,6 +6,7 @@ import { AjustesCelular, BarraInferior, BotaoNovoCabecalho, MenuPrincipal } from
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
 import { sair } from "./acoes";
+import { Marca } from "@/components/marca";
 
 // Layout da área logada. A proteção principal é o proxy (src/proxy.ts), que
 // exige login em toda página que não seja pública. Aqui montamos o visual e
@@ -55,7 +56,7 @@ export default function LayoutAreaLogada({ children }: { children: React.ReactNo
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-4">
             <Link href="/painel" className="font-display text-lg font-extrabold tracking-tight">
-              Sobra Vida
+              <Marca />
             </Link>
             <MenuPrincipal />
           </div>

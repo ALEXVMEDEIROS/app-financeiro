@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { lerTextoLegal } from "@/lib/texto-legal";
 import { TERMOS_VERSAO, TERMOS_VIGENCIA } from "@/lib/termos";
+import { Marca } from "@/components/marca";
 
 /** Página pública com um texto legal (Termos de uso ou Política de privacidade). */
 export function PaginaLegal({ titulo, texto }: { titulo: string; texto: string }) {
@@ -9,7 +10,7 @@ export function PaginaLegal({ titulo, texto }: { titulo: string; texto: string }
     <main className="flex-1 px-4 py-10">
       <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 text-pretty">
         <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
-          Sobra Vida
+          <Marca />
         </Link>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{titulo}</h1>
         <p className="text-sm text-muted">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoGoogle, DivisoriaOu } from "@/components/botao-google";
 import { FormCadastro } from "./form-cadastro";
+import { Marca } from "@/components/marca";
 
 export const metadata: Metadata = {
   title: "Criar conta · Sobra Vida",
@@ -15,7 +16,7 @@ export default function PaginaCadastrar() {
       <div className="mx-auto flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
-            Sobra Vida
+            <Marca />
           </Link>
           <h1 className="font-display text-3xl font-extrabold tracking-tight">Criar sua conta</h1>
           <p className="text-muted">

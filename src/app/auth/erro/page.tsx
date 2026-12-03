@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Marca } from "@/components/marca";
 
 export const metadata: Metadata = {
   title: "Link inválido · Sobra Vida",
@@ -11,7 +12,7 @@ export default function PaginaErroAuth() {
     <main className="flex flex-1 items-center px-4 py-12">
       <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
-          Sobra Vida
+          <Marca />
         </Link>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">
           Este link não funcionou
