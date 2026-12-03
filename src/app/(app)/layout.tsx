@@ -53,7 +53,7 @@ export default function LayoutAreaLogada({ children }: { children: React.ReactNo
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-4">
             <Link href="/painel" className="font-display text-lg font-extrabold tracking-tight">
               <Marca />

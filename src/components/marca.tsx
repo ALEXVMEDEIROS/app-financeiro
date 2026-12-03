@@ -20,11 +20,11 @@ export function Simbolo({ className = "size-7" }: { className?: string }) {
 }
 
 /** Símbolo + nome. Vai dentro do link ou do texto que já tinha "Sobra Vida". */
-export function Marca({ tamanho = "size-9" }: { tamanho?: string }) {
+export function Marca({ tamanho = "size-10 sm:size-12" }: { tamanho?: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex items-center gap-3">
       <Simbolo className={tamanho} />
-      <span className="text-xl sm:text-2xl">
+      <span className="text-2xl sm:text-[1.75rem]">
         Sobra <span className="text-accent">Vida</span>
       </span>
     </span>
