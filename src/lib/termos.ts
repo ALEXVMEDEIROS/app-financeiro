@@ -8,7 +8,7 @@
 export const TERMOS_VERSAO = "2";
 
 /** Data em que esta versão passa a valer (dd/mm/aaaa); preenchida na publicação oficial. */
-export const TERMOS_VIGENCIA: string | null = null;
+export const TERMOS_VIGENCIA: string | null = "03/12/2026";
 
 export const CONTATO_PRIVACIDADE = "contato@mevconsultores.com.br";
 
