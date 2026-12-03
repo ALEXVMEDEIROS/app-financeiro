@@ -8,7 +8,7 @@
 // A cópia contém dados pessoais: fica FORA do projeto e nunca vai para o GitHub.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
 
@@ -90,3 +90,17 @@ for (const tabela of [...ORDEM.filter((t) => existentes.includes(t)), "auth.user
 
 writeFileSync(join(pasta, "_resumo.json"), JSON.stringify(resumo, null, 2), "utf8");
 console.log(`\nCópia conferida e salva em:\n${pasta}`);
+
+// Política de privacidade (versão 2): cópias de segurança ficam no máximo 30 dias.
+// Só depois de a cópia nova estar conferida, apaga as pastas de cópia (nome
+// aaaa-mm-dd_hhmm) com mais de 30 dias. Outras pastas nunca são tocadas.
+const LIMITE_DIAS = 30;
+for (const nome of readdirSync(base)) {
+  const m = nome.match(/^(\d{4})-(\d{2})-(\d{2})_\d{4}$/);
+  if (!m) continue;
+  const dias = (Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86_400_000;
+  if (dias > LIMITE_DIAS) {
+    rmSync(join(base, nome), { recursive: true, force: true });
+    console.log(`Cópia antiga apagada (mais de ${LIMITE_DIAS} dias): ${nome}`);
+  }
+}
