@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "pt_BR",
     siteName: "Sobra Vida",
-    images: [{ url: "/previa.png", width: 1200, height: 630, alt: "Sobra Vida: finanças em ordem, sobra mais vida" }],
+    images: [{ url: "/previa.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "Sobra Vida: finanças em ordem, sobra mais vida" }],
   },
   twitter: { card: "summary_large_image" },
   // Instalado no iPhone ("Adicionar à Tela de Início"): abre em tela cheia com o nome curto.

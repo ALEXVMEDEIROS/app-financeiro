@@ -1,5 +1,6 @@
 // Gera as imagens da marca que não são telas do app:
-//   public/previa.png          prévia do link (WhatsApp, redes), 1200 x 630
+//   public/previa.jpg          prévia do link (WhatsApp, redes), 1200 x 630, em JPG: o WhatsApp
+//                              não mostrava a versão PNG com paleta de cores
 //   public/icone-192.png e icone-512.png              ícones do app instalado
 //   public/icone-mascara-512.png                      ícone "maskable" (Android recorta em círculo)
 // Uso: node scripts/marca/gerar-imagens.mjs
@@ -58,7 +59,7 @@ execFileSync(EDGE, [
   "--headless=new", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${join(pasta, "perfil")}`,
   "--window-size=1200,630", "--virtual-time-budget=8000", `--screenshot=${foto}`, `file:///${arquivo.replace(/\\/g, "/")}`,
 ], { stdio: "ignore" });
-// Garante 1200 x 630 exatos e um PNG leve.
-await sharp(foto).resize(1200, 630, { fit: "cover", position: "left top" }).png({ compressionLevel: 9, palette: true }).toFile(join(PUBLICO, "previa.png"));
+// Garante 1200 x 630 exatos; JPG comum (sem progressivo), o formato mais aceito pelo WhatsApp.
+await sharp(foto).resize(1200, 630, { fit: "cover", position: "left top" }).flatten({ background: "#f6f5f2" }).jpeg({ quality: 88, progressive: false, mozjpeg: false }).toFile(join(PUBLICO, "previa.jpg"));
 rmSync(pasta, { recursive: true, force: true });
-console.log("ok: previa.png, icone-192.png, icone-512.png, icone-mascara-512.png");
+console.log("ok: previa.jpg, icone-192.png, icone-512.png, icone-mascara-512.png");
