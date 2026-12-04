@@ -98,7 +98,7 @@ export function BotaoNovoCabecalho() {
   return (
     <Link
       href="/lancamentos/novo"
-      className="hidden min-h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-bg lg:inline-flex"
+      className="hidden min-h-10 items-center whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-semibold text-bg lg:inline-flex"
     >
       + Novo lançamento
     </Link>

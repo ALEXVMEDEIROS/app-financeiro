@@ -34,7 +34,7 @@ async function Usuario() {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="hidden max-w-40 truncate text-sm text-muted xl:inline" title={nome}>
+      <span className="hidden max-w-40 truncate text-sm text-muted" title={nome}>
         {nome}
       </span>
       <form action={sair}>

@@ -24,7 +24,7 @@ export function Marca({ tamanho = "size-10 sm:size-12" }: { tamanho?: string }) 
   return (
     <span className="inline-flex items-center gap-3">
       <Simbolo className={tamanho} />
-      <span className="text-2xl sm:text-[1.75rem]">
+      <span className="whitespace-nowrap text-2xl sm:text-[1.75rem]">
         Sobra <span className="text-dourado-texto">Vida</span>
       </span>
     </span>

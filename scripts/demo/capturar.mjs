@@ -70,13 +70,25 @@ await avaliar(`document.getElementById("email").focus()`);
 await cdp("Input.insertText", { text: env.DEMO_EMAIL });
 await avaliar(`document.getElementById("senha").focus()`);
 await cdp("Input.insertText", { text: env.DEMO_SENHA });
-await avaliar(`document.querySelector('form button[type="submit"]').click()`);
+await avaliar(`document.getElementById("senha").form.querySelector('button[type="submit"]').click()`);
 for (let i = 0; i < 40; i++) {
   await espera(250);
   if (!(await avaliar("location.pathname")).startsWith("/entrar")) break;
 }
-const onde = await avaliar("location.pathname");
+let onde = await avaliar("location.pathname");
 if (onde.startsWith("/entrar")) throw new Error("login de demonstração não entrou");
+// Versão nova dos termos: o login de demonstração aceita (só na homologação).
+await ir("/painel");
+onde = await avaliar("location.pathname");
+if (onde.startsWith("/aceitar-termos")) {
+  await avaliar(`(() => { const f = document.querySelector('form:has(input[type="checkbox"])'); f.querySelector('input[type="checkbox"]').click(); f.querySelector('button[type="submit"]').click(); })()`);
+  for (let i = 0; i < 40; i++) {
+    await espera(250);
+    if (!(await avaliar("location.pathname")).startsWith("/aceitar-termos")) break;
+  }
+  onde = await avaliar("location.pathname");
+  if (onde.startsWith("/aceitar-termos")) throw new Error("aceite dos termos não passou");
+}
 
 const TELAS = [
   ["painel", "/painel"],
