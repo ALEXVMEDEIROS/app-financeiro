@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "copia-banco": "node scripts/copia-banco.mjs",
-    "tipos": "supabase gen types --lang typescript --schema public --remote > src/lib/supabase/tipos.ts"
+    "tipos": "supabase gen types --lang typescript --schema public --remote > src/lib/supabase/tipos.ts",
+    "abrir-copia": "node scripts/abrir-copia.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

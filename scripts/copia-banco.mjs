@@ -1,18 +1,26 @@
 // Cópia de segurança dos dados do Sobra Vida (só leitura no banco).
 //
-// Uso:  npm run copia-banco            → salva em Documentos\Sobra Vida - copias
-//       npm run copia-banco -- "D:\X"  → salva na pasta indicada
+// Uso:  npm run copia-banco                      → salva em Documentos\Sobra Vida - copias
+//       npm run copia-banco -- "D:\X"            → salva na pasta indicada
+//       npm run copia-banco -- --cifrar-antigas  → também cifra as cópias antigas em texto aberto
 //
 // A estrutura do banco já está guardada no Git (supabase/migrations); aqui ficam os DADOS,
-// um arquivo JSON por tabela, mais um resumo com a contagem de linhas e a versão do código.
+// um arquivo por tabela, CIFRADO com senha (scripts/cifra-copia.mjs; para abrir:
+// npm run abrir-copia), mais um resumo aberto só com a contagem de linhas e a versão do código.
 // A cópia contém dados pessoais: fica FORA do projeto e nunca vai para o GitHub.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
+import { gravarCifrado, senhaDasCopias } from "./cifra-copia.mjs";
 
 const PROJETO = resolve(import.meta.dirname, "..");
+const argumentos = process.argv.slice(2);
+const CIFRAR_ANTIGAS = argumentos.includes("--cifrar-antigas");
+const PASTA_ESCOLHIDA = argumentos.find((a) => !a.startsWith("--"));
+// Antes de ler o banco: sem senha, não há cópia.
+const SENHA = senhaDasCopias({ criarSeFaltar: true });
 
 // Tabelas do esquema public, na ordem em que teriam de ser restauradas (pais antes dos filhos).
 const ORDEM = [
@@ -60,7 +68,7 @@ const carimbo = new Date()
   .replace(" ", "_")
   .replace(/:/g, "")
   .slice(0, 15);
-const base = process.argv[2] ? resolve(process.argv[2]) : join(homedir(), "Documents", "Sobra Vida - copias");
+const base = PASTA_ESCOLHIDA ? resolve(PASTA_ESCOLHIDA) : join(homedir(), "Documents", "Sobra Vida - copias");
 const pasta = join(base, carimbo);
 const dentro = relative(PROJETO, pasta);
 if (!dentro.startsWith("..") && !isAbsolute(dentro)) {
@@ -69,7 +77,7 @@ if (!dentro.startsWith("..") && !isAbsolute(dentro)) {
 }
 mkdirSync(pasta, { recursive: true });
 
-const resumo = { criada_em: new Date().toISOString(), commit: "", tabelas: {} };
+const resumo = { criada_em: new Date().toISOString(), commit: "", cifrada: "AES-256-GCM (npm run abrir-copia)", tabelas: {} };
 try {
   resumo.commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: PROJETO, encoding: "utf8" }).trim();
 } catch {}
@@ -81,27 +89,43 @@ for (const tabela of [...ORDEM.filter((t) => existentes.includes(t)), "auth.user
   const [{ n }] = q(`select count(*)::int as n from ${origem}`);
   if (dados.length !== n) throw new Error(`${tabela}: copiadas ${dados.length} de ${n} linhas.`);
   const arquivo = `${tabela.replace(".", "_")}.json`;
-  writeFileSync(join(pasta, arquivo), JSON.stringify(dados, null, 1), "utf8");
-  // Relê o arquivo gravado para ter certeza de que está íntegro.
-  const relido = JSON.parse(readFileSync(join(pasta, arquivo), "utf8"));
-  if (relido.length !== n) throw new Error(`${tabela}: arquivo gravado não confere.`);
+  const texto = JSON.stringify(dados, null, 1);
+  if (JSON.parse(texto).length !== n) throw new Error(`${tabela}: conteúdo não confere.`);
+  // Grava só a versão cifrada e confere abrindo de novo.
+  gravarCifrado(join(pasta, arquivo), texto, SENHA);
   resumo.tabelas[tabela] = n;
   console.log(`${tabela.padEnd(20)} ${String(n).padStart(6)} linhas`);
 }
 
 writeFileSync(join(pasta, "_resumo.json"), JSON.stringify(resumo, null, 2), "utf8");
-console.log(`\nCópia conferida e salva em:\n${pasta}`);
+console.log(`\nCópia conferida e salva (cifrada) em:\n${pasta}`);
 
 // Política de privacidade (versão 2): cópias de segurança ficam no máximo 30 dias.
 // Só depois de a cópia nova estar conferida, apaga as pastas de cópia (nome
-// aaaa-mm-dd_hhmm) com mais de 30 dias. Outras pastas nunca são tocadas.
+// aaaa-mm-dd_hhmm, e as abertas por abrir-copia, com _aberta) com mais de 30 dias.
+// Outras pastas nunca são tocadas.
 const LIMITE_DIAS = 30;
 for (const nome of readdirSync(base)) {
-  const m = nome.match(/^(\d{4})-(\d{2})-(\d{2})_\d{4}$/);
+  const m = nome.match(/^(\d{4})-(\d{2})-(\d{2})_\d{4}(_aberta)?$/);
   if (!m) continue;
   const dias = (Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86_400_000;
   if (dias > LIMITE_DIAS) {
     rmSync(join(base, nome), { recursive: true, force: true });
     console.log(`Cópia antiga apagada (mais de ${LIMITE_DIAS} dias): ${nome}`);
+  }
+}
+
+// Cópias feitas antes de 04/12/2026 estavam em texto aberto: cifra cada arquivo,
+// confere abrindo de novo e só então apaga o arquivo aberto.
+if (CIFRAR_ANTIGAS) {
+  for (const nome of readdirSync(base)) {
+    if (!/^\d{4}-\d{2}-\d{2}_\d{4}$/.test(nome)) continue;
+    const dir = join(base, nome);
+    const abertos = readdirSync(dir).filter((a) => a.endsWith(".json") && a !== "_resumo.json");
+    for (const a of abertos) {
+      gravarCifrado(join(dir, a), readFileSync(join(dir, a), "utf8"), SENHA);
+      rmSync(join(dir, a));
+    }
+    if (abertos.length) console.log(`Cópia antiga cifrada: ${nome} (${abertos.length} arquivos)`);
   }
 }
