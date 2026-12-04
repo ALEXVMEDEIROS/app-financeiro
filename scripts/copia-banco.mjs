@@ -33,6 +33,7 @@ const ORDEM = [
   "pessoas",
   "bens",
   "importacoes",
+  "contas_fixas",
   "lancamentos",
   "limites_gastos",
 ];

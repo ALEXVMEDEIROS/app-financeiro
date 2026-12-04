@@ -18,6 +18,7 @@ const ORIGEM: Record<NomeTabela, string> = {
   lancamentos: "lancamentos",
   importacoes: "importacoes",
   limites_de_gastos: "limites_gastos",
+  contas_fixas: "contas_fixas",
 };
 
 const POR_PAGINA = 1000; // limite de linhas por consulta da API do Supabase

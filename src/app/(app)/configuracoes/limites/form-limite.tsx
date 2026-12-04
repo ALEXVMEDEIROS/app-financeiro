@@ -12,10 +12,13 @@ export type LimiteInicial = { categoria: string; tipo: "valor" | "percentual"; v
 export function FormLimite({
   categorias,
   inicial,
+  categoriaInicial,
   receitasDoMes,
 }: {
   categorias: GrupoDeOpcoes[];
   inicial?: LimiteInicial;
+  /** Categoria já escolhida ao chegar pela tela da categoria. */
+  categoriaInicial?: string;
   /** Receitas do mês atual, para mostrar quanto o percentual daria hoje. */
   receitasDoMes: number;
 }) {
@@ -43,7 +46,7 @@ export function FormLimite({
           id="categoria"
           rotulo="Categoria de despesa"
           grupos={categorias}
-          valorInicial={v?.categoria}
+          valorInicial={v?.categoria ?? categoriaInicial}
           erro={estado.erros?.categoria}
           dica="Se a categoria já tiver limite, ele é trocado pelo novo."
         />

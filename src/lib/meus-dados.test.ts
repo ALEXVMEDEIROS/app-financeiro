@@ -27,6 +27,7 @@ const dados: Record<NomeTabela, Linha[]> = {
   ],
   importacoes: [{ id: "i1", arquivo: "x.csv", quantidade: 3, pessoas_criadas: ["p1", "p2"], assinatura: "a", criado_em: "2026-03-01T00:00:00Z", desfeita_em: null }],
   limites_de_gastos: [{ id: "lg1", categoria_id: "k1", tipo: "percentual", valor: "20.00" }],
+  contas_fixas: [{ id: "cf1", categoria_id: "k1", conta_id: "c1", valor: "1500.00", dia: 10, inicio: "2026-12-01" }],
 };
 
 describe("valorCsv", () => {
@@ -94,6 +95,7 @@ describe("arquivosMeusDados", () => {
       "dados-completos/lancamentos.csv",
       "dados-completos/importacoes.csv",
       "dados-completos/limites_de_gastos.csv",
+      "dados-completos/contas_fixas.csv",
     ]);
     expect(arquivos[0].conteudo).toContain("lancamentos.csv: 3 linhas");
     expect(arquivos[0].conteudo).toContain("bens.csv: 0 linhas");

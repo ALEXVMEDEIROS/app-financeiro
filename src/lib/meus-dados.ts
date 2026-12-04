@@ -15,9 +15,10 @@ export const TABELAS = {
   formas_de_pagamento: ["id", "nome", "parcelas_max", "dias_recebimento", "ativa", "criado_em"],
   pessoas: ["id", "nome", "tipo", "documento", "contato", "logradouro", "numero", "complemento", "bairro", "cep", "cidade", "uf", "descricao", "ativa", "criado_em"],
   bens: ["id", "nome", "tipo", "valor_avaliacao", "data_avaliacao", "ativo", "criado_em"],
-  lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "criado_em", "atualizado_em"],
+  lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "conta_fixa_id", "criado_em", "atualizado_em"],
   importacoes: ["id", "arquivo", "quantidade", "pessoas_criadas", "assinatura", "criado_em", "desfeita_em"],
   limites_de_gastos: ["id", "categoria_id", "tipo", "valor", "criado_em", "atualizado_em"],
+  contas_fixas: ["id", "categoria_id", "conta_id", "valor", "dia", "inicio", "gerado_ate", "criado_em", "atualizado_em"],
 } as const;
 
 export type NomeTabela = keyof typeof TABELAS;

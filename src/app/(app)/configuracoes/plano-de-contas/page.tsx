@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
+import { descricaoDaFixa } from "@/lib/contas-fixas";
 import { createClient } from "@/lib/supabase/server";
 import { alternarCategoria, alternarGrupo } from "./acoes";
 import { NomeEditavel, NovaCategoria, NovoGrupo } from "./formularios";
@@ -23,12 +24,14 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
   const natureza: Natureza = texto === "receita" ? "receita" : "despesa";
 
   const supabase = await createClient();
-  const [grupos, categorias, usos] = await Promise.all([
+  const [grupos, categorias, usos, fixas] = await Promise.all([
     supabase.from("grupos").select("id, nome, natureza, ordem, ativo").order("ordem").order("nome"),
     supabase.from("categorias").select("id, nome, grupo_id, ativa").order("nome"),
     // Só a coluna da categoria, para contar quantos lançamentos cada uma tem.
     supabase.from("lancamentos").select("categoria_id").not("categoria_id", "is", null).limit(20000),
+    supabase.from("contas_fixas").select("categoria_id, valor, dia"),
   ]);
+  const fixaPorCategoria = new Map((fixas.data ?? []).map((f) => [f.categoria_id, f]));
 
   if (grupos.error || categorias.error) {
     return (
@@ -110,9 +113,23 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
                         key={c.id}
                         className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 ${c.ativa ? "" : "opacity-60"}`}
                       >
-                        <span className="flex min-w-0 flex-1 items-baseline gap-2 font-semibold">
-                          <NomeEditavel id={c.id} tabela="categorias" nome={c.nome} />
-                          {!c.ativa && <span className="shrink-0 text-xs font-normal text-muted">desativada</span>}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="flex min-w-0 items-baseline gap-2 font-semibold">
+                            <span className="truncate">{c.nome}</span>
+                            <Link
+                              href={`/configuracoes/plano-de-contas/${c.id}`}
+                              className="shrink-0 text-xs font-semibold text-accent underline-offset-4 hover:underline"
+                              aria-label={`Editar ${c.nome}`}
+                            >
+                              Editar
+                            </Link>
+                            {!c.ativa && <span className="shrink-0 text-xs font-normal text-muted">desativada</span>}
+                          </span>
+                          {fixaPorCategoria.has(c.id) && (
+                            <span className="text-xs text-muted">
+                              Conta fixa · {descricaoDaFixa(Number(fixaPorCategoria.get(c.id)!.valor), fixaPorCategoria.get(c.id)!.dia)}
+                            </span>
+                          )}
                         </span>
                         <span className="flex shrink-0 items-center gap-3 text-xs text-muted tabular-nums">
                           {n === 0 ? "sem uso" : `${n} ${n === 1 ? "lançamento" : "lançamentos"}`}

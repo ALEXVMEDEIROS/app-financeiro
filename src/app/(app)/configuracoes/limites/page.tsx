@@ -14,11 +14,11 @@ import { FormLimite } from "./form-limite";
 
 export const metadata: Metadata = { title: "Limites de gastos · Sobra Vida", robots: { index: false } };
 
-type Busca = { editar?: string; salvo?: string; removido?: string };
+type Busca = { editar?: string; salvo?: string; removido?: string; categoria?: string };
 
 async function Conteudo({ searchParams }: { searchParams: Promise<Busca> }) {
   await connection();
-  const { editar, salvo, removido } = await searchParams;
+  const { editar, salvo, removido, categoria } = await searchParams;
   const supabase = await createClient();
   const hoje = hojeEmSaoPaulo();
   const ano = Number(hoje.slice(0, 4));
@@ -123,6 +123,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Busca> }) {
             key={emEdicao?.id ?? "novo"}
             categorias={opcoes}
             receitasDoMes={receitas}
+            categoriaInicial={categoria}
             inicial={emEdicao ? { categoria: emEdicao.categoria_id, tipo: emEdicao.tipo, valor: emEdicao.valor } : undefined}
           />
         )}

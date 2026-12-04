@@ -161,6 +161,61 @@ export type Database = {
         }
         Relationships: []
       }
+      contas_fixas: {
+        Row: {
+          atualizado_em: string
+          categoria_id: string
+          conta_id: string
+          criado_em: string
+          dia: number
+          gerado_ate: string | null
+          id: string
+          inicio: string
+          usuario_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          categoria_id: string
+          conta_id: string
+          criado_em?: string
+          dia: number
+          gerado_ate?: string | null
+          id?: string
+          inicio: string
+          usuario_id?: string
+          valor: number
+        }
+        Update: {
+          atualizado_em?: string
+          categoria_id?: string
+          conta_id?: string
+          criado_em?: string
+          dia?: number
+          gerado_ate?: string | null
+          id?: string
+          inicio?: string
+          usuario_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contas_fixas_usuario_id_categoria_id_fkey"
+            columns: ["usuario_id", "categoria_id"]
+            isOneToOne: true
+            referencedRelation: "categorias"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "contas_fixas_usuario_id_conta_id_fkey"
+            columns: ["usuario_id", "conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_financeiras"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
       formas_pagamento: {
         Row: {
           ativa: boolean
@@ -263,6 +318,7 @@ export type Database = {
           categoria_id: string | null
           centro_custo_id: string | null
           conta_destino_id: string | null
+          conta_fixa_id: string | null
           conta_id: string
           criado_em: string
           data_lancamento: string
@@ -289,6 +345,7 @@ export type Database = {
           categoria_id?: string | null
           centro_custo_id?: string | null
           conta_destino_id?: string | null
+          conta_fixa_id?: string | null
           conta_id: string
           criado_em?: string
           data_lancamento?: string
@@ -314,6 +371,7 @@ export type Database = {
           categoria_id?: string | null
           centro_custo_id?: string | null
           conta_destino_id?: string | null
+          conta_fixa_id?: string | null
           conta_id?: string
           criado_em?: string
           data_lancamento?: string
@@ -335,6 +393,13 @@ export type Database = {
           valor?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "lancamentos_conta_fixa_fkey"
+            columns: ["usuario_id", "conta_fixa_id"]
+            isOneToOne: false
+            referencedRelation: "contas_fixas"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "lancamentos_usuario_id_categoria_id_fkey"
             columns: ["usuario_id", "categoria_id"]
@@ -523,6 +588,7 @@ export type Database = {
     }
     Functions: {
       aceitar_termos: { Args: { p_versao: string }; Returns: string }
+      aplicar_conta_fixa: { Args: { p_id: string }; Returns: number }
       cancelar_exclusao_conta: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -540,6 +606,7 @@ export type Database = {
           multas_recebidas: number
         }[]
       }
+      encerrar_conta_fixa: { Args: { p_id: string }; Returns: number }
       extrato_conta: {
         Args: { p_conta: string; p_fim: string; p_inicio: string }
         Returns: {
@@ -572,6 +639,7 @@ export type Database = {
           saldo: number
         }[]
       }
+      gerar_meses_conta_fixa: { Args: { p_id: string }; Returns: number }
       importar_lancamentos: {
         Args: {
           p_arquivo: string
@@ -632,6 +700,10 @@ export type Database = {
           saldo_previsto: number
           tipo: string
         }[]
+      }
+      vencimento_conta_fixa: {
+        Args: { p_dia: number; p_mes: string }
+        Returns: string
       }
     }
     Enums: {
