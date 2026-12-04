@@ -26,6 +26,7 @@ const ORDEM = [
   "bens",
   "importacoes",
   "lancamentos",
+  "limites_gastos",
 ];
 
 function consultar(sql) {
