@@ -265,3 +265,35 @@ export function NovoGrupo({ natureza }: { natureza: "receita" | "despesa" }) {
     </div>
   );
 }
+
+/** "Excluir" de uma categoria sem uso, com confirmação. */
+export function ExcluirCategoria({
+  id,
+  nome,
+  natureza,
+  acao,
+}: {
+  id: string;
+  nome: string;
+  natureza: "receita" | "despesa";
+  acao: (formData: FormData) => Promise<void>;
+}) {
+  return (
+    <form
+      action={acao}
+      onSubmit={(e) => {
+        if (!window.confirm(`Excluir a categoria "${nome}"? Isso não pode ser desfeito.`)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="natureza" value={natureza} />
+      <button
+        type="submit"
+        className="min-h-8 font-semibold text-neg underline-offset-4 hover:underline"
+        aria-label={`Excluir ${nome}`}
+      >
+        Excluir
+      </button>
+    </form>
+  );
+}

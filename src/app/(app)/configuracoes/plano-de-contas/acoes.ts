@@ -259,3 +259,21 @@ export async function encerrarContaFixa(formData: FormData) {
   revalidatePath(CAMINHO);
   redirect(`${CAMINHO}/${categoria}?${error ? "erro=encerrar" : `encerrada=${data ?? 0}`}`);
 }
+
+/**
+ * Exclui uma categoria sem lançamentos. Com lançamentos, o banco recusa (a
+ * categoria precisa continuar nos relatórios): nesse caso, só desativar.
+ * O limite de gastos e a conta fixa dela, se houver, saem junto.
+ */
+export async function excluirCategoria(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const natureza = formData.get("natureza") === "receita" ? "receita" : "despesa";
+  const volta = `${CAMINHO}?natureza=${natureza}`;
+  if (!UUID.test(id)) redirect(volta);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("categorias").delete().eq("id", id).select("nome").maybeSingle();
+  revalidatePath(CAMINHO);
+  if (error) redirect(`${volta}&erro=${error.code === "23503" ? "em-uso" : "excluir"}`);
+  redirect(data ? `${volta}&excluida=${encodeURIComponent(data.nome)}` : volta);
+}

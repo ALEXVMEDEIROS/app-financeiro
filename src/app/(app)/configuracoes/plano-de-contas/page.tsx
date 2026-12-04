@@ -6,13 +6,13 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { descricaoDaFixa } from "@/lib/contas-fixas";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
-import { alternarCategoria, alternarGrupo } from "./acoes";
-import { NomeEditavel, NovaCategoria, NovoGrupo } from "./formularios";
+import { alternarCategoria, alternarGrupo, excluirCategoria } from "./acoes";
+import { ExcluirCategoria, NomeEditavel, NovaCategoria, NovoGrupo } from "./formularios";
 
 export const metadata: Metadata = { title: "Plano de contas · Sobra Vida", robots: { index: false } };
 
 type Natureza = "despesa" | "receita";
-type Parametros = Promise<{ natureza?: string }>;
+type Parametros = Promise<{ natureza?: string; excluida?: string; erro?: string }>;
 
 const ABAS: { valor: Natureza; rotulo: string }[] = [
   { valor: "despesa", rotulo: "Despesas" },
@@ -21,7 +21,7 @@ const ABAS: { valor: Natureza; rotulo: string }[] = [
 
 async function Plano({ searchParams }: { searchParams: Parametros }) {
   await connection();
-  const { natureza: texto } = await searchParams;
+  const { natureza: texto, excluida, erro } = await searchParams;
   const natureza: Natureza = texto === "receita" ? "receita" : "despesa";
 
   const supabase = await createClient();
@@ -58,6 +58,18 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {excluida && (
+        <p className="rounded-lg bg-pos/10 px-3 py-2 font-semibold text-pos" role="status">
+          Categoria &quot;{excluida}&quot; excluída.
+        </p>
+      )}
+      {erro && (
+        <p className="rounded-lg bg-neg/10 px-3 py-2 text-neg" role="alert">
+          {erro === "em-uso"
+            ? "Essa categoria tem lançamentos e não pode ser excluída. Use Desativar: ela sai das listas e o histórico continua nos relatórios."
+            : "Não foi possível excluir agora. Tente de novo em alguns instantes."}
+        </p>
+      )}
       <nav className="flex gap-1 rounded-lg bg-surface p-1" aria-label="Natureza">
         {ABAS.map((a) => (
           <Link
@@ -136,6 +148,7 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
                         </span>
                         <span className="flex shrink-0 items-center gap-3 text-xs text-muted tabular-nums">
                           {n === 0 ? "sem uso" : `${n} ${n === 1 ? "lançamento" : "lançamentos"}`}
+                          {n === 0 && <ExcluirCategoria id={c.id} nome={c.nome} natureza={natureza} acao={excluirCategoria} />}
                           <form action={alternarCategoria.bind(null, c.id, !c.ativa)}>
                             <button
                               type="submit"
@@ -158,8 +171,8 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
       )}
       <NovoGrupo natureza={natureza} />
       <p className="text-sm text-muted">
-        Nada é apagado: o que você desativa sai das listas do lançamento, mas os lançamentos antigos
-        continuam com a categoria e entram nos relatórios.
+        O que você desativa sai das listas do lançamento, mas os lançamentos antigos continuam com a
+        categoria e entram nos relatórios. Só dá para excluir categorias sem nenhum lançamento.
       </p>
     </div>
   );
