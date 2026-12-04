@@ -46,3 +46,33 @@ export function descricaoDaFixa(valor: number, dia: number): string {
   const base = `R$ ${formatarNumero(valor)} todo dia ${dia}`;
   return dia >= 29 ? `${base} (ou no último dia do mês)` : base;
 }
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "mar/2027" a partir de "2027-03". */
+export function mesCurto(mes: string): string {
+  return `${MESES_CURTOS[Number(mes.slice(5, 7)) - 1]}/${mes.slice(0, 4)}`;
+}
+
+/** Último mês ("AAAA-MM") de uma conta fixa que dura N meses a partir de "AAAA-MM". */
+export function ultimoMes(inicio: string, meses: number): string {
+  const [a, m] = inicio.split("-").map(Number);
+  const total = a * 12 + (m - 1) + meses - 1;
+  return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}`;
+}
+
+/** Quantidade de meses digitada: vazio = sem fim (null); senão inteiro de 1 a 600. */
+export function lerMeses(texto: string): { meses: number | null } | { erro: string } {
+  const t = texto.trim();
+  if (!t) return { meses: null };
+  if (!/^\d{1,3}$/.test(t) || Number(t) < 1 || Number(t) > 600) {
+    return { erro: "Informe de 1 a 600 meses, ou deixe vazio para todo mês." };
+  }
+  return { meses: Number(t) };
+}
+
+/** "10 meses, de mar/2027 a dez/2027" ou "1 mês, em mar/2027". */
+export function descricaoDosMeses(inicio: string, meses: number): string {
+  if (meses === 1) return `1 mês, em ${mesCurto(inicio)}`;
+  return `${meses} meses, de ${mesCurto(inicio)} a ${mesCurto(ultimoMes(inicio, meses))}`;
+}

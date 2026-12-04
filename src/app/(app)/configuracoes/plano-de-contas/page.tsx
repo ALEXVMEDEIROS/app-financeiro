@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
-import { descricaoDaFixa } from "@/lib/contas-fixas";
+import { descricaoDaFixa, descricaoDosMeses } from "@/lib/contas-fixas";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { alternarCategoria, alternarGrupo, excluirCategoria } from "./acoes";
@@ -30,7 +30,7 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
     supabase.from("categorias").select("id, nome, grupo_id, ativa").order("nome"),
     // Só a coluna da categoria, para contar quantos lançamentos cada uma tem.
     supabase.from("lancamentos").select("categoria_id").not("categoria_id", "is", null).limit(20000),
-    supabase.from("contas_fixas").select("categoria_id, valor, dia"),
+    supabase.from("contas_fixas").select("categoria_id, valor, dia, inicio, meses"),
     supabase.from("contas_financeiras").select("id, nome").eq("ativa", true).order("nome"),
   ]);
   const paraDespesa = natureza === "despesa" ? { contas: contas.data ?? [], hoje: hojeEmSaoPaulo() } : undefined;
@@ -143,6 +143,8 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
                           {fixaPorCategoria.has(c.id) && (
                             <span className="text-xs text-muted">
                               Conta fixa · {descricaoDaFixa(Number(fixaPorCategoria.get(c.id)!.valor), fixaPorCategoria.get(c.id)!.dia)}
+                              {fixaPorCategoria.get(c.id)!.meses &&
+                                ` · ${descricaoDosMeses(fixaPorCategoria.get(c.id)!.inicio.slice(0, 7), fixaPorCategoria.get(c.id)!.meses!)}`}
                             </span>
                           )}
                         </span>

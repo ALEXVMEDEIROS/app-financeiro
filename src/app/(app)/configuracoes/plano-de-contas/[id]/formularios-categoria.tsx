@@ -4,7 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { Botao } from "@/components/ui/botao";
 import { CampoValor } from "@/components/ui/campos";
 import { formatarData } from "@/lib/datas";
-import { lerDia, primeiroMesSugerido, vencimentoNoMes } from "@/lib/contas-fixas";
+import { descricaoDosMeses, lerDia, lerMeses, primeiroMesSugerido, vencimentoNoMes } from "@/lib/contas-fixas";
 import { salvarCategoria, salvarContaFixa, type EstadoCategoria, type EstadoFixa } from "../acoes";
 
 const campo = (erro?: string) =>
@@ -102,19 +102,25 @@ export function CamposContaFixa({
   erros,
   valores,
   comInicio,
+  inicioAtual,
 }: {
   contas: { id: string; nome: string }[];
   hoje: string;
-  inicial?: { valor: number; dia: number; conta: string };
+  inicial?: { valor: number; dia: number; conta: string; meses: number | null };
   erros?: ErrosFixa;
   valores?: ValoresFixa;
   comInicio: boolean;
+  /** Primeiro mês já gravado ("AAAA-MM"), na edição. */
+  inicioAtual?: string;
 }) {
   const [dia, setDia] = useState<string>(valores?.dia ?? (inicial ? String(inicial.dia) : ""));
   const diaLido = lerDia(dia);
   const mesAtual = hoje.slice(0, 7);
   const [inicio, setInicio] = useState<string>(valores?.inicio ?? "");
   const inicioUsado = inicio || (diaLido ? primeiroMesSugerido(hoje, diaLido) : mesAtual);
+  const [meses, setMeses] = useState<string>(valores?.meses ?? (inicial?.meses ? String(inicial.meses) : ""));
+  const mesesLidos = lerMeses(meses);
+  const n = "meses" in mesesLidos ? mesesLidos.meses : null;
 
   return (
     <>
@@ -189,6 +195,29 @@ export function CamposContaFixa({
           </p>
         </div>
       )}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="meses" className="text-sm font-semibold">
+          Por quantos meses <span className="font-normal text-muted">(opcional)</span>
+        </label>
+        <input
+          id="meses"
+          name="meses"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Todo mês"
+          value={meses}
+          onChange={(e) => setMeses(e.target.value)}
+          aria-invalid={Boolean(erros?.meses)}
+          aria-describedby="meses-ajuda"
+          className={`${campo(erros?.meses)} max-w-36 text-right tabular-nums`}
+        />
+        <p id="meses-ajuda" className={`text-sm ${erros?.meses ? "text-neg" : "text-muted"}`}>
+          {erros?.meses ??
+            (n
+              ? `Fica ${descricaoDosMeses(comInicio ? inicioUsado : (inicioAtual ?? inicioUsado), n)}. Depois, para de criar.`
+              : "Deixe vazio para todo mês, sem fim. Ex.: IPTU de março a dezembro = 10 meses começando em março.")}
+        </p>
+      </div>
     </>
   );
 }
@@ -199,11 +228,13 @@ export function FormContaFixa({
   contas,
   hoje,
   inicial,
+  inicioAtual,
 }: {
   categoriaId: string;
   contas: { id: string; nome: string }[];
   hoje: string;
-  inicial?: { valor: number; dia: number; conta: string };
+  inicial?: { valor: number; dia: number; conta: string; meses: number | null };
+  inicioAtual?: string;
 }) {
   const [estado, enviar, salvando] = useActionState<EstadoFixa, FormData>(salvarContaFixa, {});
   return (
@@ -230,10 +261,11 @@ export function FormContaFixa({
         erros={estado.erros}
         valores={estado.valores}
         comInicio={!inicial}
+        inicioAtual={inicioAtual}
       />
       <p className="text-sm text-muted">
         {inicial
-          ? "Ao salvar, as despesas em aberto deste mês em diante passam a ter o valor, o dia e a conta novos. As já pagas não mudam."
+          ? "Ao salvar, as despesas em aberto deste mês em diante passam a ter o valor, o dia e a conta novos. Se diminuir os meses, saem as em aberto depois do último mês. As já pagas não mudam."
           : "O Sobra Vida cria a despesa de cada mês, em aberto, até 12 meses à frente, e continua criando os meses seguintes. Você só marca como paga."}
       </p>
       <div>

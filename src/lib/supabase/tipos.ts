@@ -171,6 +171,7 @@ export type Database = {
           gerado_ate: string | null
           id: string
           inicio: string
+          meses: number | null
           usuario_id: string
           valor: number
         }
@@ -184,6 +185,7 @@ export type Database = {
           gerado_ate?: string | null
           id?: string
           inicio: string
+          meses?: number | null
           usuario_id?: string
           valor: number
         }
@@ -196,6 +198,7 @@ export type Database = {
           gerado_ate?: string | null
           id?: string
           inicio?: string
+          meses?: number | null
           usuario_id?: string
           valor?: number
         }
@@ -621,6 +624,10 @@ export type Database = {
           tipo: string
           valor: number
         }[]
+      }
+      fim_conta_fixa: {
+        Args: { p_inicio: string; p_meses: number }
+        Returns: string
       }
       fluxo_diario: {
         Args: {

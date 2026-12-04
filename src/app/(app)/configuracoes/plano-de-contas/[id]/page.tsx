@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { descricaoDoLimite } from "@/components/limite";
 import { Botao } from "@/components/ui/botao";
-import { descricaoDaFixa } from "@/lib/contas-fixas";
+import { descricaoDaFixa, descricaoDosMeses } from "@/lib/contas-fixas";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarNumero } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
@@ -43,7 +43,7 @@ async function Conteudo({ params, searchParams }: Props) {
     supabase.from("grupos").select("id, nome, ativo, ordem").eq("natureza", natureza).order("ordem").order("nome"),
     supabase.from("contas_financeiras").select("id, nome, ativa").order("nome"),
     despesa
-      ? supabase.from("contas_fixas").select("id, valor, dia, conta_id, inicio").eq("categoria_id", id).maybeSingle()
+      ? supabase.from("contas_fixas").select("id, valor, dia, conta_id, inicio, meses").eq("categoria_id", id).maybeSingle()
       : Promise.resolve({ data: null }),
     despesa
       ? supabase.from("limites_gastos").select("id, tipo, valor").eq("categoria_id", id).maybeSingle()
@@ -109,6 +109,11 @@ async function Conteudo({ params, searchParams }: Props) {
                   {descricaoDaFixa(Number(fixa.data.valor), fixa.data.dia)}
                   {nomeConta && <span className="font-normal text-muted"> · sai de {nomeConta}</span>}
                 </p>
+                <p className="text-sm text-muted">
+                  {fixa.data.meses
+                    ? `Dura ${descricaoDosMeses(fixa.data.inicio.slice(0, 7), fixa.data.meses)}.`
+                    : "Todo mês, sem fim."}
+                </p>
                 {proximas.length > 0 ? (
                   <p className="text-sm text-muted">
                     Próximas em aberto:{" "}
@@ -133,7 +138,8 @@ async function Conteudo({ params, searchParams }: Props) {
                 categoriaId={categoria.id}
                 contas={opcoesConta}
                 hoje={hoje}
-                inicial={{ valor: Number(fixa.data.valor), dia: fixa.data.dia, conta: fixa.data.conta_id }}
+                inicial={{ valor: Number(fixa.data.valor), dia: fixa.data.dia, conta: fixa.data.conta_id, meses: fixa.data.meses }}
+                inicioAtual={fixa.data.inicio.slice(0, 7)}
               />
               <form action={encerrarContaFixa} className="flex flex-col gap-1">
                 <input type="hidden" name="id" value={fixa.data.id} />

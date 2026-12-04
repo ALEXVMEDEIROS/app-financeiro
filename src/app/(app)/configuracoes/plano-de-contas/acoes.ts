@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { lerDia, lerMes } from "@/lib/contas-fixas";
+import { lerDia, lerMes, lerMeses } from "@/lib/contas-fixas";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "@/lib/dinheiro";
 import { mensagemDeErro } from "@/lib/erros-banco";
@@ -161,8 +161,8 @@ export async function salvarCategoria(_anterior: EstadoCategoria, formData: Form
 
 export type EstadoFixa = {
   mensagem?: string;
-  erros?: Partial<Record<"valor" | "dia" | "conta" | "inicio", string>>;
-  valores?: { valor?: string; dia?: string; conta?: string; inicio?: string };
+  erros?: Partial<Record<"valor" | "dia" | "conta" | "inicio" | "meses", string>>;
+  valores?: { valor?: string; dia?: string; conta?: string; inicio?: string; meses?: string };
 };
 
 /** Cria ou altera a conta fixa de uma categoria de despesa e cria/ajusta os meses. */
@@ -213,7 +213,8 @@ function lerCamposFixa(formData: FormData, comInicio: boolean) {
   const textoDia = String(formData.get("dia") ?? "").trim();
   const conta = String(formData.get("conta") ?? "");
   const textoInicio = comInicio ? String(formData.get("inicio") ?? "") : undefined;
-  const valores = { valor: textoValor, dia: textoDia, conta, inicio: textoInicio };
+  const textoMeses = String(formData.get("meses") ?? "").trim();
+  const valores = { valor: textoValor, dia: textoDia, conta, inicio: textoInicio, meses: textoMeses };
   const erros: NonNullable<EstadoFixa["erros"]> = {};
 
   const valor = lerValor(textoValor);
@@ -222,6 +223,8 @@ function lerCamposFixa(formData: FormData, comInicio: boolean) {
   const dia = lerDia(textoDia);
   if (dia == null) erros.dia = "Informe um dia de 1 a 31.";
   if (!UUID.test(conta)) erros.conta = "Escolha de qual conta sai o pagamento.";
+  const meses = lerMeses(textoMeses);
+  if ("erro" in meses) erros.meses = meses.erro;
   let inicio: string | null = null;
   if (comInicio) {
     inicio = lerMes(textoInicio ?? "");
@@ -232,10 +235,17 @@ function lerCamposFixa(formData: FormData, comInicio: boolean) {
   return {
     erros,
     valores,
-    dados: { valor: valor!, dia: dia!, conta_id: conta, ...(inicio ? { inicio: `${inicio}-01` } : {}) } as {
+    dados: {
+      valor: valor!,
+      dia: dia!,
+      conta_id: conta,
+      meses: "meses" in meses ? meses.meses : null,
+      ...(inicio ? { inicio: `${inicio}-01` } : {}),
+    } as {
       valor: number;
       dia: number;
       conta_id: string;
+      meses: number | null;
       inicio?: string;
     },
   };
