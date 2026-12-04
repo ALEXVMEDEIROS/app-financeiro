@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
 import { ENDERECO_DO_SITE } from "@/lib/site";
 import "./globals.css";
@@ -14,9 +14,19 @@ export const metadata: Metadata = {
     type: "website",
     locale: "pt_BR",
     siteName: "Sobra Vida",
-    images: [{ url: "/telas/painel-computador.png", width: 1920, height: 1200, alt: "Painel do Sobra Vida com dados fictícios" }],
+    images: [{ url: "/previa.png", width: 1200, height: 630, alt: "Sobra Vida: finanças em ordem, sobra mais vida" }],
   },
   twitter: { card: "summary_large_image" },
+  // Instalado no iPhone ("Adicionar à Tela de Início"): abre em tela cheia com o nome curto.
+  appleWebApp: { capable: true, title: "Sobra Vida", statusBarStyle: "default" },
+};
+
+// Cor da barra do navegador e do app instalado, no modo claro e no escuro.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f141f" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

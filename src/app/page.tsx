@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     title: "Sobra Vida · Finanças em ordem. Sobra mais vida.",
     description: DESCRICAO,
     url: "/",
-    images: [{ url: "/telas/painel-computador.png", width: 1920, height: 1200, alt: "Painel do Sobra Vida com dados fictícios" }],
+    images: [{ url: "/previa.png", width: 1200, height: 630, alt: "Sobra Vida: finanças em ordem, sobra mais vida" }],
   },
 };
 
