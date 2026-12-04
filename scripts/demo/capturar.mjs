@@ -1,5 +1,6 @@
 // Captura as telas do app (login de demonstração, dados fictícios) com o Edge sem janela.
-// Uso: node scripts/demo/capturar.mjs <pasta-de-saida>
+// Uso: node scripts/demo/capturar.mjs <pasta-de-saida> [nome=/caminho@seletor,...]
+// Sem a lista, tira as telas da página inicial. Com "@seletor", rola até o elemento antes da foto.
 // Antes: build e "next start -p 3100" com NEXT_PUBLIC_SUPABASE_URL e _PUBLISHABLE_KEY da HOMOLOGAÇÃO;
 // depois, um build normal. As imagens escolhidas vão para public/telas/.
 import { spawn } from "node:child_process";
@@ -90,19 +91,29 @@ if (onde.startsWith("/aceitar-termos")) {
   if (onde.startsWith("/aceitar-termos")) throw new Error("aceite dos termos não passou");
 }
 
-const TELAS = [
+const PADRAO = [
   ["painel", "/painel"],
   ["lancamentos", "/lancamentos"],
   ["resultado", "/relatorios/resultado"],
   ["fluxo", "/relatorios/fluxo"],
   ["contas", "/contas"],
 ];
+const TELAS = process.argv[3]
+  ? process.argv[3].split(",").map((t) => [t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1)])
+  : PADRAO;
+async function rolar(caminho) {
+  const [, seletor] = caminho.split("@");
+  if (seletor) await avaliar(`document.querySelector(${JSON.stringify(seletor)})?.scrollIntoView({ block: "start" })`);
+  await espera(300);
+}
 for (const [nome, caminho] of TELAS) {
   await tamanho(1280, 800, 1.5, false);
-  await ir(caminho);
+  await ir(caminho.split("@")[0]);
+  await rolar(caminho);
   await foto(`${nome}-computador.png`);
   await tamanho(390, 844, 2, true);
-  await ir(caminho);
+  await ir(caminho.split("@")[0]);
+  await rolar(caminho);
   await foto(`${nome}-celular.png`);
 }
 

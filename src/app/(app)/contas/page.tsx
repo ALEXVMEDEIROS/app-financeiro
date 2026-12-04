@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { AvisoLimite } from "@/components/aviso-limite";
 import { Ajuda } from "@/components/ui/ajuda";
 import { ProgressoMeta } from "@/components/meta";
 import { Valor } from "@/components/ui/valor";
@@ -205,11 +206,14 @@ async function ListaDeContas() {
   );
 }
 
-async function AvisoLancado({ searchParams }: { searchParams: Promise<{ lancado?: string; parcelas?: string }> }) {
-  const { lancado, parcelas } = await searchParams;
+type BuscaContas = Promise<{ lancado?: string; parcelas?: string; cat?: string; venc?: string }>;
+
+async function AvisoLancado({ searchParams }: { searchParams: BuscaContas }) {
+  const { lancado, parcelas, cat, venc } = await searchParams;
   if (lancado !== "despesa" && lancado !== "receita" && lancado !== "transferencia") return null;
   const texto = { despesa: "Despesa salva.", receita: "Receita salva.", transferencia: "Transferência salva." }[lancado];
   return (
+    <>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-pos/10 px-4 py-3" role="status">
       <p className="font-semibold text-pos">
         {texto}
@@ -219,14 +223,12 @@ async function AvisoLancado({ searchParams }: { searchParams: Promise<{ lancado?
         Lançar outro
       </Link>
     </div>
+    {lancado === "despesa" && <AvisoLimite categoria={cat} vencimento={venc} />}
+    </>
   );
 }
 
-export default function PaginaContas({
-  searchParams,
-}: {
-  searchParams: Promise<{ lancado?: string; parcelas?: string }>;
-}) {
+export default function PaginaContas({ searchParams }: { searchParams: BuscaContas }) {
   return (
     <div className="flex flex-col gap-6">
       <Suspense fallback={null}>

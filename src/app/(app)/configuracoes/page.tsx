@@ -15,6 +15,11 @@ const ITENS = [
     texto: "Grupos e categorias de receitas e despesas.",
   },
   {
+    href: "/configuracoes/limites",
+    titulo: "Limites de gastos",
+    texto: "Quanto quer gastar por mês em cada categoria, em reais ou em % das receitas, com aviso aos 80%.",
+  },
+  {
     href: "/configuracoes/importar",
     titulo: "Importar lançamentos",
     texto: "Trazer lançamentos de uma planilha (arquivo CSV), com conferência linha a linha.",

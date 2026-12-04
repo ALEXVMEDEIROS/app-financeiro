@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { AvisoLimite } from "@/components/aviso-limite";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { FormLancamento, type CategoriaOpcao, type Modelo, type Sugestoes, type Tipo } from "./form-lancamento";
 
 export const metadata: Metadata = { title: "Novo lançamento · Sobra Vida", robots: { index: false } };
 
-type Parametros = Promise<{ salvo?: string; tipo?: string; n?: string; parcelas?: string; duplicar?: string; de?: string }>;
+type Parametros = Promise<{ salvo?: string; tipo?: string; n?: string; parcelas?: string; duplicar?: string; de?: string; cat?: string; venc?: string }>;
 const TIPOS: Tipo[] = ["despesa", "receita", "transferencia"];
 const NOME_SALVO: Record<Tipo, string> = {
   despesa: "Despesa salva.",
@@ -124,6 +125,7 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
           {Number(params.parcelas) > 1 && ` Foram criadas ${Number(params.parcelas)} parcelas.`} Pode lançar o próximo.
         </p>
       )}
+      {salvo === "despesa" && <AvisoLimite categoria={params.cat} vencimento={params.venc} />}
       <FormLancamento
         key={params.n ?? params.duplicar ?? "novo"}
         hoje={hojeEmSaoPaulo()}

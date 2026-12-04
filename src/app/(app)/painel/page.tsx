@@ -3,10 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { BarraLimite } from "@/components/limite";
 import { ProgressoMeta } from "@/components/meta";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { precisaDeBoasVindas } from "@/lib/boas-vindas";
+import { ALERTA, type LinhaResultado } from "@/lib/limites";
+import { limitesDoMes, type LimiteDoMes } from "@/lib/limites-servidor";
 import { nomeDaMeta, progressoDaMeta } from "@/lib/metas";
 import { formatarData, hojeEmSaoPaulo, intervaloDoMes, nomeDoMes } from "@/lib/datas";
 import { formatarPercentual, resumir, serieDeMeses, ultimosMeses, type Resumo } from "@/lib/relatorios";
@@ -125,6 +128,40 @@ function Metas({ metas }: { metas: MetaDoPainel[] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Limites de gastos do mês (R20), dos mais usados para os menos usados. */
+function LimitesDoMes({ limites, mes }: { limites: LimiteDoMes[]; mes: string }) {
+  const atencao = limites.filter((l) => l.uso.nivel === "alerta" || l.uso.nivel === "estourado").length;
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" aria-label="Limites de gastos">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          Limites de gastos em {mes}
+          <Ajuda titulo="Limites de gastos">
+            Quanto de cada limite já foi usado no mês, contando as despesas com vencimento no mês, pagas
+            ou não. Limites em percentual acompanham as receitas do mês. A barra fica laranja a partir
+            de {ALERTA}% e vermelha quando passa do limite.
+          </Ajuda>
+        </h2>
+        {atencao > 0 && (
+          <p className="text-sm font-semibold text-warn">
+            {atencao === 1 ? "1 limite pede atenção" : `${atencao} limites pedem atenção`}
+          </p>
+        )}
+      </div>
+      <ul className="flex flex-col gap-4">
+        {limites.map((l) => (
+          <li key={l.id}>
+            <BarraLimite nome={l.categoria} uso={l.uso} tipo={l.tipo} valor={l.valor} />
+          </li>
+        ))}
+      </ul>
+      <Link href="/configuracoes/limites" className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
+        Criar ou alterar limites
+      </Link>
     </section>
   );
 }
@@ -285,6 +322,7 @@ async function Painel() {
     .filter((c) => c.meta !== null && saldoPorConta.has(c.id))
     .map((c) => ({ conta_id: c.id, nome: nomeDaMeta(c), saldo: saldoPorConta.get(c.id) ?? 0, meta: Number(c.meta) }));
   const erro = saldos.error || caixa.error || previsto.error || encargos.error;
+  const limites = (lancamentos ?? 0) > 0 ? await limitesDoMes(supabase, hoje, (previsto.data ?? []) as LinhaResultado[]) : [];
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -312,6 +350,7 @@ async function Painel() {
             <Vencimentos hoje={hoje} />
           </Suspense>
           {metas.length > 0 && <Metas metas={metas} />}
+          {limites.length > 0 && <LimitesDoMes limites={limites} mes={nomeDoMes(inicio).split(" ")[0]} />}
           <ResultadoDoMes mes={inicio} caixa={resumir(caixa.data ?? [], mes)} previsto={resumir(previsto.data ?? [], mes)} />
           <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4" aria-label="Últimos 6 meses">
             <h2 className="font-display text-lg font-bold">Quanto sobrou nos últimos 6 meses</h2>

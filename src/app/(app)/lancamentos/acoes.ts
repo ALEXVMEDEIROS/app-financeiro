@@ -196,7 +196,11 @@ export async function criarLancamento(
   if (error) return { valores, mensagem: mensagemDeErro(error, mensagensDoBanco(tipo)) };
 
   // "n" muda a cada salvamento, para o formulário recomeçar limpo.
-  const sufixo = parcelas > 1 ? `&parcelas=${parcelas}` : "";
+  const sufixoParcelas = parcelas > 1 ? `&parcelas=${parcelas}` : "";
+  // R20: na despesa, leva a categoria e o vencimento para o aviso de limite.
+  const sufixo =
+    sufixoParcelas +
+    (tipo === "despesa" && valores.categoria ? `&cat=${encodeURIComponent(valores.categoria)}&venc=${encodeURIComponent(data)}` : "");
   if (depois === "outro") redirect(`/lancamentos/novo?salvo=${tipo}&tipo=${tipo}&n=${Date.now()}${sufixo}`);
   if (formData.get("volta") === "boas-vindas") redirect("/boas-vindas");
   redirect(`/contas?lancado=${tipo}${sufixo}`);

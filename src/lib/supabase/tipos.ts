@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -25,6 +25,7 @@ export type Database = {
           usuario_id: string
           valor_avaliacao: number
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           criado_em?: string
@@ -56,6 +57,7 @@ export type Database = {
           nome: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           ativa?: boolean
           criado_em?: string
@@ -90,6 +92,7 @@ export type Database = {
           nome: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           criado_em?: string
@@ -115,16 +118,15 @@ export type Database = {
           data_saldo_inicial: string
           id: string
           instituicao: string | null
-
           meta: number | null
           nome: string
           numero_conta: string | null
-
           proposito: string | null
           saldo_inicial: number
           tipo: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           agencia?: string | null
           ativa?: boolean
@@ -133,11 +135,9 @@ export type Database = {
           data_saldo_inicial?: string
           id?: string
           instituicao?: string | null
-
           meta?: number | null
           nome: string
           numero_conta?: string | null
-
           proposito?: string | null
           saldo_inicial?: number
           tipo: string
@@ -151,11 +151,9 @@ export type Database = {
           data_saldo_inicial?: string
           id?: string
           instituicao?: string | null
-
           meta?: number | null
           nome?: string
           numero_conta?: string | null
-
           proposito?: string | null
           saldo_inicial?: number
           tipo?: string
@@ -173,6 +171,7 @@ export type Database = {
           parcelas_max: number
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           ativa?: boolean
           criado_em?: string
@@ -203,6 +202,7 @@ export type Database = {
           ordem: number
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           criado_em?: string
@@ -234,6 +234,7 @@ export type Database = {
           quantidade: number
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           arquivo: string
           assinatura: string
@@ -282,6 +283,7 @@ export type Database = {
           usuario_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           categoria_id?: string | null
@@ -334,13 +336,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "lancamentos_usuario_id_importacao_id_fkey"
-            columns: ["usuario_id", "importacao_id"]
-            isOneToOne: false
-            referencedRelation: "importacoes"
-            referencedColumns: ["usuario_id", "id"]
-          },
-          {
             foreignKeyName: "lancamentos_usuario_id_categoria_id_fkey"
             columns: ["usuario_id", "categoria_id"]
             isOneToOne: false
@@ -376,10 +371,56 @@ export type Database = {
             referencedColumns: ["usuario_id", "id"]
           },
           {
+            foreignKeyName: "lancamentos_usuario_id_importacao_id_fkey"
+            columns: ["usuario_id", "importacao_id"]
+            isOneToOne: false
+            referencedRelation: "importacoes"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
             foreignKeyName: "lancamentos_usuario_id_pessoa_id_fkey"
             columns: ["usuario_id", "pessoa_id"]
             isOneToOne: false
             referencedRelation: "pessoas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
+      limites_gastos: {
+        Row: {
+          atualizado_em: string
+          categoria_id: string
+          criado_em: string
+          id: string
+          tipo: string
+          usuario_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          categoria_id: string
+          criado_em?: string
+          id?: string
+          tipo: string
+          usuario_id?: string
+          valor: number
+        }
+        Update: {
+          atualizado_em?: string
+          categoria_id?: string
+          criado_em?: string
+          id?: string
+          tipo?: string
+          usuario_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "limites_gastos_usuario_id_categoria_id_fkey"
+            columns: ["usuario_id", "categoria_id"]
+            isOneToOne: true
+            referencedRelation: "categorias"
             referencedColumns: ["usuario_id", "id"]
           },
         ]
@@ -395,6 +436,7 @@ export type Database = {
           termos_aceitos_em: string | null
           termos_versao: string | null
         }
+        ComputedFields: never
         Insert: {
           boas_vindas_em?: string | null
           criado_em?: string
@@ -436,6 +478,7 @@ export type Database = {
           uf: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           ativa?: boolean
           bairro?: string | null
@@ -481,13 +524,10 @@ export type Database = {
     Functions: {
       aceitar_termos: { Args: { p_versao: string }; Returns: string }
       cancelar_exclusao_conta: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      desfazer_importacao: {
-        Args: { p_id: string }
-        Returns: number
-      }
+      desfazer_importacao: { Args: { p_id: string }; Returns: number }
       encargos_por_mes: {
         Args: { p_ano: number }
         Returns: {
@@ -533,11 +573,16 @@ export type Database = {
         }[]
       }
       importar_lancamentos: {
-        Args: { p_arquivo: string; p_assinatura: string; p_linhas: Json; p_pessoas: Json }
+        Args: {
+          p_arquivo: string
+          p_assinatura: string
+          p_linhas: Json
+          p_pessoas: Json
+        }
         Returns: string
       }
       movimentos_contas: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           categoria_id: string
           conta_id: string
@@ -551,10 +596,13 @@ export type Database = {
           tipo: string
         }[]
       }
-      registrar_tentativa: { Args: { p_acao: string; p_chaves: string[] }; Returns: boolean }
       pedir_exclusao_conta: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: string
+      }
+      registrar_tentativa: {
+        Args: { p_acao: string; p_chaves: string[] }
+        Returns: boolean
       }
       resultado_mensal: {
         Args: { p_ano: number; p_visao?: string }

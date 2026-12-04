@@ -17,12 +17,13 @@ export const TABELAS = {
   bens: ["id", "nome", "tipo", "valor_avaliacao", "data_avaliacao", "ativo", "criado_em"],
   lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "criado_em", "atualizado_em"],
   importacoes: ["id", "arquivo", "quantidade", "pessoas_criadas", "assinatura", "criado_em", "desfeita_em"],
+  limites_de_gastos: ["id", "categoria_id", "tipo", "valor", "criado_em", "atualizado_em"],
 } as const;
 
 export type NomeTabela = keyof typeof TABELAS;
 export type Linha = Record<string, unknown>;
 
-const DINHEIRO = new Set(["saldo_inicial", "valor", "juros", "multa", "desconto", "valor_avaliacao"]);
+const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "valor_avaliacao"]);
 
 /** Um valor do banco como texto de CSV (dinheiro com vírgula, sim/não, listas com vírgula). */
 export function valorCsv(coluna: string, v: unknown): string {
