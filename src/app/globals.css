@@ -1,35 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f3f6f7;
+  --bg: #f6f5f2;
   --surface: #ffffff;
-  --fg: #12212a;
-  --muted: #566873;
-  --line: #d6e0e5;
-  --accent: #0d6e66;
+  --fg: #1b2130;
+  --muted: #5b6170;
+  --line: #dddad3;
+  --accent: #223154;
+  /* Dourado da marca M&V: --dourado para detalhes; --dourado-texto para texto pequeno (contraste 5:1). */
+  --dourado: #a8834e;
+  --dourado-texto: #8a6a3b;
   --pos: #17784a;
   --neg: #bf3d2a;
-  --warn: #b7791f;
+  --warn: #b45309;
   /* Gráfico: validados (dataviz) contra a superfície clara; o sinal também vem da posição e do rótulo. */
   --grafico-pos: #17784a;
   --grafico-neg: #bf3d2a;
-  --grafico-grade: #e3e9ec;
+  --grafico-grade: #e8e5df;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1519;
-    --surface: #142128;
-    --fg: #e4edf1;
-    --muted: #90a3ad;
-    --line: #24363e;
-    --accent: #34c3b3;
+    --bg: #0f141f;
+    --surface: #171d2b;
+    --fg: #e7e3da;
+    --muted: #a3a7b3;
+    --line: #2b3345;
+    --accent: #c9a46a;
+    --dourado: #c9a46a;
+    --dourado-texto: #c9a46a;
     --pos: #4fd08a;
     --neg: #f2836f;
-    --warn: #e5b45a;
+    --warn: #f0a868;
     --grafico-pos: #2f9e63;
     --grafico-neg: #e06a52;
-    --grafico-grade: #22343c;
+    --grafico-grade: #262e40;
     color-scheme: dark;
   }
 }
@@ -41,6 +46,8 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-dourado: var(--dourado);
+  --color-dourado-texto: var(--dourado-texto);
   --color-pos: var(--pos);
   --color-neg: var(--neg);
   --color-warn: var(--warn);
