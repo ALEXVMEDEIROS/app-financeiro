@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { ehVersaoAntiga, recarregarUmaVez } from "@/lib/versao-antiga";
 import { Marca } from "@/components/marca";
 
 export default function Erro({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
+    // Aba aberta antes da versão nova do site: recarrega sozinha uma vez.
+    if (ehVersaoAntiga(error)) recarregarUmaVez();
   }, [error]);
 
   return (
@@ -15,7 +18,7 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
       <p className="text-muted">Confira sua conexão com a internet e tente de novo em alguns instantes.</p>
       <button
         type="button"
-        onClick={reset}
+        onClick={() => (ehVersaoAntiga(error) ? window.location.reload() : reset())}
         className="inline-flex min-h-11 items-center self-start rounded-lg bg-accent px-4 font-semibold text-bg"
       >
         Tentar de novo

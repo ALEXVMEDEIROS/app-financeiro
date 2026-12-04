@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { ehVersaoAntiga, recarregarUmaVez } from "@/lib/versao-antiga";
 
 // Erro inesperado numa tela da área logada (por exemplo, conexão caiu no meio
 // de um salvamento). Mostra um texto em português e um caminho de volta; o
@@ -9,6 +10,8 @@ import { useEffect } from "react";
 export default function ErroDaTela({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
+    // Aba aberta antes da versão nova do site: recarrega sozinha uma vez.
+    if (ehVersaoAntiga(error)) recarregarUmaVez();
   }, [error]);
 
   return (
@@ -21,7 +24,7 @@ export default function ErroDaTela({ error, reset }: { error: Error & { digest?:
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={() => (ehVersaoAntiga(error) ? window.location.reload() : reset())}
           className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-semibold text-bg"
         >
           Tentar de novo
