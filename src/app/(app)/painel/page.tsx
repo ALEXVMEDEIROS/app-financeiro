@@ -155,7 +155,7 @@ function LimitesDoMes({ limites, mes }: { limites: LimiteDoMes[]; mes: string })
       <ul className="flex flex-col gap-4">
         {limites.map((l) => (
           <li key={l.id}>
-            <BarraLimite nome={l.categoria} uso={l.uso} tipo={l.tipo} valor={l.valor} />
+            <BarraLimite nome={l.categoria} grupo={l.grupo} uso={l.uso} tipo={l.tipo} valor={l.valor} />
           </li>
         ))}
       </ul>

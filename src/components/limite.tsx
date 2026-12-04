@@ -21,12 +21,15 @@ export function fraseDoUso(uso: UsoDoLimite): string {
 /** Barra de uso do limite (R20): cinza-azulado até 80%, laranja a partir de 80%, vermelho ao passar. */
 export function BarraLimite({
   nome,
+  grupo,
   uso,
   tipo,
   valor,
   mostrarRegra = true,
 }: {
   nome: string;
+  /** Grupo da categoria, para diferenciar nomes iguais (ex.: Supermercado em Alimentação ou em Moradia). */
+  grupo?: string;
   uso: UsoDoLimite;
   tipo: TipoLimite;
   valor: number;
@@ -36,7 +39,10 @@ export function BarraLimite({
   return (
     <div className="flex flex-col gap-1.5">
       <p className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate font-semibold" title={nome}>{nome}</span>
+        <span className="min-w-0 truncate" title={grupo ? `${nome} (${grupo})` : nome}>
+          <span className="font-semibold">{nome}</span>
+          {grupo && <span className="text-sm text-muted"> · {grupo}</span>}
+        </span>
         <span className={`shrink-0 font-semibold tabular-nums ${COR_TEXTO[uso.nivel]}`}>
           {uso.nivel === "sem-receita" ? "—" : textoPercentual(uso.usado)}
         </span>

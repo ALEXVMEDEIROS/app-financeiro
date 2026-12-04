@@ -34,6 +34,10 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Busca> }) {
   const receitas = totaisDoMes(linhas, mes).receitas;
 
   const comLimite = new Set(limites.map((l) => l.categoria_id));
+  // Nomes repetidos em grupos diferentes (ex.: Supermercado em Moradia e em Alimentação) levam o grupo no rótulo.
+  const gruposDespesa = new Set((grupos.data ?? []).map((g) => g.id));
+  const vezes = new Map<string, number>();
+  for (const c of categorias.data ?? []) if (gruposDespesa.has(c.grupo_id)) vezes.set(c.nome, (vezes.get(c.nome) ?? 0) + 1);
   const opcoes: GrupoDeOpcoes[] = (grupos.data ?? [])
     .sort((a, b) => a.ordem - b.ordem)
     .map((g) => ({
@@ -41,7 +45,10 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Busca> }) {
       opcoes: (categorias.data ?? [])
         .filter((c) => c.grupo_id === g.id)
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-        .map((c) => ({ valor: c.id, rotulo: comLimite.has(c.id) ? `${c.nome} (já tem limite)` : c.nome })),
+        .map((c) => {
+          const nome = (vezes.get(c.nome) ?? 0) > 1 ? `${c.nome} (${g.nome})` : c.nome;
+          return { valor: c.id, rotulo: comLimite.has(c.id) ? `${nome} · já tem limite` : nome };
+        }),
     }))
     .filter((g) => g.opcoes.length > 0);
 
@@ -73,10 +80,10 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Busca> }) {
           <ul className="flex flex-col gap-3">
             {limites.map((l) => (
               <li key={l.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-                <BarraLimite nome={l.categoria} uso={l.uso} tipo={l.tipo} valor={l.valor} mostrarRegra={false} />
+                <BarraLimite nome={l.categoria} grupo={l.grupo} uso={l.uso} tipo={l.tipo} valor={l.valor} mostrarRegra={false} />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                   <span className="text-sm text-muted">
-                    {l.grupo} · {descricaoDoLimite(l.tipo, l.valor)}
+                    Limite: {descricaoDoLimite(l.tipo, l.valor)}
                   </span>
                   <span className="flex gap-1">
                     <Link
