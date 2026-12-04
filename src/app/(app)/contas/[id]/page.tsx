@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
+import { ProgressoMeta } from "@/components/meta";
 import { Valor } from "@/components/ui/valor";
 import { resumoDadosBancarios } from "@/lib/bancos";
 import { diaDaSemana, formatarData, hojeEmSaoPaulo, intervaloDoMes, mesDoParametro, nomeDoMes, somarMeses } from "@/lib/datas";
@@ -37,7 +38,7 @@ async function Extrato({ params, searchParams }: Props) {
   const supabase = await createClient();
   const { data: conta } = await supabase
     .from("contas_financeiras")
-    .select("id, instituicao, nome, tipo, ativa, codigo_banco, agencia, numero_conta, data_saldo_inicial")
+    .select("id, instituicao, nome, tipo, ativa, codigo_banco, agencia, numero_conta, data_saldo_inicial, proposito, meta")
     .eq("id", id)
     .maybeSingle();
   // A proteção por usuário faz a conta de outra pessoa simplesmente não aparecer.
@@ -69,6 +70,7 @@ async function Extrato({ params, searchParams }: Props) {
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">{NOME_TIPO[conta.tipo] ?? conta.tipo}</p>
           <h1 className="font-display text-3xl font-extrabold tracking-tight">{titulo}</h1>
           {dados && <p className="text-sm text-muted tabular-nums">{dados}</p>}
+          {conta.proposito && <p className="font-semibold text-dourado-texto">{conta.proposito}</p>}
           {!conta.ativa && <p className="text-sm font-semibold text-warn">Conta desativada</p>}
         </div>
         <Link href={`/contas/${id}/editar`} className={botao}>
@@ -90,6 +92,13 @@ async function Extrato({ params, searchParams }: Props) {
             <Valor valor={Number(saldoConta.saldo_previsto)} className="text-lg" />
             <span className="text-xs font-semibold text-accent">Ver o previsto desta conta</span>
           </Link>
+        </section>
+      )}
+
+      {saldoConta && conta.meta && (
+        <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3" aria-label="Meta da conta">
+          <span className="text-xs font-semibold text-muted">Meta da conta</span>
+          <ProgressoMeta saldo={Number(saldoConta.saldo_atual)} meta={Number(conta.meta)} />
         </section>
       )}
 

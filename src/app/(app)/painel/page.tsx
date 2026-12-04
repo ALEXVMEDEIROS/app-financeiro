@@ -3,9 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ProgressoMeta } from "@/components/meta";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { precisaDeBoasVindas } from "@/lib/boas-vindas";
+import { nomeDaMeta, progressoDaMeta } from "@/lib/metas";
 import { formatarData, hojeEmSaoPaulo, intervaloDoMes, nomeDoMes } from "@/lib/datas";
 import { formatarPercentual, resumir, serieDeMeses, ultimosMeses, type Resumo } from "@/lib/relatorios";
 import { createClient } from "@/lib/supabase/server";
@@ -93,6 +95,36 @@ function Saldos({ hoje, previsto, fimDoMes }: { hoje: number; previsto: number; 
         <Valor valor={previsto} className="font-display text-3xl" />
         <span className="text-xs text-muted">Hoje mais o que está em aberto até o fim do mês, inclusive atrasados.</span>
       </Link>
+    </section>
+  );
+}
+
+type MetaDoPainel = { conta_id: string; nome: string; saldo: number; meta: number };
+
+/** Metas das contas ativas (R19): propósito, quanto tem, o percentual atingido e o que falta. */
+function Metas({ metas }: { metas: MetaDoPainel[] }) {
+  const ordenadas = [...metas].sort(
+    (a, b) => progressoDaMeta(b.saldo, b.meta).atingido - progressoDaMeta(a.saldo, a.meta).atingido,
+  );
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" aria-label="Suas metas">
+      <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+        Suas metas
+        <Ajuda titulo="Metas">
+          Cada meta compara o saldo de hoje da conta com o valor que você quer juntar. Depósitos e
+          receitas na conta sobem o percentual; retiradas o reduzem. Para criar ou mudar uma meta,
+          edite a conta.
+        </Ajuda>
+      </h2>
+      <ul className="flex flex-col gap-4">
+        {ordenadas.map((m) => (
+          <li key={m.conta_id}>
+            <Link href={`/contas/${m.conta_id}`} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-accent">
+              <ProgressoMeta saldo={m.saldo} meta={m.meta} nome={m.nome} />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -215,7 +247,7 @@ async function Painel() {
 
   const meses6 = ultimosMeses(hoje, 6);
   const anoAnterior = meses6[0].ano < ano ? meses6[0].ano : null;
-  const [{ data: perfil }, { count: lancamentos }, saldos, caixa, previsto, encargos, caixaAnterior] = await Promise.all([
+  const [{ data: perfil }, { count: lancamentos }, saldos, caixa, previsto, encargos, caixaAnterior, { data: contasComMeta }] = await Promise.all([
     supabase.from("perfis").select("nome, boas_vindas_em").eq("id", usuarioId).single(),
     supabase.from("lancamentos").select("id", { count: "exact", head: true }),
     supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: fim }),
@@ -225,6 +257,7 @@ async function Painel() {
     anoAnterior
       ? supabase.rpc("resultado_mensal", { p_ano: anoAnterior, p_visao: "caixa" })
       : Promise.resolve({ data: [], error: null }),
+    supabase.from("contas_financeiras").select("id, nome, proposito, meta").eq("ativa", true).not("meta", "is", null),
   ]);
   const serie = serieDeMeses(meses6, {
     [ano]: caixa.data ?? [],
@@ -247,6 +280,10 @@ async function Painel() {
   }
   const soma = (campo: "saldo_atual" | "saldo_previsto") =>
     ativas.reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
+  const saldoPorConta = new Map(ativas.map((c) => [c.conta_id, Number(c.saldo_atual)]));
+  const metas: MetaDoPainel[] = (contasComMeta ?? [])
+    .filter((c) => c.meta !== null && saldoPorConta.has(c.id))
+    .map((c) => ({ conta_id: c.id, nome: nomeDaMeta(c), saldo: saldoPorConta.get(c.id) ?? 0, meta: Number(c.meta) }));
   const erro = saldos.error || caixa.error || previsto.error || encargos.error;
 
   return (
@@ -261,6 +298,7 @@ async function Painel() {
       {ativas.length > 0 && (lancamentos ?? 0) === 0 && (
         <>
           <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} />
+          {metas.length > 0 && <Metas metas={metas} />}
           <FaltaLancamento />
         </>
       )}
@@ -273,6 +311,7 @@ async function Painel() {
           <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-line" />}>
             <Vencimentos hoje={hoje} />
           </Suspense>
+          {metas.length > 0 && <Metas metas={metas} />}
           <ResultadoDoMes mes={inicio} caixa={resumir(caixa.data ?? [], mes)} previsto={resumir(previsto.data ?? [], mes)} />
           <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4" aria-label="Últimos 6 meses">
             <h2 className="font-display text-lg font-bold">Quanto sobrou nos últimos 6 meses</h2>

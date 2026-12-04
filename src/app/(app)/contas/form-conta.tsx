@@ -19,6 +19,8 @@ export type DadosConta = {
   tipo?: string;
   saldo?: number;
   data?: string;
+  proposito?: string | null;
+  meta?: number | null;
 };
 
 const TIPOS = [
@@ -170,6 +172,32 @@ export function FormConta({
           </Ajuda>
         }
       />
+      <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
+        <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
+          Meta <span className="font-normal text-muted">(opcional)</span>
+          <Ajuda titulo="Meta da conta">
+            Use quando o dinheiro desta conta tem um destino, como uma viagem ou a reserva de
+            emergência. O Sobra Vida compara o saldo de hoje da conta com a meta e mostra quanto já
+            foi atingido: com R$ 1.000,00 na conta e meta de R$ 10.000,00, você está em 10%. Cada
+            depósito ou receita na conta sobe o percentual; retiradas o reduzem.
+          </Ajuda>
+        </legend>
+        <Campo
+          id="proposito"
+          rotulo="Propósito"
+          autoComplete="off"
+          valorInicial={inicial.proposito ?? ""}
+          erro={estado.erros?.proposito}
+          dica="Ex.: Viagem de fim de ano, Reserva de emergência, Carro novo."
+        />
+        <CampoValor
+          id="meta"
+          rotulo="Quanto quer juntar"
+          valorInicial={inicial.meta ?? undefined}
+          erro={estado.erros?.meta}
+          dica="Ex.: 10.000,00. Deixe em branco se a conta não tem meta."
+        />
+      </fieldset>
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
         <Botao type="submit" disabled={salvando}>

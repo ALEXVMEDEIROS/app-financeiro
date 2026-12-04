@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
+import { ProgressoMeta } from "@/components/meta";
 import { Valor } from "@/components/ui/valor";
+import { nomeDaMeta } from "@/lib/metas";
 import { resumoDadosBancarios } from "@/lib/bancos";
 import { formatarData, hojeEmSaoPaulo, intervaloDoMes } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
@@ -26,6 +28,8 @@ type LinhaSaldo = {
   ativa: boolean;
   saldo_atual: number;
   saldo_previsto: number;
+  proposito?: string | null;
+  meta?: number | null;
 };
 
 const SEM_INSTITUICAO = "Outras contas";
@@ -73,6 +77,13 @@ function CartaoConta({
         <span>Previsto em {formatarData(fimDoMes).slice(0, 5)}</span>
         <Valor valor={Number(conta.saldo_previsto)} className="text-sm" />
       </p>
+      {conta.meta ? (
+        <div className="border-t border-line pt-2">
+          <ProgressoMeta saldo={Number(conta.saldo_atual)} meta={Number(conta.meta)} nome={nomeDaMeta(conta)} compacto />
+        </div>
+      ) : conta.proposito ? (
+        <p className="border-t border-line pt-2 text-sm font-semibold">{conta.proposito}</p>
+      ) : null}
       </Link>
     </li>
   );
@@ -115,9 +126,14 @@ async function ListaDeContas() {
   // Dados bancários (código, agência, conta) vêm da própria tabela de contas.
   const { data: detalhes } = await supabase
     .from("contas_financeiras")
-    .select("id, codigo_banco, agencia, numero_conta");
+    .select("id, codigo_banco, agencia, numero_conta, proposito, meta");
   const resumoPorConta = new Map((detalhes ?? []).map((d) => [d.id, resumoDadosBancarios(d)]));
-  const contas = ((data ?? []) as LinhaSaldo[]).map((c) => ({ ...c, dados: resumoPorConta.get(c.conta_id) }));
+  const metaPorConta = new Map((detalhes ?? []).map((d) => [d.id, { proposito: d.proposito, meta: d.meta }]));
+  const contas = ((data ?? []) as LinhaSaldo[]).map((c) => ({
+    ...c,
+    dados: resumoPorConta.get(c.conta_id),
+    ...metaPorConta.get(c.conta_id),
+  }));
   const ativas = contas.filter((c) => c.ativa);
   const desativadas = contas.filter((c) => !c.ativa);
 

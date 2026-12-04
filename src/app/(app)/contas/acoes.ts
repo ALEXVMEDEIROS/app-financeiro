@@ -17,6 +17,8 @@ export type EstadoConta = {
     tipo?: string;
     saldo?: string;
     data?: string;
+    proposito?: string;
+    meta?: string;
   };
 };
 
@@ -34,6 +36,8 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   const tipo = String(formData.get("tipo") ?? "");
   const textoSaldo = String(formData.get("saldo") ?? "").trim();
   const data = String(formData.get("data") ?? "");
+  const proposito = String(formData.get("proposito") ?? "").trim().replace(/s+/g, " ");
+  const textoMeta = String(formData.get("meta") ?? "").trim();
 
   const erros: EstadoConta["erros"] = {};
   if (instituicao.length > 60) erros.instituicao = "Use no máximo 60 caracteres.";
@@ -50,6 +54,10 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   if (saldo === null) erros.saldo = "Informe um valor como 1.234,56 (use - na frente se estiver negativo).";
   else if (Math.abs(saldo) > VALOR_MAXIMO) erros.saldo = TEXTO_VALOR_MAXIMO;
   if (!dataValida(data)) erros.data = "Escolha uma data válida.";
+  if (proposito.length > 60) erros.proposito = "Use no máximo 60 caracteres.";
+  const meta = textoMeta === "" ? null : lerValor(textoMeta);
+  if (textoMeta !== "" && (meta === null || meta <= 0)) erros.meta = "Informe a meta como 10.000,00 (maior que zero).";
+  else if (meta !== null && meta > VALOR_MAXIMO) erros.meta = TEXTO_VALOR_MAXIMO;
   if (Object.keys(erros).length > 0) return { erros };
 
   const supabase = await createClient();
@@ -62,6 +70,8 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     tipo: tipo as TipoConta,
     saldo_inicial: saldo as number,
     data_saldo_inicial: data,
+    proposito: proposito || null,
+    meta,
   };
   const { error } = id
     ? await supabase.from("contas_financeiras").update(dados).eq("id", id)

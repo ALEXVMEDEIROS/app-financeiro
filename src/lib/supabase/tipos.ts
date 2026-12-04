@@ -115,8 +115,12 @@ export type Database = {
           data_saldo_inicial: string
           id: string
           instituicao: string | null
+
+          meta: number | null
           nome: string
           numero_conta: string | null
+
+          proposito: string | null
           saldo_inicial: number
           tipo: string
           usuario_id: string
@@ -129,8 +133,12 @@ export type Database = {
           data_saldo_inicial?: string
           id?: string
           instituicao?: string | null
+
+          meta?: number | null
           nome: string
           numero_conta?: string | null
+
+          proposito?: string | null
           saldo_inicial?: number
           tipo: string
           usuario_id?: string
@@ -143,8 +151,12 @@ export type Database = {
           data_saldo_inicial?: string
           id?: string
           instituicao?: string | null
+
+          meta?: number | null
           nome?: string
           numero_conta?: string | null
+
+          proposito?: string | null
           saldo_inicial?: number
           tipo?: string
           usuario_id?: string
