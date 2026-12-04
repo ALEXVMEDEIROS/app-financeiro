@@ -11,7 +11,14 @@ import { createClient } from "@/lib/supabase/server";
 // Plano de contas (R5): grupos (com natureza receita ou despesa) e categorias.
 // Nada é apagado: desativar tira das listas do lançamento e mantém o histórico.
 
-export type EstadoNome = { erro?: string; ok?: number };
+export type EstadoNome = {
+  erro?: string;
+  ok?: number;
+  /** Só no "+ Nova categoria" com conta fixa. */
+  errosFixa?: EstadoFixa["erros"];
+  valoresFixa?: EstadoFixa["valores"];
+  nome?: string;
+};
 
 const CAMINHO = "/configuracoes/plano-de-contas";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,11 +40,35 @@ export async function criarCategoria(_anterior: EstadoNome, formData: FormData):
   const grupoId = String(formData.get("grupo_id") ?? "");
   if (!UUID.test(grupoId)) return { erro: "Grupo inválido. Atualize a página." };
 
+  const fixa = formData.get("fixa") === "1" ? lerCamposFixa(formData, true) : null;
+  if (fixa && !fixa.dados) return { errosFixa: fixa.erros, valoresFixa: fixa.valores, nome: lido.nome };
+
   const supabase = await createClient();
-  const { error } = await supabase.from("categorias").insert({ grupo_id: grupoId, nome: lido.nome });
-  if (error) return { erro: mensagemDeErro(error, { "23505": repetido("categoria") }) };
+  const { data: criada, error } = await supabase
+    .from("categorias")
+    .insert({ grupo_id: grupoId, nome: lido.nome })
+    .select("id")
+    .single();
+  if (error) {
+    return {
+      erro: mensagemDeErro(error, { "23505": repetido("categoria") }),
+      valoresFixa: fixa?.valores,
+      nome: lido.nome,
+    };
+  }
   revalidatePath(CAMINHO);
-  return { ok: Date.now() };
+  if (!fixa?.dados) return { ok: Date.now() };
+
+  // Categoria criada; agora a conta fixa. Se falhar, a categoria fica e o
+  // usuário termina na tela dela.
+  const { data: nova, error: erroFixa } = await supabase
+    .from("contas_fixas")
+    .insert({ ...fixa.dados, inicio: fixa.dados.inicio!, categoria_id: criada.id })
+    .select("id")
+    .single();
+  if (erroFixa) redirect(`${CAMINHO}/${criada.id}?fixa=1&erro=fixa`);
+  await supabase.rpc("aplicar_conta_fixa", { p_id: nova.id });
+  redirect(`${CAMINHO}/${criada.id}?salvo=fixa`);
 }
 
 /** Cria um grupo novo, no fim da lista da natureza escolhida. */
@@ -137,36 +168,18 @@ export type EstadoFixa = {
 /** Cria ou altera a conta fixa de uma categoria de despesa e cria/ajusta os meses. */
 export async function salvarContaFixa(_anterior: EstadoFixa, formData: FormData): Promise<EstadoFixa> {
   const categoria = String(formData.get("categoria_id") ?? "");
-  const textoValor = String(formData.get("valor") ?? "").trim();
-  const textoDia = String(formData.get("dia") ?? "").trim();
-  const conta = String(formData.get("conta") ?? "");
-  const textoInicio = formData.has("inicio") ? String(formData.get("inicio") ?? "") : null;
-  const valores = { valor: textoValor, dia: textoDia, conta, inicio: textoInicio ?? undefined };
-  const erros: EstadoFixa["erros"] = {};
-
+  const lido = lerCamposFixa(formData, formData.has("inicio"));
+  const valores = lido.valores;
   if (!UUID.test(categoria)) return { mensagem: "Categoria inválida. Atualize a página.", valores };
-  const valor = lerValor(textoValor);
-  if (valor == null || valor <= 0) erros.valor = "Informe o valor de todo mês, como 1.500,00.";
-  else if (valor > VALOR_MAXIMO) erros.valor = TEXTO_VALOR_MAXIMO;
-  const dia = lerDia(textoDia);
-  if (dia == null) erros.dia = "Informe um dia de 1 a 31.";
-  if (!UUID.test(conta)) erros.conta = "Escolha de qual conta sai o pagamento.";
-  let inicio: string | null = null;
-  if (textoInicio != null) {
-    inicio = lerMes(textoInicio);
-    const atual = hojeEmSaoPaulo().slice(0, 7);
-    if (inicio == null) erros.inicio = "Escolha o mês da primeira conta.";
-    else if (inicio < atual) erros.inicio = "O primeiro mês não pode ser anterior ao mês atual.";
-  }
-  if (Object.keys(erros).length) return { erros, valores };
+  if (!lido.dados) return { erros: lido.erros, valores };
 
   const supabase = await createClient();
-  const dados = { valor: valor!, dia: dia!, conta_id: conta };
+  const { inicio, ...dados } = lido.dados;
   let id: string | undefined;
   if (inicio) {
     const { data, error } = await supabase
       .from("contas_fixas")
-      .insert({ ...dados, categoria_id: categoria, inicio: `${inicio}-01` })
+      .insert({ ...dados, inicio, categoria_id: categoria })
       .select("id")
       .single();
     if (error) return { mensagem: erroDaFixa(error), valores };
@@ -192,6 +205,40 @@ export async function salvarContaFixa(_anterior: EstadoFixa, formData: FormData)
   }
   revalidatePath(CAMINHO);
   redirect(`${CAMINHO}/${categoria}?salvo=fixa`);
+}
+
+/** Lê e confere os campos da conta fixa (valor, dia, conta e, ao criar, o primeiro mês). */
+function lerCamposFixa(formData: FormData, comInicio: boolean) {
+  const textoValor = String(formData.get("valor") ?? "").trim();
+  const textoDia = String(formData.get("dia") ?? "").trim();
+  const conta = String(formData.get("conta") ?? "");
+  const textoInicio = comInicio ? String(formData.get("inicio") ?? "") : undefined;
+  const valores = { valor: textoValor, dia: textoDia, conta, inicio: textoInicio };
+  const erros: NonNullable<EstadoFixa["erros"]> = {};
+
+  const valor = lerValor(textoValor);
+  if (valor == null || valor <= 0) erros.valor = "Informe o valor de todo mês, como 1.500,00.";
+  else if (valor > VALOR_MAXIMO) erros.valor = TEXTO_VALOR_MAXIMO;
+  const dia = lerDia(textoDia);
+  if (dia == null) erros.dia = "Informe um dia de 1 a 31.";
+  if (!UUID.test(conta)) erros.conta = "Escolha de qual conta sai o pagamento.";
+  let inicio: string | null = null;
+  if (comInicio) {
+    inicio = lerMes(textoInicio ?? "");
+    if (inicio == null) erros.inicio = "Escolha o mês da primeira conta.";
+    else if (inicio < hojeEmSaoPaulo().slice(0, 7)) erros.inicio = "O primeiro mês não pode ser anterior ao mês atual.";
+  }
+  if (Object.keys(erros).length) return { erros, valores, dados: null };
+  return {
+    erros,
+    valores,
+    dados: { valor: valor!, dia: dia!, conta_id: conta, ...(inicio ? { inicio: `${inicio}-01` } : {}) } as {
+      valor: number;
+      dia: number;
+      conta_id: string;
+      inicio?: string;
+    },
+  };
 }
 
 function erroDaFixa(error: { code?: string; message: string }) {

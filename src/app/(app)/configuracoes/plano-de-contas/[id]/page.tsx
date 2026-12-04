@@ -84,7 +84,9 @@ async function Conteudo({ params, searchParams }: Props) {
       )}
       {erro && (
         <p className="rounded-lg bg-neg/10 px-3 py-2 text-neg" role="alert">
-          Não foi possível concluir agora. Tente de novo em alguns instantes.
+          {erro === "fixa"
+            ? "A categoria foi criada, mas a conta fixa não foi salva. Preencha de novo abaixo."
+            : "Não foi possível concluir agora. Tente de novo em alguns instantes."}
         </p>
       )}
 

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
 import { descricaoDaFixa } from "@/lib/contas-fixas";
+import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { alternarCategoria, alternarGrupo } from "./acoes";
 import { NomeEditavel, NovaCategoria, NovoGrupo } from "./formularios";
@@ -24,13 +25,15 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
   const natureza: Natureza = texto === "receita" ? "receita" : "despesa";
 
   const supabase = await createClient();
-  const [grupos, categorias, usos, fixas] = await Promise.all([
+  const [grupos, categorias, usos, fixas, contas] = await Promise.all([
     supabase.from("grupos").select("id, nome, natureza, ordem, ativo").order("ordem").order("nome"),
     supabase.from("categorias").select("id, nome, grupo_id, ativa").order("nome"),
     // Só a coluna da categoria, para contar quantos lançamentos cada uma tem.
     supabase.from("lancamentos").select("categoria_id").not("categoria_id", "is", null).limit(20000),
     supabase.from("contas_fixas").select("categoria_id, valor, dia"),
+    supabase.from("contas_financeiras").select("id, nome").eq("ativa", true).order("nome"),
   ]);
+  const paraDespesa = natureza === "despesa" ? { contas: contas.data ?? [], hoje: hojeEmSaoPaulo() } : undefined;
   const fixaPorCategoria = new Map((fixas.data ?? []).map((f) => [f.categoria_id, f]));
 
   if (grupos.error || categorias.error) {
@@ -148,7 +151,7 @@ async function Plano({ searchParams }: { searchParams: Parametros }) {
                   })}
                 </ul>
               )}
-              {g.ativo && <NovaCategoria grupoId={g.id} />}
+              {g.ativo && <NovaCategoria grupoId={g.id} despesa={paraDespesa} />}
             </section>
           );
         })

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Botao } from "@/components/ui/botao";
 import { CampoValor } from "@/components/ui/campos";
 import { formatarData } from "@/lib/datas";
@@ -88,41 +88,38 @@ export function FormCategoria({
   );
 }
 
-/** Conta fixa: valor, dia, conta de onde sai e (só ao criar) o primeiro mês. */
-export function FormContaFixa({
-  categoriaId,
+export type ErrosFixa = EstadoFixa["erros"];
+export type ValoresFixa = EstadoFixa["valores"];
+
+/**
+ * Campos da conta fixa (valor, dia, conta e, ao criar, o primeiro mês). Usados na
+ * tela da categoria e no "+ Nova categoria" dos grupos de despesa.
+ */
+export function CamposContaFixa({
   contas,
   hoje,
   inicial,
+  erros,
+  valores,
+  comInicio,
 }: {
-  categoriaId: string;
   contas: { id: string; nome: string }[];
   hoje: string;
   inicial?: { valor: number; dia: number; conta: string };
+  erros?: ErrosFixa;
+  valores?: ValoresFixa;
+  comInicio: boolean;
 }) {
-  const [estado, enviar, salvando] = useActionState<EstadoFixa, FormData>(salvarContaFixa, {});
-  const v = estado.valores;
-  const [dia, setDia] = useState<string>(v?.dia ?? (inicial ? String(inicial.dia) : ""));
+  const [dia, setDia] = useState<string>(valores?.dia ?? (inicial ? String(inicial.dia) : ""));
   const diaLido = lerDia(dia);
   const mesAtual = hoje.slice(0, 7);
-  const [inicio, setInicio] = useState<string>(v?.inicio ?? "");
+  const [inicio, setInicio] = useState<string>(valores?.inicio ?? "");
   const inicioUsado = inicio || (diaLido ? primeiroMesSugerido(hoje, diaLido) : mesAtual);
 
   return (
-    <form action={enviar} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
-      <input type="hidden" name="categoria_id" value={categoriaId} />
-      {estado.mensagem && (
-        <p className="rounded-lg bg-neg/10 px-3 py-2 text-neg" role="alert">
-          {estado.mensagem}
-        </p>
-      )}
+    <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoValor
-          id="valor"
-          rotulo="Valor de todo mês"
-          valorInicial={inicial?.valor}
-          erro={estado.erros?.valor}
-        />
+        <CampoValor id="valor" rotulo="Valor de todo mês" valorInicial={inicial?.valor} erro={erros?.valor} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="dia" className="text-sm font-semibold">
             Dia do vencimento
@@ -135,13 +132,12 @@ export function FormContaFixa({
             placeholder="10"
             value={dia}
             onChange={(e) => setDia(e.target.value)}
-            aria-invalid={Boolean(estado.erros?.dia)}
+            aria-invalid={Boolean(erros?.dia)}
             aria-describedby="dia-ajuda"
-            className={`${campo(estado.erros?.dia)} max-w-28 text-right tabular-nums`}
+            className={`${campo(erros?.dia)} max-w-28 text-right tabular-nums`}
           />
-          <p id="dia-ajuda" className={`text-sm ${estado.erros?.dia ? "text-neg" : "text-muted"}`}>
-            {estado.erros?.dia ??
-              (diaLido && diaLido >= 29 ? "Em mês mais curto, vence no último dia." : "De 1 a 31.")}
+          <p id="dia-ajuda" className={`text-sm ${erros?.dia ? "text-neg" : "text-muted"}`}>
+            {erros?.dia ?? (diaLido && diaLido >= 29 ? "Em mês mais curto, vence no último dia." : "De 1 a 31.")}
           </p>
         </div>
       </div>
@@ -152,10 +148,10 @@ export function FormContaFixa({
         <select
           id="conta"
           name="conta"
-          defaultValue={v?.conta ?? inicial?.conta ?? (contas.length === 1 ? contas[0].id : "")}
-          aria-invalid={Boolean(estado.erros?.conta)}
+          defaultValue={valores?.conta ?? inicial?.conta ?? (contas.length === 1 ? contas[0].id : "")}
+          aria-invalid={Boolean(erros?.conta)}
           aria-describedby="conta-erro"
-          className={campo(estado.erros?.conta)}
+          className={campo(erros?.conta)}
         >
           <option value="" disabled>
             Escolha…
@@ -166,9 +162,9 @@ export function FormContaFixa({
             </option>
           ))}
         </select>
-        <Erro id="conta-erro" texto={estado.erros?.conta} />
+        <Erro id="conta-erro" texto={erros?.conta} />
       </div>
-      {!inicial && (
+      {comInicio && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="inicio" className="text-sm font-semibold">
             Primeira conta em
@@ -181,18 +177,60 @@ export function FormContaFixa({
             max="2100-12"
             value={inicioUsado}
             onChange={(e) => setInicio(e.target.value)}
-            aria-invalid={Boolean(estado.erros?.inicio)}
+            aria-invalid={Boolean(erros?.inicio)}
             aria-describedby="inicio-ajuda"
-            className={`${campo(estado.erros?.inicio)} max-w-56`}
+            className={`${campo(erros?.inicio)} max-w-56`}
           />
-          <p id="inicio-ajuda" className={`text-sm ${estado.erros?.inicio ? "text-neg" : "text-muted"}`}>
-            {estado.erros?.inicio ??
+          <p id="inicio-ajuda" className={`text-sm ${erros?.inicio ? "text-neg" : "text-muted"}`}>
+            {erros?.inicio ??
               (diaLido
                 ? `A primeira despesa vence em ${formatarData(vencimentoNoMes(inicioUsado, diaLido))}. Se já lançou a deste mês, comece no próximo.`
                 : "Se já lançou a deste mês, comece no próximo.")}
           </p>
         </div>
       )}
+    </>
+  );
+}
+
+/** Conta fixa na tela da categoria: criar ou alterar. */
+export function FormContaFixa({
+  categoriaId,
+  contas,
+  hoje,
+  inicial,
+}: {
+  categoriaId: string;
+  contas: { id: string; nome: string }[];
+  hoje: string;
+  inicial?: { valor: number; dia: number; conta: string };
+}) {
+  const [estado, enviar, salvando] = useActionState<EstadoFixa, FormData>(salvarContaFixa, {});
+  return (
+    <form
+      noValidate
+      // Envio manual: com erro, os campos continuam como foram digitados.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const dados = new FormData(e.currentTarget);
+        startTransition(() => enviar(dados));
+      }}
+      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4"
+    >
+      <input type="hidden" name="categoria_id" value={categoriaId} />
+      {estado.mensagem && (
+        <p className="rounded-lg bg-neg/10 px-3 py-2 text-neg" role="alert">
+          {estado.mensagem}
+        </p>
+      )}
+      <CamposContaFixa
+        contas={contas}
+        hoje={hoje}
+        inicial={inicial}
+        erros={estado.erros}
+        valores={estado.valores}
+        comInicio={!inicial}
+      />
       <p className="text-sm text-muted">
         {inicial
           ? "Ao salvar, as despesas em aberto deste mês em diante passam a ter o valor, o dia e a conta novos. As já pagas não mudam."

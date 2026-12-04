@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { criarCategoria, criarGrupo, renomear, type EstadoNome } from "./acoes";
+import { CamposContaFixa } from "./[id]/formularios-categoria";
 
 const campo =
   "min-h-11 min-w-0 flex-1 rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -114,9 +115,108 @@ export function NomeEditavel({
   );
 }
 
+/** Nova categoria de despesa, já podendo marcar como conta fixa (valor, dia, conta). */
+function NovaCategoriaDespesa({
+  grupoId,
+  contas,
+  hoje,
+  aoFechar,
+}: {
+  grupoId: string;
+  contas: { id: string; nome: string }[];
+  hoje: string;
+  aoFechar: () => void;
+}) {
+  const [estado, enviar, salvando] = useActionState(criarCategoria, {});
+  const [fixa, setFixa] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const tratado = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!estado.ok || tratado.current === estado.ok) return;
+    tratado.current = estado.ok;
+    form.current?.reset();
+    setFixa(false);
+  }, [estado.ok]);
+  const id = `nova-${grupoId}`;
+
+  return (
+    <form
+      ref={form}
+      noValidate
+      // Envio manual (sem action={...}): o React não limpa o formulário quando há
+      // erro, e o que foi digitado (inclusive "É uma conta fixa") continua lá.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const dados = new FormData(e.currentTarget);
+        startTransition(() => enviar(dados));
+      }}
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3"
+    >
+      <input type="hidden" name="grupo_id" value={grupoId} />
+      <input type="hidden" name="fixa" value={fixa ? "1" : ""} />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={id} className="text-sm font-semibold">
+          Nome da nova categoria
+        </label>
+        <input
+          id={id}
+          name="nome"
+          defaultValue={estado.nome}
+          maxLength={60}
+          autoComplete="off"
+          aria-invalid={Boolean(estado.erro)}
+          className={`${campo} ${estado.erro ? "border-neg" : "border-line"}`}
+        />
+        {estado.erro && (
+          <p className="text-sm text-neg" role="alert">
+            {estado.erro}
+          </p>
+        )}
+      </div>
+      {contas.length > 0 && (
+        <label className="flex min-h-11 cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={fixa}
+            onChange={(e) => setFixa(e.target.checked)}
+            className="mt-1 size-4 accent-[var(--accent)]"
+          />
+          <span>
+            <span className="block font-semibold">É uma conta fixa</span>
+            <span className="block text-sm text-muted">
+              Mesmo valor todo mês, como aluguel. O Sobra Vida cria a despesa de cada mês em aberto.
+            </span>
+          </span>
+        </label>
+      )}
+      {fixa && (
+        <CamposContaFixa contas={contas} hoje={hoje} erros={estado.errosFixa} valores={estado.valoresFixa} comInicio />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={salvando} className={`${botao} bg-accent text-bg`}>
+          {salvando ? "Criando…" : "Criar"}
+        </button>
+        <button type="button" onClick={aoFechar} className="text-sm font-semibold text-muted">
+          Fechar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /** "+ Nova categoria" dentro de um grupo; o campo continua aberto para criar várias seguidas. */
-export function NovaCategoria({ grupoId }: { grupoId: string }) {
+export function NovaCategoria({
+  grupoId,
+  despesa,
+}: {
+  grupoId: string;
+  /** Grupo de despesa: permite marcar como conta fixa. */
+  despesa?: { contas: { id: string; nome: string }[]; hoje: string };
+}) {
   const [aberto, setAberto] = useState(false);
+  if (aberto && despesa) {
+    return <NovaCategoriaDespesa grupoId={grupoId} contas={despesa.contas} hoje={despesa.hoje} aoFechar={() => setAberto(false)} />;
+  }
   if (!aberto) {
     return (
       <button type="button" onClick={() => setAberto(true)} className="self-start text-sm font-semibold text-accent">
