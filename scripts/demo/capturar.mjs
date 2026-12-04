@@ -103,7 +103,7 @@ const TELAS = process.argv[3]
   : PADRAO;
 async function rolar(caminho) {
   const [, seletor] = caminho.split("@");
-  if (seletor) await avaliar(`document.querySelector(${JSON.stringify(seletor)})?.scrollIntoView({ block: "start" })`);
+  if (seletor) await avaliar(`document.querySelector(${JSON.stringify(seletor)})?.scrollIntoView({ block: "start" }); window.scrollBy(0, -88)`); // a barra do topo fica fixa
   await espera(300);
 }
 for (const [nome, caminho] of TELAS) {

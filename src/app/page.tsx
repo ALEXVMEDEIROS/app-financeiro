@@ -37,6 +37,18 @@ const TELAS = [
     src: "/telas/fluxo-computador.png", largura: 1920, altura: 1200, celular: false,
     titulo: "Fluxo de caixa", texto: "O saldo dia a dia, com o que já aconteceu e o que está previsto.",
   },
+  {
+    src: "/telas/metas-limites-celular.png", largura: 780, altura: 1688, celular: true,
+    titulo: "Metas e limites no painel", texto: "Quanto falta para cada meta e quanto de cada limite já foi usado no mês.",
+  },
+  {
+    src: "/telas/limites-computador.png", largura: 1920, altura: 1200, celular: false,
+    titulo: "Limites de gastos", texto: "Laranja a partir de 80% do limite, vermelho quando passa. Em reais ou em % do que você recebe.",
+  },
+  {
+    src: "/telas/contas-computador.png", largura: 1920, altura: 1200, celular: false,
+    titulo: "Metas das contas", texto: "Cada conta com seu propósito, o saldo de hoje e o percentual da meta já alcançado.",
+  },
 ];
 
 // Página de apresentação (pública): é a porta de entrada de quem ainda não tem conta.
@@ -82,6 +94,14 @@ const O_QUE_FAZ = [
   {
     titulo: "Fluxo de caixa",
     texto: "Dia a dia, quanto entrou e saiu e como o saldo ficou. Ajuda a ver o aperto antes de ele chegar.",
+  },
+  {
+    titulo: "Metas para cada conta",
+    texto: "Dê um propósito à conta, como uma viagem ou a reserva de emergência, e uma meta em reais. Você vê quanto já juntou e quanto falta.",
+  },
+  {
+    titulo: "Limites de gastos",
+    texto: "Quanto quer gastar por mês em cada categoria, em reais ou em % do que você recebe. Ao lançar a despesa, você vê quanto do limite já usou, com aviso aos 80%.",
   },
   {
     titulo: "Juros e multas por atraso",
