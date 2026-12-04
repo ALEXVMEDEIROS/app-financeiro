@@ -1,14 +1,15 @@
 // Termos de uso e Política de privacidade do Sobra Vida.
 //
 // Versão 2: texto revisado pela IA jurídica do usuário (03/12/2026), conferido
-// com o que o app faz de fato. Ao mudar o texto de um jeito que afete direitos,
+// com o que o app faz de fato. Versão 3 (04/12/2026): registros de acesso guardados
+// por 6 meses (Marco Civil, art. 15), inclusive depois da exclusão da conta. Ao mudar o texto de um jeito que afete direitos,
 // suba TERMOS_VERSAO: quem aceitou a versão anterior verá o pedido de aceite de
 // novo no próximo acesso (ver o layout da área logada).
 
-export const TERMOS_VERSAO = "2";
+export const TERMOS_VERSAO = "3";
 
 /** Data em que esta versão passa a valer (dd/mm/aaaa); preenchida na publicação oficial. */
-export const TERMOS_VIGENCIA: string | null = "03/12/2026";
+export const TERMOS_VIGENCIA: string | null = null;
 
 export const CONTATO_PRIVACIDADE = "contato@mevconsultores.com.br";
 
@@ -71,8 +72,8 @@ A violação destas regras pode levar à suspensão cautelar ou ao cancelamento 
 
 1. Pedido do usuário: você pode pedir a exclusão definitiva da conta a qualquer momento, pelo aplicativo, em Configurações › Meus dados › Excluir minha conta.
 2. Bloqueio imediato e prazo para desistir: ao confirmar o pedido, a conta e os acessos são bloqueados na hora. Durante 30 dias, você pode desistir e reativar a conta.
-3. Exclusão definitiva: no 30º dia após o pedido, sem desistência, todos os seus dados pessoais, lançamentos e registros são apagados de forma permanente da base de dados.
-4. Registro comprobatório: depois da exclusão, guardamos apenas um registro técnico com o código interno da conta e as datas do pedido e da exclusão, sem nome nem e-mail, para comprovar o atendimento do pedido.
+3. Exclusão definitiva: no 30º dia após o pedido, sem desistência, todos os seus dados pessoais, lançamentos e registros são apagados de forma permanente da base de dados, com a única exceção do item 4.
+4. O que fica guardado depois da exclusão, só pelo tempo exigido: (a) um registro técnico com o código interno da conta e as datas do pedido e da exclusão, sem nome nem e-mail, para comprovar o atendimento do pedido; e (b) os registros de acesso ao aplicativo (código interno da conta, endereço IP, data e hora), que a lei obriga a guardar em sigilo por 6 meses (art. 15 do Marco Civil da Internet) e que são apagados automaticamente quando cada registro completa 6 meses.
 
 ### 9. Responsabilidade e garantias
 
@@ -116,7 +117,8 @@ Tratamos apenas os dados estritamente necessários para o cadastro, para as fun�
 | Dados de clientes e fornecedores do usuário (nome, CPF ou CNPJ e contato) | Informados pelo usuário, se quiser | Identificar quem pagou ou recebeu em cada lançamento do próprio usuário | Operador, conforme instruções do usuário (art. 39) |
 | Dados de arquivos importados (CSV) | Arquivo enviado pelo usuário | Guardar o nome do arquivo, a quantidade de linhas e um código SHA-256 para controle da importação. O conteúdo do arquivo não é guardado | Execução de contrato (art. 7º, V) |
 | Resumo criptográfico (SHA-256) do IP e do e-mail + IP | Tentativas de entrar, cadastrar e recuperar senha | Impedir ataques de força bruta e tentativas automatizadas, limitando o número de tentativas. O IP e o e-mail em si não são guardados; o resumo é apagado em 1 dia | Legítimo interesse e segurança (art. 7º, IX, e art. 6º, VII) |
-| Registros técnicos de conexão (endereço IP, data e hora) | Navegador do usuário | Segurança, identificação de falhas e atendimento a ordens judiciais | Obrigação legal e legítimo interesse (art. 7º, II e IX) |
+| Registros de acesso ao aplicativo (código interno da conta, endereço IP, data e hora; no máximo um por dia e por endereço IP) | Servidor do aplicativo, quando você usa o Sobra Vida logado | Cumprir o art. 15 do Marco Civil da Internet, que obriga a guardar esses registros em sigilo por 6 meses, e atender ordens judiciais. Não registramos as páginas visitadas nem o que você faz no aplicativo, e ninguém consulta esses registros no dia a dia | Cumprimento de obrigação legal (art. 7º, II) |
+| Registros técnicos de conexão dos fornecedores (endereço IP, data e hora) | Navegador do usuário | Segurança e identificação de falhas na infraestrutura | Legítimo interesse (art. 7º, IX) |
 | Versão e data do aceite dos termos; datas do pedido de exclusão e da exclusão | O próprio aplicativo | Comprovar o aceite dos termos e o atendimento dos pedidos de exclusão | Obrigação legal e exercício regular de direitos (art. 7º, II e VI) |
 
 Não coletamos dados pessoais sensíveis (art. 5º, II, da LGPD). Não vendemos dados, não exibimos anúncios e não criamos perfis de comportamento para marketing.
@@ -153,7 +155,8 @@ No login com Google, a autenticação acontece diretamente nos servidores do Goo
 | Resumos SHA-256 de segurança | 1 dia após a tentativa | Prevenção de ataques e limite de tentativas |
 | Versão e data do aceite dos termos | Enquanto a conta existir | Comprovar o aceite |
 | Registro da exclusão (código interno da conta e datas do pedido e da exclusão, sem nome nem e-mail) | Guardado após a exclusão | Comprovar o atendimento do pedido |
-| Registros técnicos de conexão | Pelos prazos de operação dos fornecedores de infraestrutura | Segurança e estabilidade |
+| Registros de acesso ao aplicativo (código interno da conta, endereço IP, data e hora) | 6 meses a contar de cada acesso, inclusive depois da exclusão da conta; depois são apagados automaticamente | Obrigação legal (art. 15 do Marco Civil da Internet) |
+| Registros técnicos de conexão dos fornecedores | Pelos prazos de operação dos fornecedores de infraestrutura | Segurança e estabilidade |
 
 ### 6. Como protegemos os dados
 
@@ -162,6 +165,8 @@ Adotamos medidas técnicas e administrativas para proteger os dados pessoais con
 - Criptografia na transmissão: toda comunicação entre o seu navegador e a plataforma usa conexão segura (HTTPS).
 - Isolamento no banco de dados: regras de segurança por linha (row level security) no próprio banco garantem que cada usuário acesse só os próprios registros.
 - Senhas protegidas: as senhas são guardadas apenas como resumo criptográfico com salt; ninguém consegue lê-las.
+- Cópias de segurança cifradas: as cópias do banco de dados são guardadas cifradas (AES-256), protegidas por senha.
+- Registros de acesso em sigilo: ficam numa área interna do banco de dados, fora do alcance do aplicativo, e só são consultados para atender ordem judicial.
 - Acesso restrito: o acesso administrativo à infraestrutura é restrito aos responsáveis técnicos autorizados da empresa controladora e usado só para manutenção, suporte pedido por você e segurança.
 - Aviso de incidentes: se ocorrer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos os usuários afetados e a ANPD, conforme o art. 48 da LGPD e os prazos da regulamentação da ANPD.
 
@@ -172,7 +177,7 @@ Pelo art. 18 da LGPD, você pode, a qualquer momento:
 - Confirmação e acesso: confirmar que tratamos seus dados e acessá-los, baixando o arquivo .zip com planilhas CSV em Configurações › Meus dados.
 - Correção: corrigir dados incompletos, inexatos ou desatualizados direto no aplicativo ou pelo canal de atendimento.
 - Portabilidade: receber seus dados em formato estruturado e aberto (CSV), para levá-los a outro serviço.
-- Eliminação: pedir a exclusão da conta e dos seus dados pessoais no aplicativo, em Configurações › Meus dados › Excluir minha conta.
+- Eliminação: pedir a exclusão da conta e dos seus dados pessoais no aplicativo, em Configurações › Meus dados › Excluir minha conta. Ficam guardados só os registros que a lei obriga a manter, pelo prazo da seção 5 (art. 16, I, da LGPD).
 - Informação sobre compartilhamento: saber quais fornecedores recebem dados pessoais, conforme o item 3 desta política.
 - Oposição e revogação: opor-se a tratamentos baseados em legítimo interesse ou revogar consentimentos, por mensagem ao canal de atendimento.
 

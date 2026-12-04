@@ -1,5 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { hojeEmSaoPaulo } from "@/lib/datas";
+import { ipDoPedido } from "@/lib/limite";
+import { COOKIE_ACESSO, ipValido, marcaDeAcesso } from "@/lib/registro-acesso";
 import type { Database } from "./tipos";
 
 // Páginas abertas a quem não está logado. TODO o resto exige login: uma página
@@ -48,6 +51,28 @@ export async function atualizarSessao(request: NextRequest) {
   // token de verdade (não confia só no cookie) e renova a sessão se preciso.
   const { data } = await supabase.auth.getClaims();
   const logado = Boolean(data?.claims?.sub);
+
+  // Marco Civil, art. 15: data, hora e IP de uso, uma vez por conta, IP e dia.
+  // Falha aqui nunca impede o acesso (só fica no log e tenta de novo no próximo pedido).
+  if (logado) {
+    const ip = ipDoPedido(request.headers.get("x-forwarded-for"), request.headers.get("x-real-ip"));
+    if (ipValido(ip)) {
+      const marca = marcaDeAcesso(hojeEmSaoPaulo(), data!.claims.sub as string, ip);
+      if (request.cookies.get(COOKIE_ACESSO)?.value !== marca) {
+        const { error } = await supabase.rpc("registrar_acesso", { p_ip: ip });
+        if (error) console.error("registrar_acesso", error.code, error.message);
+        else {
+          response.cookies.set(COOKIE_ACESSO, marca, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: 60 * 60 * 24,
+          });
+        }
+      }
+    }
+  }
 
   // Quem já está logado não precisa ver as telas de entrar e de cadastro.
   const caminhoAtual = request.nextUrl.pathname;

@@ -600,6 +600,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      registrar_acesso: { Args: { p_ip: string }; Returns: undefined }
       registrar_tentativa: {
         Args: { p_acao: string; p_chaves: string[] }
         Returns: boolean
