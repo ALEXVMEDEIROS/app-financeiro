@@ -104,7 +104,10 @@ export async function atualizarSessao(request: NextRequest) {
 
   // Conta em exclusão e aceite dos termos: decidido aqui, antes de a página
   // começar (o layout também confere, mas roda junto com a página).
-  if (logado && exigeLogin(caminhoAtual)) {
+  // Só para GET/HEAD: as ações (POST) vão para o endereço da tela aberta, que
+  // pode ser /painel mostrando a tela de exclusão (depois do login); recusar
+  // ali quebrava o "Cancelar exclusão". As ações conferem no servidor.
+  if (logado && exigeLogin(caminhoAtual) && (request.method === "GET" || request.method === "HEAD")) {
     const { data: perfil, error } = await supabase
       .from("perfis")
       .select("exclusao_pedida_em, termos_versao")
@@ -113,10 +116,6 @@ export async function atualizarSessao(request: NextRequest) {
     if (error) console.error("bloqueio: perfil", error.code, error.message);
     const destinoBloqueio = destinoDoBloqueio(caminhoAtual, request.nextUrl.search, perfil, TERMOS_VERSAO);
     if (destinoBloqueio) {
-      // Ações (POST) não seguem redirecionamento: recusa direto.
-      if (request.method !== "GET" && request.method !== "HEAD") {
-        return new NextResponse("Conta bloqueada", { status: 403 });
-      }
       const redirecionamento = NextResponse.redirect(new URL(destinoBloqueio, request.url));
       response.cookies.getAll().forEach((c) => redirecionamento.cookies.set(c));
       return redirecionamento;
