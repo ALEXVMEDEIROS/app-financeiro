@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { ipDoPedido } from "@/lib/limite";
 import { COOKIE_ACESSO, ipValido, marcaDeAcesso } from "@/lib/registro-acesso";
+import { destinoDoBloqueio } from "@/lib/bloqueio";
+import { TERMOS_VERSAO } from "@/lib/termos";
 import type { Database } from "./tipos";
 
 // Páginas abertas a quem não está logado. TODO o resto exige login: uma página
@@ -98,6 +100,27 @@ export async function atualizarSessao(request: NextRequest) {
     // Leva junto qualquer cookie que a renovação tenha gravado.
     response.cookies.getAll().forEach((c) => redirecionamento.cookies.set(c));
     return redirecionamento;
+  }
+
+  // Conta em exclusão e aceite dos termos: decidido aqui, antes de a página
+  // começar (o layout também confere, mas roda junto com a página).
+  if (logado && exigeLogin(caminhoAtual)) {
+    const { data: perfil, error } = await supabase
+      .from("perfis")
+      .select("exclusao_pedida_em, termos_versao")
+      .eq("id", data!.claims.sub as string)
+      .maybeSingle();
+    if (error) console.error("bloqueio: perfil", error.code, error.message);
+    const destinoBloqueio = destinoDoBloqueio(caminhoAtual, request.nextUrl.search, perfil, TERMOS_VERSAO);
+    if (destinoBloqueio) {
+      // Ações (POST) não seguem redirecionamento: recusa direto.
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new NextResponse("Conta bloqueada", { status: 403 });
+      }
+      const redirecionamento = NextResponse.redirect(new URL(destinoBloqueio, request.url));
+      response.cookies.getAll().forEach((c) => redirecionamento.cookies.set(c));
+      return redirecionamento;
+    }
   }
 
   return response;
