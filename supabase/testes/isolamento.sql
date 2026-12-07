@@ -26,6 +26,9 @@ insert into log select 'A vê linhas de B: '||t, n::text from (
   union all select 'formas', count(*) from public.formas_pagamento where usuario_id=(select b from ids)
   union all select 'bens', count(*) from public.bens where usuario_id=(select b from ids)
   union all select 'importacoes', count(*) from public.importacoes where usuario_id=(select b from ids)
+  union all select 'avaliacoes_bens', count(*) from public.avaliacoes_bens where usuario_id=(select b from ids)
+  union all select 'dividas', count(*) from public.dividas where usuario_id=(select b from ids)
+  union all select 'saldos_dividas', count(*) from public.saldos_dividas where usuario_id=(select b from ids)
   union all select 'A vê as próprias (lancamentos)', count(*) from public.lancamentos where usuario_id=(select a from ids)) x;
 with u as (update public.lancamentos set observacao='invadido' where usuario_id=(select b from ids) returning 1) insert into log select 'A altera lançamentos de B', count(*)::text from u;
 with d as (delete from public.pessoas where usuario_id=(select b from ids) returning 1) insert into log select 'A apaga pessoas de B', count(*)::text from d;

@@ -31,10 +31,13 @@ const ORDEM = [
   "contas_financeiras",
   "pessoas",
   "bens",
+  "avaliacoes_bens",
   "importacoes",
   "contas_fixas",
   "lancamentos",
   "limites_gastos",
+  "dividas",
+  "saldos_dividas",
 ];
 
 function pastaDaCopia() {
@@ -103,6 +106,12 @@ await db.query(
 await db.exec("alter table auth.users enable trigger user");
 
 for (const t of ORDEM.filter((t) => tabelas.includes(t))) {
+  // Cópia feita antes de a tabela existir: não tem o arquivo nem a contagem; conta como vazia.
+  const semArquivo = !existsSync(join(COPIA, `${t}.json${EXTENSAO}`));
+  if (semArquivo && resumo.tabelas[t] === undefined) {
+    console.log(`${t.padEnd(20)}      — (tabela mais nova que a cópia)`);
+    continue;
+  }
   const linhas = ler(t);
   const colunas = (
     await db.query(
@@ -144,6 +153,7 @@ for (const { usuario_id } of donos) {
   for (const [nome, sql] of [
     ["saldos_contas", "select count(*) from public.saldos_contas(null, null)"],
     ["resultado_mensal", "select count(*) from public.resultado_mensal(extract(year from now())::int, null)"],
+    ["patrimonio_mensal", "select count(*) from public.patrimonio_mensal(12, current_date)"],
   ]) {
     try {
       await db.query(sql);

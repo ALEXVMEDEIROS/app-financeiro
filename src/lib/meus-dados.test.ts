@@ -20,6 +20,9 @@ const dados: Record<NomeTabela, Linha[]> = {
   formas_de_pagamento: [{ id: "f1", nome: "Pix", ativa: true }],
   pessoas: [{ id: "p1", nome: "Empresa; Ltda", tipo: "cliente", ativa: true }],
   bens: [],
+  avaliacoes_de_bens: [],
+  dividas: [],
+  saldos_de_dividas: [{ id: "sd1", divida_id: "d1", data: "2026-12-01", saldo: "248000.00" }],
   lancamentos: [
     { id: "l2", tipo: "receita", data_vencimento: "2026-03-05", data_pagamento: "2026-03-05", valor: 4500, juros: 0, multa: 0, desconto: 0, categoria_id: "k2", conta_id: "c1", pessoa_id: "p1", forma_pagamento_id: "f1", observacao: null },
     { id: "l1", tipo: "despesa", data_vencimento: "2026-03-01", data_pagamento: null, valor: "289.90", juros: "1.20", multa: 0, desconto: 0, categoria_id: "k1", conta_id: "c2", centro_custo_id: "cc1", observacao: "linha \"com\" aspas" },
@@ -34,6 +37,7 @@ describe("valorCsv", () => {
   it("dinheiro com vírgula, sim/não, listas e vazios", () => {
     expect(valorCsv("valor", "289.90")).toBe("289,90");
     expect(valorCsv("saldo_inicial", 100)).toBe("100,00");
+    expect(valorCsv("saldo", "248000.00")).toBe("248000,00");
     expect(valorCsv("ordem", 3)).toBe("3");
     expect(valorCsv("ativa", false)).toBe("não");
     expect(valorCsv("pessoas_criadas", ["a", "b"])).toBe("a, b");
@@ -92,6 +96,9 @@ describe("arquivosMeusDados", () => {
       "dados-completos/formas_de_pagamento.csv",
       "dados-completos/pessoas.csv",
       "dados-completos/bens.csv",
+      "dados-completos/avaliacoes_de_bens.csv",
+      "dados-completos/dividas.csv",
+      "dados-completos/saldos_de_dividas.csv",
       "dados-completos/lancamentos.csv",
       "dados-completos/importacoes.csv",
       "dados-completos/limites_de_gastos.csv",

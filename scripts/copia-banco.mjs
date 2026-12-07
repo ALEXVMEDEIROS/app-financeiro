@@ -32,10 +32,13 @@ const ORDEM = [
   "contas_financeiras",
   "pessoas",
   "bens",
+  "avaliacoes_bens",
   "importacoes",
   "contas_fixas",
   "lancamentos",
   "limites_gastos",
+  "dividas",
+  "saldos_dividas",
 ];
 
 function consultar(sql) {

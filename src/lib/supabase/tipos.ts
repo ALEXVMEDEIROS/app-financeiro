@@ -14,37 +14,73 @@ export type Database = {
   }
   public: {
     Tables: {
+      avaliacoes_bens: {
+        Row: {
+          bem_id: string
+          criado_em: string
+          data: string
+          id: string
+          usuario_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          bem_id: string
+          criado_em?: string
+          data: string
+          id?: string
+          usuario_id?: string
+          valor: number
+        }
+        Update: {
+          bem_id?: string
+          criado_em?: string
+          data?: string
+          id?: string
+          usuario_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avaliacoes_bens_usuario_id_bem_id_fkey"
+            columns: ["usuario_id", "bem_id"]
+            isOneToOne: false
+            referencedRelation: "bens"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
       bens: {
         Row: {
           ativo: boolean
           criado_em: string
-          data_avaliacao: string
+          data_saida: string | null
           id: string
           nome: string
+          observacao: string | null
           tipo: string
           usuario_id: string
-          valor_avaliacao: number
         }
         ComputedFields: never
         Insert: {
           ativo?: boolean
           criado_em?: string
-          data_avaliacao?: string
+          data_saida?: string | null
           id?: string
           nome: string
+          observacao?: string | null
           tipo: string
           usuario_id?: string
-          valor_avaliacao: number
         }
         Update: {
           ativo?: boolean
           criado_em?: string
-          data_avaliacao?: string
+          data_saida?: string | null
           id?: string
           nome?: string
+          observacao?: string | null
           tipo?: string
           usuario_id?: string
-          valor_avaliacao?: number
         }
         Relationships: []
       }
@@ -215,6 +251,51 @@ export type Database = {
             columns: ["usuario_id", "conta_id"]
             isOneToOne: false
             referencedRelation: "contas_financeiras"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
+      dividas: {
+        Row: {
+          ativo: boolean
+          bem_id: string | null
+          criado_em: string
+          data_quitacao: string | null
+          id: string
+          nome: string
+          observacao: string | null
+          tipo: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          bem_id?: string | null
+          criado_em?: string
+          data_quitacao?: string | null
+          id?: string
+          nome: string
+          observacao?: string | null
+          tipo: string
+          usuario_id?: string
+        }
+        Update: {
+          ativo?: boolean
+          bem_id?: string | null
+          criado_em?: string
+          data_quitacao?: string | null
+          id?: string
+          nome?: string
+          observacao?: string | null
+          tipo?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dividas_usuario_id_bem_id_fkey"
+            columns: ["usuario_id", "bem_id"]
+            isOneToOne: false
+            referencedRelation: "bens"
             referencedColumns: ["usuario_id", "id"]
           },
         ]
@@ -585,6 +666,42 @@ export type Database = {
         }
         Relationships: []
       }
+      saldos_dividas: {
+        Row: {
+          criado_em: string
+          data: string
+          divida_id: string
+          id: string
+          saldo: number
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          data: string
+          divida_id: string
+          id?: string
+          saldo: number
+          usuario_id?: string
+        }
+        Update: {
+          criado_em?: string
+          data?: string
+          divida_id?: string
+          id?: string
+          saldo?: number
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saldos_dividas_usuario_id_divida_id_fkey"
+            columns: ["usuario_id", "divida_id"]
+            isOneToOne: false
+            referencedRelation: "dividas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -669,6 +786,17 @@ export type Database = {
           outra_conta_id: string
           pessoa_id: string
           tipo: string
+        }[]
+      }
+      patrimonio_mensal: {
+        Args: { p_hoje: string; p_meses: number }
+        Returns: {
+          bens: number
+          contas: number
+          data: string
+          dividas: number
+          liquido: number
+          mes: string
         }[]
       }
       pedir_exclusao_conta: {

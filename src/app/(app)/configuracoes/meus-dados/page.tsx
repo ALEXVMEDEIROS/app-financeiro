@@ -38,7 +38,7 @@ export default function PaginaMeusDados() {
           </li>
           <li>
             <strong>dados-completos</strong>: uma planilha para cada parte do seu cadastro (perfil, contas, plano de
-            contas, centros de custo, formas de pagamento, pessoas, bens, lançamentos e importações), com todos os
+            contas, centros de custo, formas de pagamento, pessoas, bens e dívidas com seus históricos, lançamentos e importações), com todos os
             campos guardados.
           </li>
           <li>
