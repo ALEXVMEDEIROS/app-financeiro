@@ -66,7 +66,8 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
           className="block max-w-full touch-pan-y"
           role="img"
           aria-label={`Patrimônio líquido dos últimos ${meses.length} meses. Os valores estão na tabela abaixo.`}
-          onPointerLeave={() => setAtivo(null)}
+          // No toque, o dedo "sai" logo depois de tocar: o balão fica até tocar fora.
+          onPointerLeave={(e) => e.pointerType !== "touch" && setAtivo(null)}
         >
           {escala.marcas.map((v) => (
             <g key={v}>
@@ -137,6 +138,38 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
             );
           })}
         </svg>
+        {/* Balão do mês sob o mouse ou o dedo, ao lado da coluna (para não cobri-la). */}
+        {ativo !== null && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute z-10 w-max rounded-lg border border-line bg-surface px-3 py-2 text-xs tabular-nums shadow-lg"
+            style={
+              ativo < meses.length / 2
+                ? { top: MARGEM.topo, left: x(ativo) + largura / 2 + 8 }
+                : { top: MARGEM.topo, right: LARGURA - (x(ativo) - largura / 2 - 8) }
+            }
+          >
+            <p className="mb-1 font-semibold text-muted">
+              {rotuloDoMes(m.mes)} {m.mes.slice(0, 4)}
+            </p>
+            <p className="flex items-center justify-between gap-4 text-sm font-bold">
+              <Legenda cor="var(--fg)" traco>Patrimônio líquido</Legenda>
+              {formatarMoeda(m.liquido)}
+            </p>
+            <p className="flex items-center justify-between gap-4">
+              <Legenda cor={COR.bens}>Bens</Legenda>
+              <span className="font-semibold">{formatarMoeda(m.bens)}</span>
+            </p>
+            <p className="flex items-center justify-between gap-4">
+              <Legenda cor={COR.contas}>Contas</Legenda>
+              <span className="font-semibold">{formatarMoeda(m.contas)}</span>
+            </p>
+            <p className="flex items-center justify-between gap-4">
+              <Legenda cor={COR.dividas}>Dívidas</Legenda>
+              <span className="font-semibold text-neg">{m.dividas > 0 ? "− " : ""}{formatarMoeda(m.dividas)}</span>
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-2 rounded-lg bg-bg p-3 text-sm tabular-nums sm:grid-cols-4" aria-live="polite">
@@ -153,7 +186,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
           <Legenda cor={COR.contas}>contas</Legenda>
         </p>
         <p className="flex flex-col">
-          <span className="whitespace-nowrap font-semibold text-fg">− {formatarMoeda(m.dividas)}</span>
+          <span className="whitespace-nowrap font-semibold text-fg">{m.dividas > 0 ? "− " : ""}{formatarMoeda(m.dividas)}</span>
           <Legenda cor={COR.dividas}>dívidas</Legenda>
         </p>
         <p className="flex flex-col">
