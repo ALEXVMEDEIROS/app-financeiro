@@ -185,18 +185,18 @@ async function Conteudo() {
             (inclui os bens e dívidas que você foi cadastrando).
           </p>
         )}
-        <dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm tabular-nums">
-          <div>
+        <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-3 sm:gap-2">
+          <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Bens</dt>
             <dd className="font-semibold">{formatarMoeda(agora.bens)}</dd>
           </div>
-          <div>
+          <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">
               <Link href="/contas" className="underline-offset-4 hover:underline">Contas</Link>
             </dt>
             <dd className="font-semibold">{formatarMoeda(agora.contas)}</dd>
           </div>
-          <div>
+          <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Dívidas</dt>
             <dd className="whitespace-nowrap font-semibold text-neg">{agora.dividas > 0 ? "− " : ""}{formatarMoeda(agora.dividas)}</dd>
           </div>

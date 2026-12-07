@@ -128,6 +128,26 @@ export function serieDoPatrimonio(linhas: Record<string, unknown>[]): MesPatrimo
   }));
 }
 
+export type Camada = { chave: "bens" | "contas" | "dividas"; de: number; ate: number };
+
+/**
+ * Pedaços da coluna empilhada de um mês, a partir do zero: para cima, contas (se
+ * positivas) e bens; para baixo, contas (se negativas) e dívidas. Pedaços vazios saem.
+ */
+export function camadasDoMes(m: Pick<MesPatrimonio, "bens" | "contas" | "dividas">): Camada[] {
+  const camadas: Camada[] = [];
+  let cima = 0;
+  let baixo = 0;
+  const empilhar = (chave: Camada["chave"], valor: number) => {
+    if (valor > 0) { camadas.push({ chave, de: cima, ate: cima + valor }); cima += valor; }
+    else if (valor < 0) { camadas.push({ chave, de: baixo, ate: baixo + valor }); baixo += valor; }
+  };
+  empilhar("contas", m.contas);
+  empilhar("bens", m.bens);
+  empilhar("dividas", -m.dividas);
+  return camadas;
+}
+
 /** Variação do patrimônio líquido entre o primeiro e o último mês da série. */
 export function variacao(serie: MesPatrimonio[]): { valor: number; percentual: number | null } | null {
   if (serie.length < 2) return null;

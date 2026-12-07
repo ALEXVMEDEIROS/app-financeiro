@@ -2,15 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { rotuloDoMes, type MesPatrimonio } from "@/lib/patrimonio";
+import { camadasDoMes, rotuloDoMes, type MesPatrimonio } from "@/lib/patrimonio";
 import { escalaComZero } from "@/lib/relatorios";
 
-// Evolução do patrimônio líquido mês a mês: uma linha com um ponto por mês. Tocar
+// Evolução do patrimônio mês a mês, em colunas empilhadas: para cima contas e bens,
+// para baixo as dívidas; um traço marca o patrimônio líquido. Assim um bem cadastrado
+// com data passada aparece como um pedaço a mais em cada mês em que conta. Tocar
 // (ou passar o mouse, ou o foco do teclado) num mês mostra bens, contas e dívidas
 // dele; a tabela logo abaixo tem os mesmos números. Mesmo desenho do gráfico do
 // painel: 1 unidade = 1 pixel, texto sempre com 12 px.
-const ALTURA = 220;
+const ALTURA = 240;
 const MARGEM = { topo: 16, direita: 12, base: 28, esquerda: 56 };
+const COLUNA_MAX = 28;
+const COR = { bens: "var(--grafico-pos)", contas: "var(--accent)", dividas: "var(--grafico-neg)" } as const;
 
 const curto = (v: number) => {
   const abs = Math.abs(v);
@@ -37,18 +41,20 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
     return () => obs.disconnect();
   }, []);
 
-  const escala = escalaComZero(meses.map((m) => m.liquido));
+  const camadas = meses.map(camadasDoMes);
+  // A escala cobre o topo e o fundo das colunas (não só o líquido).
+  const escala = escalaComZero(camadas.flat().map((c) => c.ate));
   const areaW = LARGURA - MARGEM.esquerda - MARGEM.direita;
   const areaH = ALTURA - MARGEM.topo - MARGEM.base;
   const y = (v: number) => MARGEM.topo + ((escala.max - v) / (escala.max - escala.min)) * areaH;
   const faixa = areaW / meses.length;
   const x = (i: number) => MARGEM.esquerda + faixa * i + faixa / 2;
+  const largura = Math.min(COLUNA_MAX, faixa * 0.6);
   const atual = meses.length - 1;
   const mostrado = ativo ?? atual;
   const m = meses[mostrado];
   // Com muitos meses, só alguns rótulos cabem embaixo.
   const passoRotulo = Math.max(1, Math.ceil(meses.length / Math.floor(areaW / 40)));
-  const linha = meses.map((mes, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(mes.liquido)}`).join(" ");
 
   return (
     <figure className="flex flex-col gap-2">
@@ -77,7 +83,6 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
               </text>
             </g>
           ))}
-          <path d={linha} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {meses.map((mes, i) => {
             const destaque = mostrado === i;
             return (
@@ -93,8 +98,31 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
                 className="cursor-pointer outline-none"
               >
                 <rect x={x(i) - faixa / 2} y={MARGEM.topo} width={faixa} height={areaH} fill="transparent" />
-                {destaque && <line x1={x(i)} x2={x(i)} y1={MARGEM.topo} y2={MARGEM.topo + areaH} stroke="var(--grafico-grade)" strokeWidth={2} />}
-                <circle cx={x(i)} cy={y(mes.liquido)} r={destaque ? 5 : 3} fill={mes.liquido < 0 ? "var(--grafico-neg)" : "var(--accent)"} stroke="var(--surface)" strokeWidth={1.5} />
+                {destaque && (
+                  <rect x={x(i) - faixa / 2 + 2} y={MARGEM.topo} width={faixa - 4} height={areaH} rx={6} fill="var(--grafico-grade)" opacity={0.6} />
+                )}
+                {camadas[i].map((c) => (
+                  <rect
+                    key={c.chave}
+                    x={x(i) - largura / 2}
+                    y={Math.min(y(c.de), y(c.ate))}
+                    width={largura}
+                    height={Math.max(1, Math.abs(y(c.de) - y(c.ate)))}
+                    fill={COR[c.chave]}
+                    stroke="var(--surface)"
+                    strokeWidth={1}
+                  />
+                ))}
+                {/* patrimônio líquido: um traço sobre a coluna */}
+                <line
+                  x1={x(i) - largura / 2 - 3}
+                  x2={x(i) + largura / 2 + 3}
+                  y1={y(mes.liquido)}
+                  y2={y(mes.liquido)}
+                  stroke="var(--fg)"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
                 {(i % passoRotulo === (atual % passoRotulo) || destaque) && (
                   <text
                     x={x(i)}
@@ -118,19 +146,19 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
         </p>
         <p className="flex flex-col">
           <span className="font-semibold text-fg">{formatarMoeda(m.bens)}</span>
-          <span className="text-xs text-muted">bens</span>
+          <Legenda cor={COR.bens}>bens</Legenda>
         </p>
         <p className="flex flex-col">
           <span className="font-semibold text-fg">{formatarMoeda(m.contas)}</span>
-          <span className="text-xs text-muted">contas</span>
+          <Legenda cor={COR.contas}>contas</Legenda>
         </p>
         <p className="flex flex-col">
           <span className="whitespace-nowrap font-semibold text-fg">− {formatarMoeda(m.dividas)}</span>
-          <span className="text-xs text-muted">dívidas</span>
+          <Legenda cor={COR.dividas}>dívidas</Legenda>
         </p>
         <p className="flex flex-col">
           <span className="font-semibold text-fg">{formatarMoeda(m.liquido)}</span>
-          <span className="text-xs text-muted">patrimônio líquido</span>
+          <Legenda cor="var(--fg)" traco>patrimônio líquido</Legenda>
         </p>
       </div>
 
@@ -164,9 +192,19 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
         </div>
       </details>
       <figcaption className="text-xs text-muted">
+        Acima do zero, contas e bens; abaixo, as dívidas; o traço escuro é o patrimônio líquido.
         Cada mês usa o último valor de cada bem e dívida até o fim do mês, e o saldo das contas pelo
-        que já foi pago. Toque num ponto para ver o mês.
+        que já foi pago. Toque numa coluna para ver o mês.
       </figcaption>
     </figure>
+  );
+}
+
+function Legenda({ cor, traco = false, children }: { cor: string; traco?: boolean; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-muted">
+      <span aria-hidden className={`inline-block rounded-sm ${traco ? "h-0.5 w-3" : "h-2.5 w-2.5"}`} style={{ background: cor }} />
+      {children}
+    </span>
   );
 }

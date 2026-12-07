@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contaNaData, rotuloDoMes, serieDoPatrimonio, validarItem, validarValor, valorNaData, variacao } from "./patrimonio";
+import { camadasDoMes, contaNaData, rotuloDoMes, serieDoPatrimonio, validarItem, validarValor, valorNaData, variacao } from "./patrimonio";
 
 describe("validarItem", () => {
   it("aceita bem e dívida válidos, limpando espaços", () => {
@@ -49,6 +49,22 @@ describe("valorNaData e contaNaData", () => {
     expect(contaNaData(null, "2026-12-07")).toBe(true);
     expect(contaNaData("2026-12-05", "2026-12-04")).toBe(true);
     expect(contaNaData("2026-12-05", "2026-12-05")).toBe(false);
+  });
+});
+
+describe("camadasDoMes", () => {
+  it("contas e bens para cima, dívidas para baixo", () => {
+    expect(camadasDoMes({ bens: 100, contas: 20, dividas: 50 })).toEqual([
+      { chave: "contas", de: 0, ate: 20 },
+      { chave: "bens", de: 20, ate: 120 },
+      { chave: "dividas", de: 0, ate: -50 },
+    ]);
+  });
+  it("conta no vermelho vai para baixo, junto das dívidas; vazios saem", () => {
+    expect(camadasDoMes({ bens: 0, contas: -30, dividas: 50 })).toEqual([
+      { chave: "contas", de: 0, ate: -30 },
+      { chave: "dividas", de: -30, ate: -80 },
+    ]);
   });
 });
 
