@@ -18,6 +18,19 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:caminho*", headers: CABECALHOS_SEGURANCA }];
   },
+  // webmail.sobravida.com.br leva ao webmail da KingHost (07/12/2026). Os e-mails
+  // ficam na KingHost, mas o DNS continua no registro.br, e a KingHost só emite
+  // certificado para quem usa o DNS dela; por isso o endereço passa pela Vercel.
+  async redirects() {
+    return [
+      {
+        source: "/:caminho*",
+        has: [{ type: "host", value: "webmail.sobravida.com.br" }],
+        destination: "https://webmail.kinghost.com.br/",
+        permanent: false,
+      },
+    ];
+  },
   cacheComponents: true,
   // A importação de lançamentos envia um CSV de até 2 MB (src/lib/importacao.ts).
   experimental: {
