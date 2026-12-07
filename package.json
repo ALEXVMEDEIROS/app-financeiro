@@ -10,7 +10,8 @@
     "test": "vitest run",
     "copia-banco": "node scripts/copia-banco.mjs",
     "tipos": "supabase gen types --lang typescript --schema public --remote > src/lib/supabase/tipos.ts",
-    "abrir-copia": "node scripts/abrir-copia.mjs"
+    "abrir-copia": "node scripts/abrir-copia.mjs",
+    "testar-copia": "node scripts/testar-copia.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -20,6 +21,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19",
