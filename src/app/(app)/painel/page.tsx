@@ -16,6 +16,7 @@ import { formatarPercentual, resumir, serieDeMeses, ultimosMeses, type Resumo } 
 import { createClient } from "@/lib/supabase/server";
 import { GraficoResultado } from "./grafico-resultado";
 import { OrigemDosJuros } from "./origem-juros";
+import { CartaoPatrimonio } from "./patrimonio";
 import { Vencimentos } from "./vencimentos";
 
 export const metadata: Metadata = {
@@ -336,6 +337,9 @@ async function Painel() {
       {ativas.length > 0 && (lancamentos ?? 0) === 0 && (
         <>
           <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} />
+          <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
+            <CartaoPatrimonio hoje={hoje} />
+          </Suspense>
           {metas.length > 0 && <Metas metas={metas} />}
           <FaltaLancamento />
         </>
@@ -346,6 +350,9 @@ async function Painel() {
           <Link href="/relatorios/fluxo" className="-mt-2 self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
             Ver o saldo dia a dia (fluxo de caixa)
           </Link>
+          <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
+            <CartaoPatrimonio hoje={hoje} />
+          </Suspense>
           <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-line" />}>
             <Vencimentos hoje={hoje} />
           </Suspense>
