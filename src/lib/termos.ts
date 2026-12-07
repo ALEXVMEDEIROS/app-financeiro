@@ -2,16 +2,17 @@
 //
 // Versão 2: texto revisado pela IA jurídica do usuário (03/12/2026), conferido
 // com o que o app faz de fato. Versão 3 (04/12/2026): registros de acesso guardados
-// por 6 meses (Marco Civil, art. 15), inclusive depois da exclusão da conta. Ao mudar o texto de um jeito que afete direitos,
+// por 6 meses (Marco Civil, art. 15), inclusive depois da exclusão da conta. Versão 4 (07/12/2026): canal de
+// atendimento e de privacidade passa a ser contato@sobravida.com.br. Ao mudar o texto de um jeito que afete direitos,
 // suba TERMOS_VERSAO: quem aceitou a versão anterior verá o pedido de aceite de
 // novo no próximo acesso (ver o layout da área logada).
 
-export const TERMOS_VERSAO = "3";
+export const TERMOS_VERSAO = "4";
 
 /** Data em que esta versão passa a valer (dd/mm/aaaa); preenchida na publicação oficial. */
-export const TERMOS_VIGENCIA: string | null = "04/12/2026";
+export const TERMOS_VIGENCIA: string | null = null;
 
-export const CONTATO_PRIVACIDADE = "contato@mevconsultores.com.br";
+export const CONTATO_PRIVACIDADE = "contato@sobravida.com.br";
 
 const EMPRESA = "AD VITAM CONTABILIDADE E SERVIÇOS DE ESCRITÓRIOS COMPARTILHADOS LTDA";
 const CNPJ = "39.557.326/0001-50";
