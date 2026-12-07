@@ -1,0 +1,282 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { Ajuda } from "@/components/ui/ajuda";
+import { Valor } from "@/components/ui/valor";
+import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
+import { formatarMoeda } from "@/lib/dinheiro";
+import { contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
+import { createClient } from "@/lib/supabase/server";
+import { GraficoPatrimonio } from "./grafico-patrimonio";
+
+export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: { index: false } };
+
+// Patrimônio (R10): bens + saldos das contas − dívidas, com a evolução mês a mês.
+
+const MESES_GRAFICO = 12;
+
+type Linha = {
+  id: string;
+  nome: string;
+  tipo: string;
+  fim: string | null;
+  valor: number | null;
+  dataValor: string | null;
+  ligadoA?: string | null;
+};
+
+function CartaoItem({ item, href, negativo = false }: { item: Linha; href: string; negativo?: boolean }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <div className="min-w-0">
+          <p className="truncate font-semibold" title={item.nome}>{item.nome}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipo(item.tipo)}</p>
+          {item.ligadoA && <p className="truncate text-xs text-muted">Ligada a: {item.ligadoA}</p>}
+          {item.fim && <p className="text-xs text-muted">{negativo ? "Quitada" : "Saiu"} em {formatarData(item.fim)}</p>}
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
+          <span className={`font-semibold tabular-nums ${negativo ? "text-neg" : "text-fg"}`}>
+            {item.valor === null ? "—" : `${negativo ? "− " : ""}${formatarMoeda(item.valor)}`}
+          </span>
+          {item.dataValor && <span className="text-xs text-muted">em {formatarData(item.dataValor)}</span>}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function Secao({
+  titulo,
+  ajuda,
+  novo,
+  rotuloNovo,
+  total,
+  negativo = false,
+  itens,
+  encerrados,
+  rotuloEncerrados,
+  base,
+  vazio,
+}: {
+  titulo: string;
+  ajuda: React.ReactNode;
+  novo: string;
+  rotuloNovo: string;
+  total: number;
+  negativo?: boolean;
+  itens: Linha[];
+  encerrados: Linha[];
+  rotuloEncerrados: string;
+  base: string;
+  vazio: string;
+}) {
+  return (
+    <section className="flex flex-col gap-3" aria-label={titulo}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          {titulo} {ajuda}
+        </h2>
+        <div className="flex items-center gap-3">
+          <span className={`whitespace-nowrap font-semibold tabular-nums ${negativo ? "text-neg" : ""}`}>
+            {negativo && total > 0 ? "− " : ""}
+            {formatarMoeda(total)}
+          </span>
+          <Link href={novo} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+            {rotuloNovo}
+          </Link>
+        </div>
+      </div>
+      {itens.length === 0 ? (
+        <p className="text-sm text-muted">{vazio}</p>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {itens.map((i) => (
+            <CartaoItem key={i.id} item={i} href={`${base}/${i.id}`} negativo={negativo} />
+          ))}
+        </ul>
+      )}
+      {encerrados.length > 0 && (
+        <details className="rounded-xl border border-line p-4">
+          <summary className="cursor-pointer font-semibold text-muted">
+            {rotuloEncerrados} ({encerrados.length})
+          </summary>
+          <ul className="mt-3 grid gap-3 opacity-70 sm:grid-cols-2">
+            {encerrados.map((i) => (
+              <CartaoItem key={i.id} item={i} href={`${base}/${i.id}`} negativo={negativo} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+async function Conteudo() {
+  // "Hoje" depende do momento do acesso: a tela é montada a cada visita.
+  await connection();
+  const hoje = hojeEmSaoPaulo();
+  const supabase = await createClient();
+  const [serieR, bensR, avaliacoesR, dividasR, saldosR] = await Promise.all([
+    supabase.rpc("patrimonio_mensal", { p_meses: MESES_GRAFICO, p_hoje: hoje }),
+    supabase.from("bens").select("id, nome, tipo, data_saida").order("nome"),
+    supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
+    supabase.from("dividas").select("id, nome, tipo, data_quitacao, bem_id").order("nome"),
+    supabase.from("saldos_dividas").select("divida_id, data, saldo"),
+  ]);
+
+  if (serieR.error || bensR.error || avaliacoesR.error || dividasR.error || saldosR.error) {
+    return (
+      <p className="rounded-lg bg-neg/10 px-3 py-2 text-neg" role="alert">
+        Não foi possível carregar seu patrimônio agora. Atualize a página em alguns instantes.
+      </p>
+    );
+  }
+
+  const serie = serieDoPatrimonio(serieR.data ?? []);
+  const agora = serie[serie.length - 1];
+  const nomeDoBem = new Map((bensR.data ?? []).map((b) => [b.id, b.nome]));
+
+  const bens: Linha[] = (bensR.data ?? []).map((b) => {
+    const v = valorNaData(
+      (avaliacoesR.data ?? []).filter((a) => a.bem_id === b.id).map((a) => ({ data: a.data, valor: Number(a.valor) })),
+      hoje,
+    );
+    return { id: b.id, nome: b.nome, tipo: b.tipo, fim: b.data_saida, valor: v?.valor ?? null, dataValor: v?.data ?? null };
+  });
+  const dividas: Linha[] = (dividasR.data ?? []).map((d) => {
+    const v = valorNaData(
+      (saldosR.data ?? []).filter((s) => s.divida_id === d.id).map((s) => ({ data: s.data, valor: Number(s.saldo) })),
+      hoje,
+    );
+    return {
+      id: d.id,
+      nome: d.nome,
+      tipo: d.tipo,
+      fim: d.data_quitacao,
+      valor: v?.valor ?? null,
+      dataValor: v?.data ?? null,
+      ligadoA: d.bem_id ? nomeDoBem.get(d.bem_id) : null,
+    };
+  });
+  const bensAtuais = bens.filter((b) => contaNaData(b.fim, hoje));
+  const dividasAtuais = dividas.filter((d) => contaNaData(d.fim, hoje));
+  const mudou = variacao(serie.filter((m) => m.bens !== 0 || m.contas !== 0 || m.dividas !== 0));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Patrimônio líquido">
+        <p className="flex items-center gap-2 text-sm font-semibold text-muted">
+          Patrimônio líquido hoje
+          <Ajuda titulo="Patrimônio líquido">
+            Tudo o que você tem menos o que deve: o valor dos seus bens, mais o saldo de hoje das
+            contas (o que já foi pago ou recebido), menos o que falta pagar das dívidas. Um
+            apartamento de R$ 400 mil com R$ 250 mil de financiamento conta R$ 150 mil.
+          </Ajuda>
+        </p>
+        <Valor valor={agora.liquido} className="font-display text-3xl" />
+        {mudou && (
+          <p className="text-sm text-muted">
+            {mudou.valor >= 0 ? "Subiu" : "Caiu"} {formatarMoeda(Math.abs(mudou.valor))} desde o primeiro mês do gráfico
+            (inclui os bens e dívidas que você foi cadastrando).
+          </p>
+        )}
+        <dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm tabular-nums">
+          <div>
+            <dt className="text-xs text-muted">Bens</dt>
+            <dd className="font-semibold">{formatarMoeda(agora.bens)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">
+              <Link href="/contas" className="underline-offset-4 hover:underline">Contas</Link>
+            </dt>
+            <dd className="font-semibold">{formatarMoeda(agora.contas)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Dívidas</dt>
+            <dd className="whitespace-nowrap font-semibold text-neg">{agora.dividas > 0 ? "− " : ""}{formatarMoeda(agora.dividas)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Evolução">
+        <h2 className="font-display text-lg font-bold">Evolução nos últimos {MESES_GRAFICO} meses</h2>
+        <GraficoPatrimonio meses={serie} />
+      </section>
+
+      <Secao
+        titulo="Bens"
+        ajuda={
+          <Ajuda titulo="Bens">
+            Imóveis, veículos, participações em empresas e outros bens de valor. Atualize o valor
+            de vez em quando (o carro desvaloriza, o imóvel valoriza): o histórico fica guardado e
+            aparece no gráfico. O dinheiro em contas e investimentos já entra pelas Contas.
+          </Ajuda>
+        }
+        novo="/patrimonio/bens/novo"
+        rotuloNovo="+ Novo bem"
+        total={bensAtuais.reduce((s, b) => s + (b.valor ?? 0), 0)}
+        itens={bensAtuais}
+        encerrados={bens.filter((b) => !contaNaData(b.fim, hoje))}
+        rotuloEncerrados="Vendidos ou baixados"
+        base="/patrimonio/bens"
+        vazio="Nenhum bem cadastrado ainda."
+      />
+
+      <Secao
+        titulo="Dívidas"
+        ajuda={
+          <Ajuda titulo="Dívidas">
+            Financiamentos, empréstimos e outras dívidas, pelo saldo que falta pagar. As parcelas
+            continuam sendo lançadas como despesa; aqui você atualiza o saldo devedor de vez em
+            quando, olhando o app do banco.
+          </Ajuda>
+        }
+        novo="/patrimonio/dividas/novo"
+        rotuloNovo="+ Nova dívida"
+        total={dividasAtuais.reduce((s, d) => s + (d.valor ?? 0), 0)}
+        negativo
+        itens={dividasAtuais}
+        encerrados={dividas.filter((d) => !contaNaData(d.fim, hoje))}
+        rotuloEncerrados="Quitadas"
+        base="/patrimonio/dividas"
+        vazio="Nenhuma dívida cadastrada."
+      />
+    </div>
+  );
+}
+
+type Busca = Promise<{ salvo?: string; excluido?: string }>;
+
+async function Aviso({ searchParams }: { searchParams: Busca }) {
+  const { salvo, excluido } = await searchParams;
+  const texto =
+    salvo === "bem" ? "Bem cadastrado." :
+    salvo === "divida" ? "Dívida cadastrada." :
+    excluido === "bem" ? "Bem excluído." :
+    excluido === "divida" ? "Dívida excluída." : null;
+  if (!texto) return null;
+  return (
+    <p className="rounded-lg bg-pos/10 px-4 py-3 font-semibold text-pos" role="status">
+      {texto} O patrimônio abaixo já está atualizado.
+    </p>
+  );
+}
+
+export default function PaginaPatrimonio({ searchParams }: { searchParams: Busca }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Suspense fallback={null}>
+        <Aviso searchParams={searchParams} />
+      </Suspense>
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">Patrimônio</h1>
+      <Suspense fallback={<p className="text-muted">Carregando patrimônio…</p>}>
+        <Conteudo />
+      </Suspense>
+    </div>
+  );
+}

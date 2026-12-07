@@ -28,6 +28,11 @@ const ITENS: Item[] = [
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><rect {...traco} x="3" y="6" width="18" height="13" rx="2" /><path {...traco} d="M3 10h18M15.5 15h2.5" /></svg>,
   },
   {
+    href: "/patrimonio",
+    rotulo: "Patrimônio",
+    icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M3 20h18M5 20V10M19 20V10M9.5 20v-6h5v6M2.5 10 12 4l9.5 6" /></svg>,
+  },
+  {
     href: "/relatorios",
     rotulo: "Relatórios",
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
@@ -38,6 +43,8 @@ const ITENS: Item[] = [
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle {...traco} cx="12" cy="12" r="3" /><path {...traco} d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /></svg>,
   },
 ];
+
+const item = (href: string) => ITENS.find((i) => i.href === href)!;
 
 function ativo(caminho: string, href: string) {
   return caminho === href || caminho.startsWith(`${href}/`);
@@ -81,7 +88,7 @@ function MenuVisual({ caminho }: { caminho: string }) {
 
 /** Atalho de Configurações no cabeçalho do celular (a barra de baixo não tem espaço). */
 export function AjustesCelular() {
-  const ajustes = ITENS[4];
+  const ajustes = item("/configuracoes");
   return (
     <Link
       href={ajustes.href}
@@ -119,8 +126,9 @@ function BarraComEndereco() {
 }
 
 function BarraVisual({ caminho }: { caminho: string }) {
-  // No celular: Painel, Lançamentos, +, Contas, Relatórios. Configurações fica no cabeçalho.
-  const [a, b, c, d] = ITENS;
+  // No celular: Painel, Lançamentos, +, Contas, Relatórios. Configurações fica no cabeçalho;
+  // Patrimônio, num atalho da tela de Contas (a barra não tem espaço).
+  const [a, b, c, d] = ["/painel", "/lancamentos", "/contas", "/relatorios"].map(item);
   const link = (i: Item) => (
     <Link
       key={i.href}
