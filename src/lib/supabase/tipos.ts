@@ -271,6 +271,7 @@ export type Database = {
           primeiro_vencimento: string | null
           tipo: string
           usuario_id: string
+          valor_divida: number | null
           valor_prestacao: number | null
         }
         ComputedFields: never
@@ -289,6 +290,7 @@ export type Database = {
           primeiro_vencimento?: string | null
           tipo: string
           usuario_id?: string
+          valor_divida?: number | null
           valor_prestacao?: number | null
         }
         Update: {
@@ -306,6 +308,7 @@ export type Database = {
           primeiro_vencimento?: string | null
           tipo?: string
           usuario_id?: string
+          valor_divida?: number | null
           valor_prestacao?: number | null
         }
         Relationships: [
@@ -447,6 +450,7 @@ export type Database = {
           id: string
           importacao_id: string | null
           juros: number
+          juros_embutidos: number
           multa: number
           observacao: string | null
           parcela_num: number | null
@@ -475,6 +479,7 @@ export type Database = {
           id?: string
           importacao_id?: string | null
           juros?: number
+          juros_embutidos?: number
           multa?: number
           observacao?: string | null
           parcela_num?: number | null
@@ -502,6 +507,7 @@ export type Database = {
           id?: string
           importacao_id?: string | null
           juros?: number
+          juros_embutidos?: number
           multa?: number
           observacao?: string | null
           parcela_num?: number | null
@@ -816,6 +822,24 @@ export type Database = {
           p_pessoas: Json
         }
         Returns: string
+      }
+      juros_da_prestacao: {
+        Args: {
+          p_divida: number
+          p_num: number
+          p_total: number
+          p_valor: number
+        }
+        Returns: number
+      }
+      juros_das_dividas: {
+        Args: { p_hoje: string }
+        Returns: {
+          a_pagar: number
+          pagos_ano: number
+          pagos_mes: number
+          prestacoes_abertas: number
+        }[]
       }
       movimentos_contas: {
         Args: Record<PropertyKey, never>

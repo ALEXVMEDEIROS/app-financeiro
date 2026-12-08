@@ -86,6 +86,7 @@ export function validarValor(
 }
 
 export type ErrosPrestacoes = {
+  valor_divida?: string;
   prestacoes_total?: string;
   prestacao_inicial?: string;
   valor_prestacao?: string;
@@ -95,6 +96,8 @@ export type ErrosPrestacoes = {
 };
 
 export type Prestacoes = {
+  /** Quanto foi emprestado/financiado no contrato. */
+  valorDivida: number;
   total: number;
   inicial: number;
   valor: number;
@@ -114,6 +117,7 @@ const inteiro = (texto: string) => (/^\d{1,4}$/.test(texto.trim()) ? Number(text
  * da próxima, conta e categoria de despesa.
  */
 export function validarPrestacoes(campos: {
+  valorDivida: string;
   total: string;
   proxima: string;
   valor: string;
@@ -125,6 +129,7 @@ export function validarPrestacoes(campos: {
   const total = inteiro(campos.total);
   const inicial = campos.proxima.trim() === "" ? 1 : inteiro(campos.proxima);
   const valor = lerValor(campos.valor.trim());
+  const valorDivida = lerValor(campos.valorDivida.trim());
   if (total === null || total < 2 || total > MAXIMO_PRESTACOES) {
     erros.prestacoes_total = `Informe o total de prestações do contrato, de 2 a ${MAXIMO_PRESTACOES}.`;
   }
@@ -134,6 +139,12 @@ export function validarPrestacoes(campos: {
   }
   if (campos.valor.trim() === "" || valor === null || valor <= 0) erros.valor_prestacao = "Informe o valor de cada prestação, como 1.250,00.";
   else if (valor > VALOR_MAXIMO) erros.valor_prestacao = TEXTO_VALOR_MAXIMO;
+  if (campos.valorDivida.trim() === "" || valorDivida === null || valorDivida <= 0) {
+    erros.valor_divida = "Informe o valor da dívida (quanto pegou ou financiou), como 45.000,00.";
+  } else if (valorDivida > VALOR_MAXIMO) erros.valor_divida = TEXTO_VALOR_MAXIMO;
+  else if (total !== null && !erros.prestacoes_total && valor !== null && !erros.valor_prestacao && Math.round(valorDivida * 100) > total * Math.round(valor * 100)) {
+    erros.valor_divida = "O valor da dívida não pode ser maior que a soma de todas as prestações.";
+  }
   if (!dataValida(campos.vencimento)) erros.primeiro_vencimento = "Escolha o vencimento da próxima prestação.";
   if (!campos.contaId) erros.conta_id = "Escolha a conta de onde sai o pagamento.";
   if (!campos.categoriaId) erros.categoria_id = "Escolha a categoria das prestações.";
@@ -141,6 +152,7 @@ export function validarPrestacoes(campos: {
   return {
     erros,
     prestacoes: {
+      valorDivida: valorDivida as number,
       total: total as number,
       inicial: inicial as number,
       valor: valor as number,
@@ -151,12 +163,41 @@ export function validarPrestacoes(campos: {
   };
 }
 
-/** Quantas prestações serão criadas, o saldo inicial e o vencimento da última. */
-export function resumoDasPrestacoes(p: Pick<Prestacoes, "total" | "inicial" | "valor" | "vencimento">) {
+/**
+ * Juros contidos na prestação nº numero (igual à função juros_da_prestacao do banco):
+ * (total × valor − valor da dívida) ÷ total, em centavos; a última leva a diferença.
+ */
+export function jurosDaPrestacao(total: number, valor: number, valorDivida: number | null, numero: number): number {
+  const valorCent = Math.round(valor * 100);
+  const cent = Math.max(0, total * valorCent - Math.round((valorDivida ?? total * valor) * 100));
+  const base = Math.floor(cent / total);
+  return Math.min(valorCent, numero === total ? cent - base * (total - 1) : base) / 100;
+}
+
+/**
+ * Resumo das prestações (R22): quantas serão criadas, soma do contrato, juros (custo da
+ * dívida), juros por prestação, saldo devedor inicial (a amortização das que faltam) e
+ * o vencimento da última.
+ */
+export function resumoDasPrestacoes(p: Pick<Prestacoes, "valorDivida" | "total" | "inicial" | "valor" | "vencimento">) {
   const quantidade = p.total - p.inicial + 1;
+  const valorCent = Math.round(p.valor * 100);
+  const somaContrato = (p.total * valorCent) / 100;
+  const juros = Math.max(0, p.total * valorCent - Math.round(p.valorDivida * 100)) / 100;
+  let saldoCent = 0;
+  let jurosRestantesCent = 0;
+  for (let n = p.inicial; n <= p.total; n++) {
+    const j = Math.round(jurosDaPrestacao(p.total, p.valor, p.valorDivida, n) * 100);
+    jurosRestantesCent += j;
+    saldoCent += valorCent - j;
+  }
   return {
     quantidade,
-    saldo: Math.round(quantidade * p.valor * 100) / 100,
+    somaContrato,
+    juros,
+    jurosPorPrestacao: jurosDaPrestacao(p.total, p.valor, p.valorDivida, 1),
+    jurosRestantes: jurosRestantesCent / 100,
+    saldo: saldoCent / 100,
     ultimoVencimento: somarMeses(p.vencimento, quantidade - 1),
   };
 }

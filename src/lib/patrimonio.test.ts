@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   camadasDoMes,
   contaNaData,
+  jurosDaPrestacao,
   resumoDasPrestacoes,
   rotuloDoMes,
   serieDoPatrimonio,
@@ -12,29 +13,47 @@ import {
   variacao,
 } from "./patrimonio";
 
+describe("jurosDaPrestacao (R22)", () => {
+  it("divide os juros em partes iguais; a última leva o arredondamento", () => {
+    expect([1, 2, 3].map((n) => jurosDaPrestacao(3, 100, 100, n))).toEqual([66.66, 66.66, 66.68]);
+    expect(jurosDaPrestacao(10, 100, null, 1)).toBe(0);
+    expect(jurosDaPrestacao(60, 1000, 45000, 60)).toBe(250);
+  });
+});
+
 describe("validarPrestacoes (R22)", () => {
-  const base = { total: "60", proxima: "31", valor: "1.250,00", vencimento: "2026-12-15", contaId: "c", categoriaId: "k" };
+  const base = { valorDivida: "45.000,00", total: "60", proxima: "31", valor: "1.250,00", vencimento: "2026-12-15", contaId: "c", categoriaId: "k" };
   it("aceita dívida em andamento e calcula o resumo", () => {
     const r = validarPrestacoes(base);
     expect(r.erros).toEqual({});
-    expect(r.prestacoes).toEqual({ total: 60, inicial: 31, valor: 1250, vencimento: "2026-12-15", contaId: "c", categoriaId: "k" });
-    expect(resumoDasPrestacoes(r.prestacoes!)).toEqual({ quantidade: 30, saldo: 37500, ultimoVencimento: "2029-05-15" });
+    expect(r.prestacoes).toEqual({ valorDivida: 45000, total: 60, inicial: 31, valor: 1250, vencimento: "2026-12-15", contaId: "c", categoriaId: "k" });
+    // Contrato: 60 × 1.250 = 75.000; juros 30.000 (500 por prestação); amortização 750.
+    expect(resumoDasPrestacoes(r.prestacoes!)).toEqual({
+      quantidade: 30,
+      somaContrato: 75000,
+      juros: 30000,
+      jurosPorPrestacao: 500,
+      jurosRestantes: 15000,
+      saldo: 22500,
+      ultimoVencimento: "2029-05-15",
+    });
   });
   it("próxima em branco começa da primeira", () => {
     expect(validarPrestacoes({ ...base, proxima: " " }).prestacoes?.inicial).toBe(1);
   });
   it("vencimento no dia 31 vai para o último dia do mês da última", () => {
-    expect(resumoDasPrestacoes({ total: 2, inicial: 1, valor: 0.1, vencimento: "2027-01-31" })).toEqual({
-      quantidade: 2,
-      saldo: 0.2,
-      ultimoVencimento: "2027-02-28",
-    });
+    const r = resumoDasPrestacoes({ valorDivida: 0.2, total: 2, inicial: 1, valor: 0.1, vencimento: "2027-01-31" });
+    expect(r.ultimoVencimento).toBe("2027-02-28");
+    expect(r.juros).toBe(0);
+    expect(r.saldo).toBe(0.2);
   });
   it("recusa campos faltando ou fora dos limites", () => {
-    const r = validarPrestacoes({ total: "1", proxima: "0", valor: "0", vencimento: "", contaId: "", categoriaId: "" });
+    const r = validarPrestacoes({ valorDivida: "", total: "1", proxima: "0", valor: "0", vencimento: "", contaId: "", categoriaId: "" });
     expect(Object.keys(r.erros).sort()).toEqual(
-      ["categoria_id", "conta_id", "prestacao_inicial", "prestacoes_total", "primeiro_vencimento", "valor_prestacao"].sort(),
+      ["categoria_id", "conta_id", "prestacao_inicial", "prestacoes_total", "primeiro_vencimento", "valor_divida", "valor_prestacao"].sort(),
     );
+    expect(validarPrestacoes({ ...base, valorDivida: "75.000,01" }).erros.valor_divida).toContain("soma");
+    expect(validarPrestacoes({ ...base, valorDivida: "75.000,00" }).erros).toEqual({});
     expect(validarPrestacoes({ ...base, total: "601" }).erros.prestacoes_total).toBeDefined();
     expect(validarPrestacoes({ ...base, proxima: "61" }).erros.prestacao_inicial).toContain("60");
     expect(validarPrestacoes({ ...base, total: "12,5" }).erros.prestacoes_total).toBeDefined();

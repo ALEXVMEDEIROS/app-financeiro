@@ -16,9 +16,9 @@ export const TABELAS = {
   pessoas: ["id", "nome", "tipo", "documento", "contato", "logradouro", "numero", "complemento", "bairro", "cep", "cidade", "uf", "descricao", "ativa", "criado_em"],
   bens: ["id", "nome", "tipo", "data_saida", "observacao", "ativo", "criado_em"],
   avaliacoes_de_bens: ["id", "bem_id", "data", "valor", "criado_em"],
-  dividas: ["id", "nome", "tipo", "bem_id", "data_quitacao", "observacao", "ativo", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id", "criado_em"],
+  dividas: ["id", "nome", "tipo", "bem_id", "data_quitacao", "observacao", "ativo", "valor_divida", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id", "criado_em"],
   saldos_de_dividas: ["id", "divida_id", "data", "saldo", "criado_em"],
-  lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "conta_fixa_id", "divida_id", "criado_em", "atualizado_em"],
+  lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "conta_fixa_id", "divida_id", "juros_embutidos", "criado_em", "atualizado_em"],
   importacoes: ["id", "arquivo", "quantidade", "pessoas_criadas", "assinatura", "criado_em", "desfeita_em"],
   limites_de_gastos: ["id", "categoria_id", "tipo", "valor", "criado_em", "atualizado_em"],
   contas_fixas: ["id", "categoria_id", "conta_id", "valor", "dia", "inicio", "meses", "gerado_ate", "criado_em", "atualizado_em"],
@@ -27,7 +27,7 @@ export const TABELAS = {
 export type NomeTabela = keyof typeof TABELAS;
 export type Linha = Record<string, unknown>;
 
-const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "saldo", "valor_prestacao"]);
+const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "saldo", "valor_prestacao", "valor_divida", "juros_embutidos"]);
 
 /** Um valor do banco como texto de CSV (dinheiro com vírgula, sim/não, listas com vírgula). */
 export function valorCsv(coluna: string, v: unknown): string {

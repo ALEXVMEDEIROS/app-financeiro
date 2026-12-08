@@ -20,23 +20,43 @@ export type DadosItem = {
   dataFim?: string | null;
   bemId?: string | null;
   /** Dívida em prestações (R22). */
-  prestacoes?: { total: number; inicial: number; valor: number; vencimento: string; contaId: string; categoriaId: string } | null;
+  prestacoes?: { valorDivida: number | null; total: number; inicial: number; valor: number; vencimento: string; contaId: string; categoriaId: string } | null;
 };
 
 /** Prévia do que será criado: quantas despesas, de quando a quando, e o saldo inicial. */
-function PreviaPrestacoes({ total, proxima, valor, vencimento }: { total: string; proxima: string; valor: number | null; vencimento: string }) {
-  const r = validarPrestacoes({ total, proxima, valor: valor != null ? String(valor).replace(".", ",") : "", vencimento, contaId: "x", categoriaId: "x" });
+const paraTexto = (v: number | null) => (v != null ? String(v).replace(".", ",") : "");
+
+/** Prévia: soma do contrato, juros (custo da dívida), o que será criado e o saldo inicial. */
+function PreviaPrestacoes({ valorDivida, total, proxima, valor, vencimento }: { valorDivida: number | null; total: string; proxima: string; valor: number | null; vencimento: string }) {
+  const r = validarPrestacoes({ valorDivida: paraTexto(valorDivida), total, proxima, valor: paraTexto(valor), vencimento, contaId: "x", categoriaId: "x" });
   if (!r.prestacoes) {
-    return <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">Preencha o total, o valor e o vencimento para ver o que será criado.</p>;
+    const maior = r.erros.valor_divida?.includes("soma");
+    return (
+      <p className={`rounded-lg px-3 py-2 text-sm ${maior ? "bg-neg/10 text-neg" : "bg-bg text-muted"}`}>
+        {maior ? r.erros.valor_divida : "Preencha o valor da dívida, o total, o valor das prestações e o vencimento para ver os juros e o que será criado."}
+      </p>
+    );
   }
-  const { quantidade, saldo, ultimoVencimento } = resumoDasPrestacoes(r.prestacoes);
+  const x = resumoDasPrestacoes(r.prestacoes);
   const { inicial, total: n } = r.prestacoes;
   return (
-    <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
-      Serão criadas <strong>{quantidade} despesas em aberto</strong> em Lançamentos ({inicial}/{n} a {n}/{n}), de{" "}
-      {formatarData(r.prestacoes.vencimento)} a {formatarData(ultimoVencimento)}. Saldo devedor inicial:{" "}
-      <strong>{formatarMoeda(saldo)}</strong>, que cai a cada prestação paga.
-    </p>
+    <div className="flex flex-col gap-2 rounded-lg bg-accent/10 px-3 py-3 text-sm" role="status">
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+        <dt>Soma das {n} prestações ({n} × {formatarMoeda(r.prestacoes.valor)})</dt>
+        <dd className="text-right tabular-nums">{formatarMoeda(x.somaContrato)}</dd>
+        <dt>Valor da dívida</dt>
+        <dd className="text-right tabular-nums">− {formatarMoeda(r.prestacoes.valorDivida)}</dd>
+        <dt className="font-semibold">Juros (custo da dívida)</dt>
+        <dd className="text-right font-semibold tabular-nums text-neg">{formatarMoeda(x.juros)}</dd>
+        <dt className="text-muted">Juros em cada prestação</dt>
+        <dd className="text-right tabular-nums text-muted">{formatarMoeda(x.jurosPorPrestacao)}</dd>
+      </dl>
+      <p>
+        Serão criadas <strong>{x.quantidade} despesas em aberto</strong> em Lançamentos ({inicial}/{n} a {n}/{n}), de{" "}
+        {formatarData(r.prestacoes.vencimento)} a {formatarData(x.ultimoVencimento)}. Saldo devedor inicial (sem os juros):{" "}
+        <strong>{formatarMoeda(x.saldo)}</strong>, que cai a cada prestação paga.
+      </p>
+    </div>
   );
 }
 
@@ -59,12 +79,20 @@ function CamposPrestacoes({
   const [total, setTotal] = useState(valores?.prestacoes_total ?? "");
   const [proxima, setProxima] = useState(valores?.prestacao_inicial ?? "");
   const [valor, setValor] = useState<number | null>(null);
+  const [valorDivida, setValorDivida] = useState<number | null>(null);
   const [vencimento, setVencimento] = useState(valores?.primeiro_vencimento ?? "");
   const semContas = opcoes.contas[0]?.opcoes.length === 0;
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-line p-4">
       {!editando && (
         <>
+          <CampoValor
+            id="valor_divida"
+            rotulo="Valor da dívida"
+            erro={erros?.valor_divida}
+            aoMudar={setValorDivida}
+            dica="Quanto você pegou emprestado ou financiou no contrato (sem os juros)."
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="prestacoes_total" className="text-sm font-semibold">Total de prestações do contrato</label>
@@ -124,8 +152,15 @@ function CamposPrestacoes({
         <>
           <p className="text-sm text-muted">
             Prestações {inicial.inicial}/{inicial.total} a {inicial.total}/{inicial.total}, a partir de {formatarData(inicial.vencimento)}.
-            Mudar o valor, a conta ou a categoria muda só as prestações <strong>em aberto deste mês em diante</strong>; as pagas não mudam.
+            Mudar os valores, a conta ou a categoria muda só as prestações <strong>em aberto deste mês em diante</strong>; as pagas não mudam.
           </p>
+          <CampoValor
+            id="valor_divida"
+            rotulo="Valor da dívida"
+            valorInicial={inicial.valorDivida ?? undefined}
+            erro={erros?.valor_divida}
+            dica="Quanto pegou ou financiou no contrato. Com ele o app calcula os juros de cada prestação."
+          />
           <CampoValor id="valor_prestacao" rotulo="Valor de cada prestação" valorInicial={inicial.valor} erro={erros?.valor_prestacao} />
         </>
       )}
@@ -150,7 +185,7 @@ function CamposPrestacoes({
         erro={erros?.categoria_id}
         dica="Pode criar uma categoria como “Financiamento do carro” em Configurações › Plano de contas."
       />
-      {!editando && <PreviaPrestacoes total={total} proxima={proxima} valor={valor} vencimento={vencimento} />}
+      {!editando && <PreviaPrestacoes valorDivida={valorDivida} total={total} proxima={proxima} valor={valor} vencimento={vencimento} />}
     </div>
   );
 }

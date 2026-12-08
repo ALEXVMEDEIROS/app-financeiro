@@ -23,11 +23,12 @@ export type EstadoItem = {
   valores?: Record<string, string>;
 };
 
-const CAMPOS_PRESTACOES = ["forma", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id"];
+const CAMPOS_PRESTACOES = ["forma", "valor_divida", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id"];
 
 /** Lê e valida as prestações do formulário (R22). */
 function lerPrestacoes(formData: FormData) {
   return validarPrestacoes({
+    valorDivida: texto(formData, "valor_divida"),
     total: texto(formData, "prestacoes_total"),
     proxima: texto(formData, "prestacao_inicial"),
     valor: texto(formData, "valor_prestacao"),
@@ -69,6 +70,7 @@ export async function salvarItem(_anterior: EstadoItem, formData: FormData): Pro
   const lidas = emPrestacoes
     ? id
       ? validarPrestacoes({
+          valorDivida: texto(formData, "valor_divida"),
           total: String(anterior!.prestacoes_total),
           proxima: String(anterior!.prestacao_inicial),
           vencimento: anterior!.primeiro_vencimento ?? "",
@@ -94,8 +96,9 @@ export async function salvarItem(_anterior: EstadoItem, formData: FormData): Pro
     ativo: !item.dataFim,
     ...(p
       ? id
-        ? { valor_prestacao: p.valor, conta_id: p.contaId, categoria_id: p.categoriaId }
+        ? { valor_divida: p.valorDivida, valor_prestacao: p.valor, conta_id: p.contaId, categoria_id: p.categoriaId }
         : {
+            valor_divida: p.valorDivida,
             prestacoes_total: p.total,
             prestacao_inicial: p.inicial,
             valor_prestacao: p.valor,

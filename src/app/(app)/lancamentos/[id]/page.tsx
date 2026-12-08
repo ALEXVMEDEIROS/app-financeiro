@@ -38,7 +38,7 @@ async function Detalhe({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id",
+      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos",
     )
     .eq("id", id)
     .maybeSingle();
@@ -100,6 +100,7 @@ async function Detalhe({ params, searchParams }: Props) {
               <Link href={`/patrimonio/dividas/${l.divida_id}`} className="text-accent underline underline-offset-4">
                 prestação da dívida
               </Link>
+              {Number(l.juros_embutidos) > 0 && <> (inclui {formatarMoeda(Number(l.juros_embutidos))} de juros do financiamento)</>}
             </span>
           )}
           {l.conta_fixa_id && l.categoria_id && (

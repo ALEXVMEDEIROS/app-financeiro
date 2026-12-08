@@ -15,6 +15,7 @@ import { formatarData, hojeEmSaoPaulo, intervaloDoMes, nomeDoMes } from "@/lib/d
 import { formatarPercentual, resumir, serieDeMeses, ultimosMeses, type Resumo } from "@/lib/relatorios";
 import { createClient } from "@/lib/supabase/server";
 import { GraficoResultado } from "./grafico-resultado";
+import { JurosDasDividas } from "./juros-dividas";
 import { OrigemDosJuros } from "./origem-juros";
 import { CartaoPatrimonio } from "./patrimonio";
 import { Vencimentos } from "./vencimentos";
@@ -370,6 +371,9 @@ async function Painel() {
               </Suspense>
             )}
           </JurosDoMes>
+          <Suspense fallback={null}>
+            <JurosDasDividas hoje={hoje} mes={nomeDoMes(inicio).split(" ")[0]} />
+          </Suspense>
         </>
       )}
     </div>

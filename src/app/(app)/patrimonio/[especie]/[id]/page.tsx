@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: 
 
 type Parametros = Promise<{ especie: string; id: string }>;
 type Busca = Promise<{ criadas?: string }>;
-type Prestacao = { id: string; parcela_num: number | null; data_vencimento: string; data_pagamento: string | null; valor: number };
+type Prestacao = { id: string; parcela_num: number | null; data_vencimento: string; data_pagamento: string | null; valor: number; juros: number };
 type Registro = { id: string; data: string; valor: number };
 
 async function Detalhe({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
@@ -49,13 +49,14 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   } else {
     const { data } = await supabase
       .from("dividas")
-      .select("id, nome, tipo, observacao, data_quitacao, bem_id, prestacoes_total, prestacao_inicial, valor_prestacao, primeiro_vencimento, conta_id, categoria_id")
+      .select("id, nome, tipo, observacao, data_quitacao, bem_id, prestacoes_total, prestacao_inicial, valor_prestacao, primeiro_vencimento, conta_id, categoria_id, valor_divida")
       .eq("id", id)
       .maybeSingle();
     if (data) {
       item = { id: data.id, nome: data.nome, tipo: data.tipo, observacao: data.observacao, dataFim: data.data_quitacao, bemId: data.bem_id };
       if (data.prestacoes_total && data.prestacao_inicial && data.valor_prestacao && data.primeiro_vencimento && data.conta_id && data.categoria_id) {
         prestacoes = {
+          valorDivida: data.valor_divida == null ? null : Number(data.valor_divida),
           total: data.prestacoes_total,
           inicial: data.prestacao_inicial,
           valor: Number(data.valor_prestacao),
@@ -69,14 +70,21 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         supabase.from("bens").select("id, nome").order("nome"),
         supabase.rpc("saldo_divida_na_data", { p_divida: id, p_data: hoje }),
         prestacoes
-          ? supabase.from("lancamentos").select("id, parcela_num, data_vencimento, data_pagamento, valor").eq("divida_id", id).order("parcela_num")
+          ? supabase.from("lancamentos").select("id, parcela_num, data_vencimento, data_pagamento, valor, juros_embutidos").eq("divida_id", id).order("parcela_num")
           : Promise.resolve({ data: [] }),
         prestacoes ? carregarOpcoesPrestacoes(supabase) : Promise.resolve(undefined),
       ]);
       historico = (h.data ?? []).map((r) => ({ id: r.id, data: r.data, valor: Number(r.saldo) }));
       bens = b.data ?? [];
       saldoHoje = s.data == null ? null : Number(s.data);
-      listaPrestacoes = (l.data ?? []).map((p) => ({ ...p, valor: Number(p.valor) }));
+      listaPrestacoes = (l.data ?? []).map((p) => ({
+        id: p.id,
+        parcela_num: p.parcela_num,
+        data_vencimento: p.data_vencimento,
+        data_pagamento: p.data_pagamento,
+        valor: Number(p.valor),
+        juros: Number(p.juros_embutidos),
+      }));
       opcoes = o;
     }
   }
@@ -88,6 +96,11 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const { criadas } = await searchParams;
   const pagas = listaPrestacoes.filter((p) => p.data_pagamento);
   const proxima = listaPrestacoes.find((p) => !p.data_pagamento);
+  const somaCent = (ps: Prestacao[]) => ps.reduce((s, p) => s + Math.round(p.juros * 100), 0) / 100;
+  const jurosPagos = somaCent(pagas);
+  const jurosAPagar = somaCent(listaPrestacoes.filter((p) => !p.data_pagamento));
+  const somaContrato = prestacoes ? (prestacoes.total * Math.round(prestacoes.valor * 100)) / 100 : 0;
+  const jurosContrato = prestacoes?.valorDivida != null ? Math.max(0, Math.round(somaContrato * 100) - Math.round(prestacoes.valorDivida * 100)) / 100 : null;
   const voltarAqui = encodeURIComponent(`/patrimonio/dividas/${item.id}`);
   const ativo = contaNaData(item.dataFim, hoje);
   const bemLigado = item.bemId ? bens.find((b) => b.id === item.bemId) : undefined;
@@ -142,6 +155,24 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
             <strong>{pagas.length}</strong> de {listaPrestacoes.length} pagas no app · {formatarMoeda(prestacoes.valor)} cada · contrato de{" "}
             {prestacoes.total}
           </p>
+          {jurosContrato != null ? (
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg bg-bg px-3 py-2 text-sm">
+              <dt>Soma das {prestacoes.total} prestações</dt>
+              <dd className="text-right tabular-nums">{formatarMoeda(somaContrato)}</dd>
+              <dt>Valor da dívida</dt>
+              <dd className="text-right tabular-nums">− {formatarMoeda(prestacoes.valorDivida!)}</dd>
+              <dt className="font-semibold">Juros (custo da dívida)</dt>
+              <dd className="text-right font-semibold tabular-nums text-neg">{formatarMoeda(jurosContrato)}</dd>
+              <dt className="text-muted">Juros já pagos no app</dt>
+              <dd className="text-right tabular-nums text-muted">{formatarMoeda(jurosPagos)}</dd>
+              <dt className="text-muted">Juros a pagar (prestações em aberto)</dt>
+              <dd className="text-right tabular-nums text-muted">{formatarMoeda(jurosAPagar)}</dd>
+            </dl>
+          ) : (
+            <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm">
+              Informe o <strong>valor da dívida</strong> em “Dados da dívida”, abaixo, para o app calcular os juros de cada prestação.
+            </p>
+          )}
           {proxima ? (
             <p className="text-sm">
               Próxima: <strong>{proxima.parcela_num}/{prestacoes.total}</strong> em {formatarData(proxima.data_vencimento)}
@@ -163,7 +194,10 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
                       {p.parcela_num}/{prestacoes.total}
                     </Link>
                     <span className="tabular-nums">{formatarData(p.data_vencimento)}</span>
-                    <span className="ml-auto tabular-nums">{formatarMoeda(p.valor)}</span>
+                    <span className="ml-auto text-right tabular-nums">
+                      {formatarMoeda(p.valor)}
+                      {p.juros > 0 && <span className="block text-xs text-muted">juros {formatarMoeda(p.juros)}</span>}
+                    </span>
                     <span className={`w-20 text-right text-xs font-semibold ${p.data_pagamento ? "text-pos" : p.data_vencimento < hoje ? "text-neg" : "text-muted"}`}>
                       {p.data_pagamento ? "paga" : p.data_vencimento < hoje ? "atrasada" : "em aberto"}
                     </span>
