@@ -18,6 +18,7 @@ type Parametros = Promise<{ id: string }>;
 type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string; conta?: string }>;
 
 const AVISOS: Record<string, string> = {
+  saldo_inicial: "Saldo inicial registrado. As próximas compras refazem o preço médio.",
   compra: "Compra registrada.",
   venda: "Venda registrada.",
   provento: "Provento registrado.",
@@ -60,7 +61,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const p = calcularPosicao(operacoes as Operacao[], cotacoes);
   const historico = ordenarOperacoes(operacoes as (Operacao & (typeof operacoes)[number])[]).reverse();
   const contaNova = contas[0]?.opcoes.some((o) => o.valor === busca.conta) ? busca.conta : undefined;
-  const aviso = contaNova ? "Conta cadastrada. Ela já está escolhida em \"Editar ativo\": salve para ligar ao ativo." : busca.erro ? null : busca.novo ? "Ativo cadastrado. Agora registre a primeira compra." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
+  const aviso = contaNova ? "Conta cadastrada. Ela já está escolhida em \"Editar ativo\": salve para ligar ao ativo." : busca.erro ? null : busca.novo ? "Ativo cadastrado. Se você já tem este ativo, registre o saldo inicial; se não, a primeira compra." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -128,11 +129,13 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Registrar">
-        <h2 className="font-display text-lg font-bold">Registrar compra, venda ou provento</h2>
+        <h2 className="font-display text-lg font-bold">Registrar saldo inicial, compra, venda ou provento</h2>
         <FormOperacao
           key={`op-${busca.n ?? ""}`}
           ativoId={ativo.id}
           hoje={hoje}
+          temSaldoInicial={operacoes.some((o) => o.tipo === "saldo_inicial")}
+          semOperacoes={operacoes.length === 0}
           opcoes={{ contas, categorias: receita.categorias, sugerida: receita.sugerida, contaDoAtivo: ativo.conta_id }}
         />
       </section>
@@ -169,27 +172,28 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
                 <span className="w-24 shrink-0 tabular-nums text-muted">{formatarData(o.data)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">
-                    {o.tipo === "compra" ? "Compra" : o.tipo === "venda" ? "Venda" : nomeDoProvento(o.tipo_provento ?? "")}
+                    {o.tipo === "saldo_inicial" ? "Saldo inicial" : o.tipo === "compra" ? "Compra" : o.tipo === "venda" ? "Venda" : nomeDoProvento(o.tipo_provento ?? "")}
                   </span>
                   {o.tipo !== "provento" && (
                     <span className="block text-xs text-muted tabular-nums">
                       {formatarDecimal(Number(o.quantidade))} × {formatarMoeda(Number(o.preco))}
+                      {o.tipo === "saldo_inicial" && " (preço médio)"}
                       {Number(o.custos) > 0 && <> · taxas {formatarMoeda(Number(o.custos))}</>}
                     </span>
                   )}
                   {o.tipo === "provento" && o.lancamento_id && <span className="block text-xs text-muted">Lançado como receita</span>}
                   {o.observacao && <span className="block truncate text-xs text-muted" title={o.observacao}>{o.observacao}</span>}
                 </span>
-                <span className={`shrink-0 font-semibold tabular-nums ${o.tipo === "compra" ? "" : "text-pos"}`}>
+                <span className={`shrink-0 font-semibold tabular-nums ${o.tipo === "compra" || o.tipo === "saldo_inicial" ? "" : "text-pos"}`}>
                   {formatarMoeda(
                     o.tipo === "provento"
                       ? Number(o.valor)
-                      : Number(o.quantidade) * Number(o.preco) + (o.tipo === "compra" ? 1 : -1) * Number(o.custos ?? 0),
+                      : Number(o.quantidade) * Number(o.preco) + (o.tipo === "venda" ? -1 : 1) * Number(o.custos ?? 0),
                   )}
                 </span>
                 <form action={apagarOperacao.bind(null, ativo.id, o.id)}>
                   <BotaoApagar
-                    rotulo={`Apagar ${o.tipo === "provento" ? "o provento" : `a ${o.tipo}`} de ${formatarData(o.data)}${o.lancamento_id ? " e a receita ligada" : ""}`}
+                    rotulo={`Apagar ${o.tipo === "provento" ? "o provento" : o.tipo === "saldo_inicial" ? "o saldo inicial" : `a ${o.tipo}`} de ${formatarData(o.data)}${o.lancamento_id ? " e a receita ligada" : ""}`}
                   />
                 </form>
               </li>

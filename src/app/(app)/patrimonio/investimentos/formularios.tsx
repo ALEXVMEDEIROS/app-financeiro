@@ -174,17 +174,31 @@ export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; cont
 export type OpcoesReceita = { contas: GrupoDeOpcoes[]; categorias: GrupoDeOpcoes[]; sugerida?: string; contaDoAtivo?: string | null };
 
 /** Compra, venda ou provento. */
-export function FormOperacao({ ativoId, hoje, opcoes }: { ativoId: string; hoje: string; opcoes: OpcoesReceita }) {
+export function FormOperacao({
+  ativoId,
+  hoje,
+  opcoes,
+  temSaldoInicial = false,
+  semOperacoes = false,
+}: {
+  ativoId: string;
+  hoje: string;
+  opcoes: OpcoesReceita;
+  /** Já tem saldo inicial: a opção some (um por ativo). */
+  temSaldoInicial?: boolean;
+  /** Ativo novo: começa pelo saldo inicial. */
+  semOperacoes?: boolean;
+}) {
   const [estado, acao, salvando] = useActionState(salvarOperacao, {} as EstadoInvestimento);
   const v = estado.valores;
-  const [tipo, setTipo] = useState(v?.tipo || "compra");
+  const [tipo, setTipo] = useState(v?.tipo || (semOperacoes && !temSaldoInicial ? "saldo_inicial" : "compra"));
   const [lancar, setLancar] = useState((v?.lancar ?? "sim") === "sim");
   const [quantidade, setQuantidade] = useState<number | null>(lerDecimal(v?.quantidade ?? ""));
   const [preco, setPreco] = useState<number | null>(lerDecimal(v?.preco ?? ""));
   const [custos, setCustos] = useState<number | null>(lerValor(v?.custos ?? ""));
   const e = estado.erros;
   const bruto = quantidade && preco ? quantidade * preco : null;
-  const total = bruto === null ? null : tipo === "compra" ? bruto + (custos ?? 0) : bruto - (custos ?? 0);
+  const total = bruto === null ? null : tipo === "saldo_inicial" ? bruto : tipo === "compra" ? bruto + (custos ?? 0) : bruto - (custos ?? 0);
   const podeLancar = opcoes.contas[0]?.opcoes.length > 0 && opcoes.categorias.length > 0;
 
   return (
@@ -194,10 +208,11 @@ export function FormOperacao({ ativoId, hoje, opcoes }: { ativoId: string; hoje:
         <legend className="mb-1.5 text-sm font-semibold">O que aconteceu</legend>
         {(
           [
-            ["compra", "Compra"],
-            ["venda", "Venda"],
-            ["provento", "Provento"],
-          ] as const
+            ...(temSaldoInicial ? [] : [["saldo_inicial", "Saldo inicial"] as const]),
+            ["compra", "Compra"] as const,
+            ["venda", "Venda"] as const,
+            ["provento", "Provento"] as const,
+          ]
         ).map(([valor, rotulo]) => (
           <label
             key={valor}
@@ -210,7 +225,20 @@ export function FormOperacao({ ativoId, hoje, opcoes }: { ativoId: string; hoje:
       </fieldset>
       {e?.tipo && <p className="text-sm text-neg">{e.tipo}</p>}
 
-      <CampoData id="data" rotulo={tipo === "provento" ? "Data do pagamento" : "Data do negócio"} valorInicial={v?.data || hoje} erro={e?.data} />
+      {tipo === "saldo_inicial" && (
+        <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">
+          Para o ativo que você já tem: a quantidade e o preço médio que aparecem na corretora (ou no informe de
+          rendimentos), numa data. As compras registradas depois refazem o preço médio; as vendas baixam a quantidade.
+          Até você informar um preço de mercado, o valor do ativo é calculado pelo preço médio.
+        </p>
+      )}
+      <CampoData
+        id="data"
+        rotulo={tipo === "provento" ? "Data do pagamento" : tipo === "saldo_inicial" ? "Data do saldo" : "Data do negócio"}
+        valorInicial={v?.data || hoje}
+        erro={e?.data}
+        dica={tipo === "saldo_inicial" ? "Use uma data anterior às compras e vendas que você ainda vai registrar." : undefined}
+      />
 
       {tipo === "provento" ? (
         <>
@@ -264,8 +292,16 @@ export function FormOperacao({ ativoId, hoje, opcoes }: { ativoId: string; hoje:
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <CampoDecimal id="quantidade" rotulo="Quantidade" valorInicial={v?.quantidade} erro={e?.quantidade} aoMudar={setQuantidade} />
-            <CampoDecimal id="preco" rotulo="Preço por unidade" reais valorInicial={v?.preco} erro={e?.preco} aoMudar={setPreco} />
+            <CampoDecimal
+              id="preco"
+              rotulo={tipo === "saldo_inicial" ? "Preço médio" : "Preço por unidade"}
+              reais
+              valorInicial={v?.preco}
+              erro={e?.preco}
+              aoMudar={setPreco}
+            />
           </div>
+          {tipo !== "saldo_inicial" && (
           <CampoValor
             id="custos"
             rotulo="Taxas e custos (opcional)"
@@ -278,10 +314,11 @@ export function FormOperacao({ ativoId, hoje, opcoes }: { ativoId: string; hoje:
               </Ajuda>
             }
           />
+          )}
           {total !== null && (
             <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
-              {tipo === "compra" ? "Total pago" : "Total recebido"}: <strong className="tabular-nums">{formatarMoeda(total)}</strong>
-              {quantidade ? <> ({formatarDecimal(quantidade)} × {formatarMoeda(preco ?? 0)}{custos ? `, ${tipo === "compra" ? "mais" : "menos"} ${formatarMoeda(custos)} de taxas` : ""})</> : null}
+              {tipo === "saldo_inicial" ? "Custo do saldo inicial" : tipo === "compra" ? "Total pago" : "Total recebido"}: <strong className="tabular-nums">{formatarMoeda(total)}</strong>
+              {quantidade ? <> ({formatarDecimal(quantidade)} × {formatarMoeda(preco ?? 0)}{custos && tipo !== "saldo_inicial" ? `, ${tipo === "compra" ? "mais" : "menos"} ${formatarMoeda(custos)} de taxas` : ""})</> : null}
             </p>
           )}
         </>
@@ -290,7 +327,7 @@ export function FormOperacao({ ativoId, hoje, opcoes }: { ativoId: string; hoje:
       <AvisoErro mensagem={estado.mensagem} />
       <div>
         <Botao type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : tipo === "compra" ? "Registrar compra" : tipo === "venda" ? "Registrar venda" : "Registrar provento"}
+          {salvando ? "Salvando…" : tipo === "saldo_inicial" ? "Registrar saldo inicial" : tipo === "compra" ? "Registrar compra" : tipo === "venda" ? "Registrar venda" : "Registrar provento"}
         </Botao>
       </div>
     </form>

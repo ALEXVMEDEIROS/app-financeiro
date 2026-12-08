@@ -150,3 +150,32 @@ describe("totaisDaCarteira", () => {
     expect(t).toEqual({ custo: 200, valorAtual: 120, resultadoAberto: 20, ganhoRealizado: 1, proventos: 1, semPreco: 1 });
   });
 });
+
+describe("saldo inicial", () => {
+  it("valida sem taxas e com preço médio", () => {
+    const r = validarOperacao({ ...vazio, tipo: "saldo_inicial", data: "2026-06-30", quantidade: "100", preco: "9,80", custos: "5" }, HOJE);
+    expect(r.operacao).toEqual({ tipo: "saldo_inicial", data: "2026-06-30", quantidade: 100, preco: 9.8, custos: 0, observacao: null });
+    expect(validarOperacao({ ...vazio, tipo: "saldo_inicial", data: HOJE, quantidade: "1" }, HOJE).erros.preco).toMatch(/preço médio/);
+  });
+
+  it("conta como compra: a compra seguinte refaz o preço médio", () => {
+    // 100 a 10,00 (saldo) + 50 a 13,00 com 2,50 de taxas = 1.652,50 / 150 = 11,0166…
+    const p = calcularPosicao([
+      { tipo: "compra", data: "2026-07-01", quantidade: 50, preco: 13, custos: 2.5 },
+      { tipo: "saldo_inicial", data: "2026-06-30", quantidade: 100, preco: 10 },
+    ]);
+    expect(p.quantidade).toBe(150);
+    expect(p.custo).toBe(1652.5);
+    expect(p.precoMedio).toBeCloseTo(11.01666667, 6);
+  });
+
+  it("sem cotação nem compra, o valor é pelo preço médio; no mesmo dia vem antes da venda", () => {
+    const p = calcularPosicao([
+      { tipo: "venda", data: "2026-06-30", quantidade: 40, preco: 12 },
+      { tipo: "saldo_inicial", data: "2026-06-30", quantidade: 100, preco: 10 },
+    ]);
+    expect(p.quantidade).toBe(60);
+    expect(p.ganhoRealizado).toBe(80);
+    expect(calcularPosicao([{ tipo: "saldo_inicial", data: "2026-06-30", quantidade: 100, preco: 9.8 }]).valorAtual).toBe(980);
+  });
+});

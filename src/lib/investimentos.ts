@@ -24,7 +24,8 @@ export const TIPOS_PROVENTO = [
 
 export type TipoAtivo = (typeof TIPOS_ATIVO)[number]["valor"];
 export type TipoProvento = (typeof TIPOS_PROVENTO)[number]["valor"];
-export type TipoOperacao = "compra" | "venda" | "provento";
+/** saldo_inicial: o que a pessoa já tinha, pela quantidade e o preço médio (conta como uma compra). */
+export type TipoOperacao = "saldo_inicial" | "compra" | "venda" | "provento";
 
 const ROTULO_CURTO: Record<string, string> = { acao: "Ação", fii: "FII", etf: "ETF", bdr: "BDR", outro: "Outro" };
 export const nomeDoTipoAtivo = (tipo: string) => ROTULO_CURTO[tipo] ?? tipo;
@@ -101,7 +102,7 @@ export type ErrosOperacao = {
 };
 
 export type OperacaoValidada =
-  | { tipo: "compra" | "venda"; data: string; quantidade: number; preco: number; custos: number; observacao: string | null }
+  | { tipo: "saldo_inicial" | "compra" | "venda"; data: string; quantidade: number; preco: number; custos: number; observacao: string | null }
   | { tipo: "provento"; data: string; valor: number; tipoProvento: TipoProvento; observacao: string | null };
 
 export function validarOperacao(
@@ -119,7 +120,8 @@ export function validarOperacao(
 ): { erros: ErrosOperacao; operacao?: OperacaoValidada } {
   const erros: ErrosOperacao = {};
   const tipo = campos.tipo;
-  if (tipo !== "compra" && tipo !== "venda" && tipo !== "provento") erros.tipo = "Escolha compra, venda ou provento.";
+  if (tipo !== "saldo_inicial" && tipo !== "compra" && tipo !== "venda" && tipo !== "provento")
+    erros.tipo = "Escolha saldo inicial, compra, venda ou provento.";
   const data = campos.data.trim();
   if (!dataValida(data) || data < "1990-01-01") erros.data = "Digite uma data válida.";
   else if (data > hoje) erros.data = "A data não pode ser depois de hoje.";
@@ -140,9 +142,11 @@ export function validarOperacao(
   if (quantidade === null || quantidade <= 0) erros.quantidade = "Digite a quantidade (até 8 casas decimais).";
   else if (quantidade > QUANTIDADE_MAXIMA) erros.quantidade = "Quantidade grande demais.";
   const preco = lerDecimal(campos.preco);
-  if (preco === null || preco <= 0) erros.preco = "Digite o preço por unidade (até 8 casas decimais).";
+  if (preco === null || preco <= 0)
+    erros.preco = tipo === "saldo_inicial" ? "Digite o preço médio (até 8 casas decimais)." : "Digite o preço por unidade (até 8 casas decimais).";
   else if (preco > PRECO_MAXIMO) erros.preco = "Preço grande demais.";
-  const custos = campos.custos.trim() === "" ? 0 : lerValor(campos.custos);
+  // No saldo inicial, o preço médio da corretora já inclui as taxas.
+  const custos = tipo === "saldo_inicial" || campos.custos.trim() === "" ? 0 : lerValor(campos.custos);
   if (custos === null || custos < 0) erros.custos = "Digite as taxas em reais, ou deixe em branco.";
   else if (custos > VALOR_MAXIMO) erros.custos = TEXTO_VALOR_MAXIMO;
   if (!erros.quantidade && !erros.preco && quantidade! * preco! > VALOR_MAXIMO)
@@ -150,7 +154,7 @@ export function validarOperacao(
   if (Object.keys(erros).length) return { erros };
   return {
     erros,
-    operacao: { tipo: tipo as "compra" | "venda", data, quantidade: quantidade!, preco: preco!, custos: custos!, observacao: observacao || null },
+    operacao: { tipo: tipo as "saldo_inicial" | "compra" | "venda", data, quantidade: quantidade!, preco: preco!, custos: custos!, observacao: observacao || null },
   };
 }
 
@@ -209,9 +213,9 @@ const centavos = (v: number) => Math.round(v * 100) / 100;
 /** Quantidades com 8 casas, para a soma de frações não deixar resto como 1e-12. */
 const oitoCasas = (v: number) => Math.round(v * 1e8) / 1e8;
 
-/** Mesma ordem do banco: por data, compras antes das vendas no mesmo dia; depois pela criação. */
+/** Mesma ordem do banco: por data; no mesmo dia, saldo inicial, compras e vendas; depois pela criação. */
 export function ordenarOperacoes<T extends Operacao>(operacoes: T[]): T[] {
-  const peso = (t: TipoOperacao) => (t === "compra" ? 0 : t === "venda" ? 1 : 2);
+  const peso = (t: TipoOperacao) => (t === "saldo_inicial" ? 0 : t === "compra" ? 1 : t === "venda" ? 2 : 3);
   return [...operacoes].sort(
     (a, b) =>
       a.data.localeCompare(b.data) || peso(a.tipo) - peso(b.tipo) || (a.criado_em ?? "").localeCompare(b.criado_em ?? ""),
@@ -248,7 +252,7 @@ export function calcularPosicao(operacoes: Operacao[], cotacoes: Cotacao[] = [])
     const q = num(o.quantidade);
     const bruto = q * num(o.preco);
     const taxas = num(o.custos);
-    if (o.tipo === "compra") {
+    if (o.tipo === "compra" || o.tipo === "saldo_inicial") {
       quantidade = oitoCasas(quantidade + q);
       custo += bruto + taxas;
     } else {

@@ -116,9 +116,16 @@ export async function salvarOperacao(_anterior: EstadoInvestimento, formData: Fo
   const { error } = await supabase.from("operacoes_ativos").insert(linha);
   if (error) {
     if (lancamentoId) await supabase.from("lancamentos").delete().eq("id", lancamentoId);
+    if (jaTemSaldoInicial(error))
+      return { mensagem: "Este ativo já tem saldo inicial. Para mudar, apague o atual no histórico e registre de novo.", valores };
     return { mensagem: erroDaCarteira(error), valores };
   }
   redirect(`${BASE}/${ativoId}?salvo=${operacao.tipo}&n=${Date.now()}`);
+}
+
+/** Mensagem do banco para o segundo saldo inicial do mesmo ativo. */
+function jaTemSaldoInicial(erro: { code?: string; message?: string } | null) {
+  return erro?.code === "23505" && (erro.message ?? "").includes("saldo_inicial");
 }
 
 /** Apaga uma operação; a receita criada junto com o provento sai também. */
