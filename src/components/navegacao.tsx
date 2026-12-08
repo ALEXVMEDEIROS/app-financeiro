@@ -33,6 +33,12 @@ const ITENS: Item[] = [
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M3 20h18M5 20V10M19 20V10M9.5 20v-6h5v6M2.5 10 12 4l9.5 6" /></svg>,
   },
   {
+    // Crédito consciente: "Meus juros estão justos?" (R23) e "Cabe no meu bolso?" (R15).
+    href: "/credito-consciente",
+    rotulo: "Crédito",
+    icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle {...traco} cx="12" cy="12" r="9" /><path {...traco} d="M15 9l-6 6" /><circle {...traco} cx="9.5" cy="9.5" r="1" /><circle {...traco} cx="14.5" cy="14.5" r="1" /></svg>,
+  },
+  {
     href: "/relatorios",
     rotulo: "Relatórios",
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
@@ -70,19 +76,53 @@ function MenuComEndereco() {
 function MenuVisual({ caminho }: { caminho: string }) {
   return (
     <nav aria-label="Principal" className="hidden items-center gap-1 lg:flex">
-      {ITENS.map((i) => (
-        <Link
-          key={i.href}
-          href={i.href}
-          aria-current={ativo(caminho, i.href) ? "page" : undefined}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold ${
-            ativo(caminho, i.href) ? "bg-accent/10 text-accent" : "text-muted hover:text-fg"
-          }`}
-        >
-          {i.href === "/configuracoes" ? "Configurações" : i.rotulo}
-        </Link>
-      ))}
+      {/* Configurações vira só o ícone de engrenagem, para caber o Crédito no cabeçalho. */}
+      {ITENS.map((i) => {
+        const soIcone = i.href === "/configuracoes";
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            aria-current={ativo(caminho, i.href) ? "page" : undefined}
+            aria-label={soIcone ? "Configurações" : undefined}
+            title={soIcone ? "Configurações" : undefined}
+            className={`rounded-lg py-2 text-sm font-semibold px-2 ${
+              ativo(caminho, i.href) ? "bg-accent/10 text-accent" : "text-muted hover:text-fg"
+            }`}
+          >
+            {soIcone ? <span className="block [&>svg]:h-5 [&>svg]:w-5">{i.icone}</span> : i.rotulo}
+          </Link>
+        );
+      })}
     </nav>
+  );
+}
+
+/** Atalho de Crédito consciente no cabeçalho do celular (a barra de baixo não tem espaço). */
+export function CreditoCelular() {
+  return (
+    <Suspense fallback={<CreditoCelularVisual caminho="" />}>
+      <CreditoCelularComEndereco />
+    </Suspense>
+  );
+}
+
+function CreditoCelularComEndereco() {
+  return <CreditoCelularVisual caminho={usePathname()} />;
+}
+
+function CreditoCelularVisual({ caminho }: { caminho: string }) {
+  const credito = item("/credito-consciente");
+  const aqui = ativo(caminho, credito.href);
+  return (
+    <Link
+      href={credito.href}
+      aria-label="Crédito consciente"
+      aria-current={aqui ? "page" : undefined}
+      className={`flex h-10 w-10 items-center justify-center rounded-lg border lg:hidden ${aqui ? "border-accent text-accent" : "border-line text-muted hover:text-fg"}`}
+    >
+      {credito.icone}
+    </Link>
   );
 }
 

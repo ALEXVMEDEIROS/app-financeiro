@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AjustesCelular, BarraInferior, BotaoNovoCabecalho, MenuPrincipal } from "@/components/navegacao";
+import { AjustesCelular, CreditoCelular, BarraInferior, BotaoNovoCabecalho, MenuPrincipal } from "@/components/navegacao";
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
 import { sair } from "./acoes";
@@ -64,6 +64,7 @@ export default function LayoutAreaLogada({ children }: { children: React.ReactNo
           </div>
           <div className="flex items-center gap-3">
             <BotaoNovoCabecalho />
+            <CreditoCelular />
             <AjustesCelular />
             <Suspense fallback={<div className="h-10 w-16" />}>
               <Usuario />
