@@ -25,6 +25,8 @@ type Parametros = Promise<{
 const ALVO = { despesa: "juros e multas por atraso", receita: "juros e multas recebidos" } as const;
 const ROTULO_ALVO = { despesa: "Juros e multas por atraso", receita: "Juros e multas recebidos" } as const;
 const GRUPO_SEM_ALVO = { despesa: "Despesas financeiras", receita: "Outras receitas" } as const;
+// Juros contidos nas prestações de dívidas (R22), em linha própria.
+const ROTULO_JUROS_DIVIDA = "Juros de financiamentos e empréstimos";
 
 const norm = (t: string) => t.trim().toLowerCase();
 
@@ -53,7 +55,7 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
     supabase.from("grupos").select("id, nome, natureza, ativo"),
     supabase
       .from("lancamentos")
-      .select("id, valor, juros, multa, desconto, data_vencimento, data_pagamento, categoria_id, pessoa_id, observacao, parcela_num, parcela_total")
+      .select("id, valor, juros, multa, desconto, data_vencimento, data_pagamento, categoria_id, pessoa_id, observacao, parcela_num, parcela_total, juros_embutidos")
       .eq("tipo", natureza)
       .gte(campoData, inicio)
       .lte(campoData, fim)
@@ -73,6 +75,11 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
     .sort((a, b) => Number(b.ativa) - Number(a.ativa) || Number(b.grupoAtivo) - Number(a.grupoAtivo) || a.criado.localeCompare(b.criado))[0];
   const alvoGrupo = alvo?.grupo ?? GRUPO_SEM_ALVO[natureza];
   const alvoCategoria = alvo?.nome ?? ROTULO_ALVO[natureza];
+  const alvoDivida = listaCats
+    .filter((c) => c.natureza === "despesa" && norm(c.nome) === norm(ROTULO_JUROS_DIVIDA))
+    .sort((a, b) => Number(b.ativa) - Number(a.ativa) || Number(b.grupoAtivo) - Number(a.grupoAtivo) || a.criado.localeCompare(b.criado))[0];
+  const dividaGrupo = alvoDivida?.grupo ?? GRUPO_SEM_ALVO.despesa;
+  const dividaCategoria = alvoDivida?.nome ?? ROTULO_JUROS_DIVIDA;
 
   const idsPessoas = [...new Set((lancs.data ?? []).map((l) => l.pessoa_id).filter((x): x is string => Boolean(x)))];
   const pessoas = idsPessoas.length ? (await supabase.from("pessoas").select("id, nome").in("id", idsPessoas)).data ?? [] : [];
@@ -85,7 +92,8 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
     const cat = l.categoria_id ? porId.get(l.categoria_id) : undefined;
     const data = (visao === "caixa" ? l.data_pagamento : l.data_vencimento) as string;
     const parcela = l.parcela_num ? ` · ${l.parcela_num}/${l.parcela_total}` : "";
-    const principal = pago ? Number(l.valor) - Number(l.desconto) : Number(l.valor);
+    const jurosDivida = Number(l.juros_embutidos);
+    const principal = (pago ? Number(l.valor) - Number(l.desconto) : Number(l.valor)) - jurosDivida;
     if (cat && cat.grupo === grupo && (!categoria || cat.nome === categoria) && principal !== 0) {
       partes.push({
         chave: `${l.id}-p`,
@@ -96,6 +104,16 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
           .filter(Boolean)
           .join(" · "),
         valor: principal,
+      });
+    }
+    if (natureza === "despesa" && jurosDivida > 0 && dividaGrupo === grupo && (!categoria || dividaCategoria === categoria)) {
+      partes.push({
+        chave: `${l.id}-d`,
+        id: l.id,
+        data,
+        titulo: dividaCategoria,
+        detalhe: `juros da prestação${parcela}${l.observacao ? ` · ${l.observacao}` : ""}`,
+        valor: jurosDivida,
       });
     }
     const encargos = pago ? Number(l.juros) + Number(l.multa) : 0;
