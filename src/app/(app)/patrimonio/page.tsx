@@ -6,6 +6,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
+import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from "@/lib/investimentos";
 import { contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
 import { createClient } from "@/lib/supabase/server";
 import { GraficoPatrimonio } from "./grafico-patrimonio";
@@ -28,7 +29,7 @@ type Linha = {
 
 function CartaoItem({ item, href, negativo = false }: { item: Linha; href: string; negativo?: boolean }) {
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         href={href}
         className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
@@ -121,13 +122,17 @@ async function Conteudo() {
   await connection();
   const hoje = hojeEmSaoPaulo();
   const supabase = await createClient();
-  const [serieR, bensR, avaliacoesR, dividasR, saldosR] = await Promise.all([
+  const [serieR, bensR, avaliacoesR, dividasR, saldosR, ativosR, operacoesR, cotacoesR] = await Promise.all([
     supabase.rpc("patrimonio_mensal", { p_meses: MESES_GRAFICO, p_hoje: hoje }),
     supabase.from("bens").select("id, nome, tipo, data_saida").order("nome"),
     supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
     supabase.from("dividas").select("id, nome, tipo, data_quitacao, bem_id").order("nome"),
     // Saldo de hoje já descontando as prestações pagas (R22).
     supabase.rpc("saldos_das_dividas", { p_hoje: hoje }),
+    // Carteira (R14): cada ativo com a posição de hoje.
+    supabase.from("ativos").select("id, codigo, nome, tipo").order("codigo"),
+    supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
+    supabase.from("cotacoes_ativos").select("ativo_id, data, preco"),
   ]);
 
   if (serieR.error || bensR.error || avaliacoesR.error || dividasR.error || saldosR.error) {
@@ -162,6 +167,15 @@ async function Conteudo() {
       ligadoA: d.bem_id ? nomeDoBem.get(d.bem_id) : null,
     };
   });
+  const ativos = (ativosR.data ?? [])
+    .map((a) => ({
+      ...a,
+      posicao: calcularPosicao(
+        (operacoesR.data ?? []).filter((o) => o.ativo_id === a.id) as Operacao[],
+        (cotacoesR.data ?? []).filter((c) => c.ativo_id === a.id),
+      ),
+    }))
+    .filter((a) => a.posicao.quantidade > 0);
   const bensAtuais = bens.filter((b) => contaNaData(b.fim, hoje));
   const dividasAtuais = dividas.filter((d) => contaNaData(d.fim, hoje));
   const mudou = variacao(serie.filter((m) => m.bens !== 0 || m.contas !== 0 || m.investimentos !== 0 || m.dividas !== 0));
@@ -246,11 +260,53 @@ async function Conteudo() {
           </h2>
           <div className="flex items-center gap-3">
             <span className="whitespace-nowrap font-semibold tabular-nums">{formatarMoeda(agora.investimentos)}</span>
+            <Link href="/patrimonio/investimentos/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Novo ativo
+            </Link>
             <Link href="/patrimonio/investimentos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               Ver carteira
             </Link>
           </div>
         </div>
+        {ativos.length === 0 ? (
+          <p className="text-sm text-muted">
+            Nenhum investimento cadastrado.{" "}
+            <Link href="/patrimonio/investimentos/novo" className="font-semibold text-accent underline-offset-4 hover:underline">
+              Cadastrar ativo
+            </Link>
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {ativos.map((a) => (
+              <li key={a.id} className="min-w-0">
+                <Link
+                  href={`/patrimonio/investimentos/${a.id}`}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold" title={a.nome ?? a.codigo}>
+                      {a.codigo}
+                      {a.nome && <span className="font-normal text-muted"> · {a.nome}</span>}
+                    </p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipoAtivo(a.tipo)}</p>
+                    <p className="text-xs text-muted tabular-nums">
+                      {formatarDecimal(a.posicao.quantidade)} {a.posicao.quantidade === 1 ? "unidade" : "unidades"}
+                      {a.posicao.precoMedio !== null && <> · preço médio {formatarMoeda(a.posicao.precoMedio)}</>}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span className="font-semibold tabular-nums">
+                      {a.posicao.valorAtual === null ? "—" : formatarMoeda(a.posicao.valorAtual)}
+                    </span>
+                    {a.posicao.ultimoPreco && (
+                      <span className="text-xs text-muted">preço de {formatarData(a.posicao.ultimoPreco.data)}</span>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <Secao
