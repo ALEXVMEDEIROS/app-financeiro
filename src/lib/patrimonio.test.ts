@@ -125,6 +125,16 @@ describe("camadasDoMes", () => {
       { chave: "dividas", de: -30, ate: -80 },
     ]);
   });
+  it("investimentos entre as contas e os bens (R14)", () => {
+    expect(camadasDoMes({ bens: 100, contas: 20, investimentos: 30, dividas: 0 })).toEqual([
+      { chave: "contas", de: 0, ate: 20 },
+      { chave: "investimentos", de: 20, ate: 50 },
+      { chave: "bens", de: 50, ate: 150 },
+    ]);
+  });
+  it("série sem a coluna de investimentos vale zero", () => {
+    expect(serieDoPatrimonio([{ mes: "2026-12-01", data: "2026-12-08", bens: "1", contas: "2", dividas: "0", liquido: "3" }])[0].investimentos).toBe(0);
+  });
 });
 
 describe("série e variação", () => {

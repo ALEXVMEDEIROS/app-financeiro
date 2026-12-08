@@ -31,6 +31,9 @@ const dados: Record<NomeTabela, Linha[]> = {
   importacoes: [{ id: "i1", arquivo: "x.csv", quantidade: 3, pessoas_criadas: ["p1", "p2"], assinatura: "a", criado_em: "2026-03-01T00:00:00Z", desfeita_em: null }],
   limites_de_gastos: [{ id: "lg1", categoria_id: "k1", tipo: "percentual", valor: "20.00" }],
   contas_fixas: [{ id: "cf1", categoria_id: "k1", conta_id: "c1", valor: "1500.00", dia: 10, inicio: "2026-12-01" }],
+  ativos: [{ id: "a1", tipo: "fii", codigo: "ABCD11", nome: null, conta_id: "c1" }],
+  operacoes_de_ativos: [{ id: "o1", ativo_id: "a1", tipo: "compra", data: "2026-12-01", quantidade: "10.50000000", preco: 0.12345678, custos: "4.9" }],
+  cotacoes_de_ativos: [{ id: "q1", ativo_id: "a1", data: "2026-12-05", preco: "101.00000000", origem: "manual" }],
 };
 
 describe("valorCsv", () => {
@@ -42,6 +45,11 @@ describe("valorCsv", () => {
     expect(valorCsv("ativa", false)).toBe("não");
     expect(valorCsv("pessoas_criadas", ["a", "b"])).toBe("a, b");
     expect(valorCsv("observacao", null)).toBe("");
+    // Carteira: cotas e preço com até 8 casas, sem arredondar; custos em reais.
+    expect(valorCsv("quantidade", "10.50000000")).toBe("10,5");
+    expect(valorCsv("preco", 0.12345678)).toBe("0,12345678");
+    expect(valorCsv("preco", "101.00000000")).toBe("101");
+    expect(valorCsv("custos", "4.9")).toBe("4,90");
   });
 });
 
@@ -103,6 +111,9 @@ describe("arquivosMeusDados", () => {
       "dados-completos/importacoes.csv",
       "dados-completos/limites_de_gastos.csv",
       "dados-completos/contas_fixas.csv",
+      "dados-completos/ativos.csv",
+      "dados-completos/operacoes_de_ativos.csv",
+      "dados-completos/cotacoes_de_ativos.csv",
     ]);
     expect(arquivos[0].conteudo).toContain("lancamentos.csv: 3 linhas");
     expect(arquivos[0].conteudo).toContain("bens.csv: 0 linhas");

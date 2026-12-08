@@ -26,13 +26,16 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
         Patrimônio líquido
         <Ajuda titulo="Patrimônio líquido">
           Tudo o que você tem menos o que deve: bens (imóveis, veículos…), mais o saldo de hoje de
-          todas as contas, menos o que falta pagar das dívidas.
+          todas as contas, mais os investimentos, menos o que falta pagar das dívidas.
         </Ajuda>
       </h2>
       <Valor valor={atual.liquido} className="font-display text-3xl" />
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums text-muted">
         <span>Bens <strong className="text-fg">{formatarMoeda(atual.bens)}</strong></span>
         <span>Contas <strong className="text-fg">{formatarMoeda(atual.contas)}</strong></span>
+        {atual.investimentos !== 0 && (
+          <span>Investimentos <strong className="text-fg">{formatarMoeda(atual.investimentos)}</strong></span>
+        )}
         <span>
           Dívidas <strong className="whitespace-nowrap text-neg">{atual.dividas > 0 ? "− " : ""}{formatarMoeda(atual.dividas)}</strong>
         </span>

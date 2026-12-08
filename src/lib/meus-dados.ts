@@ -22,12 +22,17 @@ export const TABELAS = {
   importacoes: ["id", "arquivo", "quantidade", "pessoas_criadas", "assinatura", "criado_em", "desfeita_em"],
   limites_de_gastos: ["id", "categoria_id", "tipo", "valor", "criado_em", "atualizado_em"],
   contas_fixas: ["id", "categoria_id", "conta_id", "valor", "dia", "inicio", "meses", "gerado_ate", "criado_em", "atualizado_em"],
+  ativos: ["id", "tipo", "codigo", "nome", "conta_id", "observacao", "criado_em"],
+  operacoes_de_ativos: ["id", "ativo_id", "tipo", "data", "quantidade", "preco", "custos", "valor", "tipo_provento", "lancamento_id", "observacao", "criado_em"],
+  cotacoes_de_ativos: ["id", "ativo_id", "data", "preco", "origem", "criado_em"],
 } as const;
 
 export type NomeTabela = keyof typeof TABELAS;
 export type Linha = Record<string, unknown>;
 
-const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "saldo", "valor_prestacao", "valor_divida", "juros_embutidos"]);
+const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "saldo", "valor_prestacao", "valor_divida", "juros_embutidos", "custos"]);
+/** Números com até 8 casas (quantidade de cotas, preço por cota): vírgula, sem arredondar a centavos. */
+const DECIMAL = new Set(["quantidade", "preco"]);
 
 /** Um valor do banco como texto de CSV (dinheiro com vírgula, sim/não, listas com vírgula). */
 export function valorCsv(coluna: string, v: unknown): string {
@@ -37,6 +42,11 @@ export function valorCsv(coluna: string, v: unknown): string {
   if (DINHEIRO.has(coluna) && (typeof v === "number" || (typeof v === "string" && v.trim() !== ""))) {
     const n = Number(v);
     return Number.isFinite(n) ? numeroCsv(n) : String(v);
+  }
+  if (DECIMAL.has(coluna) && (typeof v === "number" || (typeof v === "string" && v.trim() !== ""))) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return String(v);
+    return n.toFixed(8).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
   }
   return String(v);
 }

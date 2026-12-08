@@ -39,6 +39,9 @@ const ORDEM = [
   "lancamentos",
   "limites_gastos",
   "saldos_dividas",
+  "ativos", // carteira de investimentos (R14)
+  "operacoes_ativos", // depois dos lançamentos: o provento pode apontar para a receita
+  "cotacoes_ativos",
 ];
 
 function consultar(sql) {

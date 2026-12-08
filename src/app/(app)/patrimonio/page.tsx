@@ -12,7 +12,7 @@ import { GraficoPatrimonio } from "./grafico-patrimonio";
 
 export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: { index: false } };
 
-// Patrimônio (R10): bens + saldos das contas − dívidas, com a evolução mês a mês.
+// Patrimônio (R10): bens + saldos das contas + investimentos (R14) − dívidas, com a evolução mês a mês.
 
 const MESES_GRAFICO = 12;
 
@@ -164,7 +164,7 @@ async function Conteudo() {
   });
   const bensAtuais = bens.filter((b) => contaNaData(b.fim, hoje));
   const dividasAtuais = dividas.filter((d) => contaNaData(d.fim, hoje));
-  const mudou = variacao(serie.filter((m) => m.bens !== 0 || m.contas !== 0 || m.dividas !== 0));
+  const mudou = variacao(serie.filter((m) => m.bens !== 0 || m.contas !== 0 || m.investimentos !== 0 || m.dividas !== 0));
 
   return (
     <div className="flex flex-col gap-6">
@@ -173,7 +173,8 @@ async function Conteudo() {
           Patrimônio líquido hoje
           <Ajuda titulo="Patrimônio líquido">
             Tudo o que você tem menos o que deve: o valor dos seus bens, mais o saldo de hoje das
-            contas (o que já foi pago ou recebido), menos o que falta pagar das dívidas. Um
+            contas (o que já foi pago ou recebido), mais a carteira de investimentos, menos o que
+            falta pagar das dívidas. Um
             apartamento de R$ 400 mil com R$ 250 mil de financiamento conta R$ 150 mil.
           </Ajuda>
         </p>
@@ -184,7 +185,7 @@ async function Conteudo() {
             (inclui os bens e dívidas que você foi cadastrando).
           </p>
         )}
-        <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-3 sm:gap-2">
+        <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-4 sm:gap-2">
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Bens</dt>
             <dd className="font-semibold">{formatarMoeda(agora.bens)}</dd>
@@ -194,6 +195,12 @@ async function Conteudo() {
               <Link href="/contas" className="underline-offset-4 hover:underline">Contas</Link>
             </dt>
             <dd className="font-semibold">{formatarMoeda(agora.contas)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between sm:block">
+            <dt className="text-xs text-muted">
+              <Link href="/patrimonio/investimentos" className="underline-offset-4 hover:underline">Investimentos</Link>
+            </dt>
+            <dd className="font-semibold">{formatarMoeda(agora.investimentos)}</dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Dívidas</dt>
@@ -213,7 +220,8 @@ async function Conteudo() {
           <Ajuda titulo="Bens">
             Imóveis, veículos, participações em empresas e outros bens de valor. Atualize o valor
             de vez em quando (o carro desvaloriza, o imóvel valoriza): o histórico fica guardado e
-            aparece no gráfico. O dinheiro em contas e investimentos já entra pelas Contas.
+            aparece no gráfico. O dinheiro em contas entra pelas Contas; ações, FII e ETF, pelos
+            Investimentos.
           </Ajuda>
         }
         novo="/patrimonio/bens/novo"
@@ -225,6 +233,25 @@ async function Conteudo() {
         base="/patrimonio/bens"
         vazio="Nenhum bem cadastrado ainda."
       />
+
+      <section className="flex flex-col gap-3" aria-label="Investimentos">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+            Investimentos
+            <Ajuda titulo="Investimentos">
+              Ações, fundos imobiliários (FII), ETFs e BDRs: você registra as compras, vendas e
+              proventos e informa o preço de vez em quando. O app calcula o preço médio e o valor da
+              carteira, que entra no patrimônio.
+            </Ajuda>
+          </h2>
+          <div className="flex items-center gap-3">
+            <span className="whitespace-nowrap font-semibold tabular-nums">{formatarMoeda(agora.investimentos)}</span>
+            <Link href="/patrimonio/investimentos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              Ver carteira
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <Secao
         titulo="Dívidas"

@@ -1,4 +1,4 @@
-// Patrimônio (R10): bens + saldos das contas − dívidas.
+// Patrimônio (R10): bens + saldos das contas + investimentos (R14) − dívidas.
 // Funções puras usadas pela tela /patrimonio e pelas ações (validação).
 
 import { dataValida, somarMeses } from "./datas";
@@ -221,6 +221,8 @@ export type MesPatrimonio = {
   data: string;
   bens: number;
   contas: number;
+  /** Carteira de investimentos (R14): quantidade × último preço conhecido. */
+  investimentos: number;
   dividas: number;
   liquido: number;
 };
@@ -240,18 +242,22 @@ export function serieDoPatrimonio(linhas: Record<string, unknown>[]): MesPatrimo
     data: String(l.data),
     bens: Number(l.bens),
     contas: Number(l.contas),
+    investimentos: Number(l.investimentos ?? 0),
     dividas: Number(l.dividas),
     liquido: Number(l.liquido),
   }));
 }
 
-export type Camada = { chave: "bens" | "contas" | "dividas"; de: number; ate: number };
+export type Camada = { chave: "bens" | "contas" | "investimentos" | "dividas"; de: number; ate: number };
 
 /**
  * Pedaços da coluna empilhada de um mês, a partir do zero: para cima, contas (se
- * positivas) e bens; para baixo, contas (se negativas) e dívidas. Pedaços vazios saem.
+ * positivas), investimentos e bens; para baixo, contas (se negativas) e dívidas.
+ * Pedaços vazios saem.
  */
-export function camadasDoMes(m: Pick<MesPatrimonio, "bens" | "contas" | "dividas">): Camada[] {
+export function camadasDoMes(
+  m: Pick<MesPatrimonio, "bens" | "contas" | "dividas"> & { investimentos?: number },
+): Camada[] {
   const camadas: Camada[] = [];
   let cima = 0;
   let baixo = 0;
@@ -260,6 +266,7 @@ export function camadasDoMes(m: Pick<MesPatrimonio, "bens" | "contas" | "dividas
     else if (valor < 0) { camadas.push({ chave, de: baixo, ate: baixo + valor }); baixo += valor; }
   };
   empilhar("contas", m.contas);
+  empilhar("investimentos", m.investimentos ?? 0);
   empilhar("bens", m.bens);
   empilhar("dividas", -m.dividas);
   return camadas;

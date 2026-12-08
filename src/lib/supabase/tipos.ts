@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      ativos: {
+        Row: {
+          codigo: string
+          conta_id: string | null
+          criado_em: string
+          id: string
+          nome: string | null
+          observacao: string | null
+          tipo: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          conta_id?: string | null
+          criado_em?: string
+          id?: string
+          nome?: string | null
+          observacao?: string | null
+          tipo: string
+          usuario_id?: string
+        }
+        Update: {
+          codigo?: string
+          conta_id?: string | null
+          criado_em?: string
+          id?: string
+          nome?: string | null
+          observacao?: string | null
+          tipo?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ativos_usuario_id_conta_id_fkey"
+            columns: ["usuario_id", "conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_financeiras"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
       avaliacoes_bens: {
         Row: {
           bem_id: string
@@ -251,6 +293,45 @@ export type Database = {
             columns: ["usuario_id", "conta_id"]
             isOneToOne: false
             referencedRelation: "contas_financeiras"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
+      cotacoes_ativos: {
+        Row: {
+          ativo_id: string
+          criado_em: string
+          data: string
+          id: string
+          origem: string
+          preco: number
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo_id: string
+          criado_em?: string
+          data: string
+          id?: string
+          origem?: string
+          preco: number
+          usuario_id?: string
+        }
+        Update: {
+          ativo_id?: string
+          criado_em?: string
+          data?: string
+          id?: string
+          origem?: string
+          preco?: number
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cotacoes_ativos_usuario_id_ativo_id_fkey"
+            columns: ["usuario_id", "ativo_id"]
+            isOneToOne: false
+            referencedRelation: "ativos"
             referencedColumns: ["usuario_id", "id"]
           },
         ]
@@ -634,6 +715,70 @@ export type Database = {
           },
         ]
       }
+      operacoes_ativos: {
+        Row: {
+          ativo_id: string
+          criado_em: string
+          custos: number
+          data: string
+          id: string
+          lancamento_id: string | null
+          observacao: string | null
+          preco: number | null
+          quantidade: number | null
+          tipo: string
+          tipo_provento: string | null
+          usuario_id: string
+          valor: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          ativo_id: string
+          criado_em?: string
+          custos?: number
+          data: string
+          id?: string
+          lancamento_id?: string | null
+          observacao?: string | null
+          preco?: number | null
+          quantidade?: number | null
+          tipo: string
+          tipo_provento?: string | null
+          usuario_id?: string
+          valor?: number | null
+        }
+        Update: {
+          ativo_id?: string
+          criado_em?: string
+          custos?: number
+          data?: string
+          id?: string
+          lancamento_id?: string | null
+          observacao?: string | null
+          preco?: number | null
+          quantidade?: number | null
+          tipo?: string
+          tipo_provento?: string | null
+          usuario_id?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operacoes_ativos_usuario_id_ativo_id_fkey"
+            columns: ["usuario_id", "ativo_id"]
+            isOneToOne: false
+            referencedRelation: "ativos"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "operacoes_ativos_usuario_id_lancamento_id_fkey"
+            columns: ["usuario_id", "lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "lancamentos"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
       perfis: {
         Row: {
           boas_vindas_em: string | null
@@ -875,6 +1020,7 @@ export type Database = {
           contas: number
           data: string
           dividas: number
+          investimentos: number
           liquido: number
           mes: string
         }[]
@@ -932,6 +1078,7 @@ export type Database = {
           saldo: number
         }[]
       }
+      valor_investimentos_na_data: { Args: { p_data: string }; Returns: number }
       vencimento_conta_fixa: {
         Args: { p_dia: number; p_mes: string }
         Returns: string

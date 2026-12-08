@@ -14,7 +14,12 @@ import { escalaComZero } from "@/lib/relatorios";
 const ALTURA = 240;
 const MARGEM = { topo: 16, direita: 12, base: 28, esquerda: 56 };
 const COLUNA_MAX = 28;
-const COR = { bens: "var(--grafico-pos)", contas: "var(--accent)", dividas: "var(--grafico-neg)" } as const;
+const COR = {
+  bens: "var(--grafico-pos)",
+  contas: "var(--accent)",
+  investimentos: "var(--grafico-inv)",
+  dividas: "var(--grafico-neg)",
+} as const;
 
 const curto = (v: number) => {
   const abs = Math.abs(v);
@@ -42,6 +47,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
   }, []);
 
   const camadas = meses.map(camadasDoMes);
+  const temInvestimentos = meses.some((mes) => mes.investimentos !== 0);
   // A escala cobre o topo e o fundo das colunas (não só o líquido).
   const escala = escalaComZero(camadas.flat().map((c) => c.ate));
   const areaW = LARGURA - MARGEM.esquerda - MARGEM.direita;
@@ -164,6 +170,12 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
               <Legenda cor={COR.contas}>Contas</Legenda>
               <span className="font-semibold">{formatarMoeda(m.contas)}</span>
             </p>
+            {temInvestimentos && (
+              <p className="flex items-center justify-between gap-4">
+                <Legenda cor={COR.investimentos}>Investimentos</Legenda>
+                <span className="font-semibold">{formatarMoeda(m.investimentos)}</span>
+              </p>
+            )}
             <p className="flex items-center justify-between gap-4">
               <Legenda cor={COR.dividas}>Dívidas</Legenda>
               <span className="font-semibold text-neg">{m.dividas > 0 ? "− " : ""}{formatarMoeda(m.dividas)}</span>
@@ -172,8 +184,11 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-lg bg-bg p-3 text-sm tabular-nums sm:grid-cols-4" aria-live="polite">
-        <p className="col-span-2 text-xs font-semibold text-muted sm:col-span-4">
+      <div
+        className={`grid grid-cols-2 gap-2 rounded-lg bg-bg p-3 text-sm tabular-nums ${temInvestimentos ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+        aria-live="polite"
+      >
+        <p className={`col-span-2 text-xs font-semibold text-muted ${temInvestimentos ? "sm:col-span-5" : "sm:col-span-4"}`}>
           {rotuloDoMes(m.mes)} {m.mes.slice(0, 4)}
           {mostrado === atual && " (mês atual, até hoje)"}
         </p>
@@ -185,6 +200,12 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
           <span className="font-semibold text-fg">{formatarMoeda(m.contas)}</span>
           <Legenda cor={COR.contas}>contas</Legenda>
         </p>
+        {temInvestimentos && (
+          <p className="flex flex-col">
+            <span className="font-semibold text-fg">{formatarMoeda(m.investimentos)}</span>
+            <Legenda cor={COR.investimentos}>investimentos</Legenda>
+          </p>
+        )}
         <p className="flex flex-col">
           <span className="whitespace-nowrap font-semibold text-fg">{m.dividas > 0 ? "− " : ""}{formatarMoeda(m.dividas)}</span>
           <Legenda cor={COR.dividas}>dívidas</Legenda>
@@ -204,6 +225,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
                 <th scope="col" className="py-1 text-left font-semibold">Mês</th>
                 <th scope="col" className="py-1 text-right font-semibold">Bens</th>
                 <th scope="col" className="py-1 text-right font-semibold">Contas</th>
+                {temInvestimentos && <th scope="col" className="py-1 text-right font-semibold">Investimentos</th>}
                 <th scope="col" className="py-1 text-right font-semibold">Dívidas</th>
                 <th scope="col" className="py-1 text-right font-semibold">Líquido</th>
               </tr>
@@ -216,6 +238,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
                   </th>
                   <td className="py-1 text-right">{formatarMoeda(mes.bens)}</td>
                   <td className="py-1 text-right">{formatarMoeda(mes.contas)}</td>
+                  {temInvestimentos && <td className="py-1 text-right">{formatarMoeda(mes.investimentos)}</td>}
                   <td className="py-1 text-right">{formatarMoeda(mes.dividas)}</td>
                   <td className="py-1 text-right font-semibold">{formatarMoeda(mes.liquido)}</td>
                 </tr>
@@ -225,7 +248,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
         </div>
       </details>
       <figcaption className="text-xs text-muted">
-        Acima do zero, contas e bens; abaixo, as dívidas; o traço escuro é o patrimônio líquido.
+        Acima do zero, contas{temInvestimentos ? ", investimentos" : ""} e bens; abaixo, as dívidas; o traço escuro é o patrimônio líquido.
         Cada mês usa o último valor de cada bem e dívida até o fim do mês, e o saldo das contas pelo
         que já foi pago. Toque numa coluna para ver o mês.
       </figcaption>
