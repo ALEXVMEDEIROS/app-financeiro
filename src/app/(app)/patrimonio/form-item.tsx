@@ -6,8 +6,11 @@ import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor, SelecaoAgrupada } from "@/components/ui/campos";
-import { TIPOS_BEM, TIPOS_DIVIDA, type Especie } from "@/lib/patrimonio";
+import { formatarData } from "@/lib/datas";
+import { formatarMoeda } from "@/lib/dinheiro";
+import { resumoDasPrestacoes, TIPOS_BEM, TIPOS_DIVIDA, validarPrestacoes, type Especie } from "@/lib/patrimonio";
 import { excluirItem, registrarValor, salvarItem, type EstadoItem } from "./acoes";
+import type { OpcoesPrestacoes } from "./opcoes-prestacoes";
 
 export type DadosItem = {
   id?: string;
@@ -16,7 +19,141 @@ export type DadosItem = {
   observacao?: string | null;
   dataFim?: string | null;
   bemId?: string | null;
+  /** Dívida em prestações (R22). */
+  prestacoes?: { total: number; inicial: number; valor: number; vencimento: string; contaId: string; categoriaId: string } | null;
 };
+
+/** Prévia do que será criado: quantas despesas, de quando a quando, e o saldo inicial. */
+function PreviaPrestacoes({ total, proxima, valor, vencimento }: { total: string; proxima: string; valor: number | null; vencimento: string }) {
+  const r = validarPrestacoes({ total, proxima, valor: valor != null ? String(valor).replace(".", ",") : "", vencimento, contaId: "x", categoriaId: "x" });
+  if (!r.prestacoes) {
+    return <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">Preencha o total, o valor e o vencimento para ver o que será criado.</p>;
+  }
+  const { quantidade, saldo, ultimoVencimento } = resumoDasPrestacoes(r.prestacoes);
+  const { inicial, total: n } = r.prestacoes;
+  return (
+    <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
+      Serão criadas <strong>{quantidade} despesas em aberto</strong> em Lançamentos ({inicial}/{n} a {n}/{n}), de{" "}
+      {formatarData(r.prestacoes.vencimento)} a {formatarData(ultimoVencimento)}. Saldo devedor inicial:{" "}
+      <strong>{formatarMoeda(saldo)}</strong>, que cai a cada prestação paga.
+    </p>
+  );
+}
+
+/** Campos das prestações: no cadastro (todos) ou na edição (valor, conta e categoria). */
+function CamposPrestacoes({
+  editando,
+  inicial,
+  opcoes,
+  erros,
+  valores,
+  hoje,
+}: {
+  editando: boolean;
+  inicial?: DadosItem["prestacoes"];
+  opcoes: OpcoesPrestacoes;
+  erros?: EstadoItem["erros"];
+  valores?: Record<string, string>;
+  hoje: string;
+}) {
+  const [total, setTotal] = useState(valores?.prestacoes_total ?? "");
+  const [proxima, setProxima] = useState(valores?.prestacao_inicial ?? "");
+  const [valor, setValor] = useState<number | null>(null);
+  const [vencimento, setVencimento] = useState(valores?.primeiro_vencimento ?? "");
+  const semContas = opcoes.contas[0]?.opcoes.length === 0;
+  return (
+    <div className="flex flex-col gap-4 rounded-lg border border-line p-4">
+      {!editando && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="prestacoes_total" className="text-sm font-semibold">Total de prestações do contrato</label>
+              <input
+                id="prestacoes_total"
+                name="prestacoes_total"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Ex.: 60"
+                value={total}
+                onChange={(e) => setTotal(e.target.value)}
+                aria-invalid={Boolean(erros?.prestacoes_total)}
+                className={`min-h-11 rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${erros?.prestacoes_total ? "border-neg" : "border-line"}`}
+              />
+              {erros?.prestacoes_total && <p className="text-sm text-neg">{erros.prestacoes_total}</p>}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="prestacao_inicial" className="text-sm font-semibold">Próxima a pagar (nº)</label>
+              <input
+                id="prestacao_inicial"
+                name="prestacao_inicial"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="1"
+                value={proxima}
+                onChange={(e) => setProxima(e.target.value)}
+                aria-invalid={Boolean(erros?.prestacao_inicial)}
+                aria-describedby="prestacao_inicial-ajuda"
+                className={`min-h-11 rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${erros?.prestacao_inicial ? "border-neg" : "border-line"}`}
+              />
+              <p id="prestacao_inicial-ajuda" className={`text-sm ${erros?.prestacao_inicial ? "text-neg" : "text-muted"}`}>
+                {erros?.prestacao_inicial ?? "Dívida nova: deixe em branco. Já pagou algumas? Ex.: faltam 30 de 60, a próxima é a 31."}
+              </p>
+            </div>
+          </div>
+          <CampoValor id="valor_prestacao" rotulo="Valor de cada prestação" erro={erros?.valor_prestacao} aoMudar={setValor} />
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="primeiro_vencimento" className="text-sm font-semibold">Vencimento da próxima prestação</label>
+            <input
+              id="primeiro_vencimento"
+              name="primeiro_vencimento"
+              type="date"
+              value={vencimento}
+              min="2000-01-01"
+              max="2100-12-31"
+              onChange={(e) => setVencimento(e.target.value)}
+              aria-invalid={Boolean(erros?.primeiro_vencimento)}
+              className={`min-h-11 rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${erros?.primeiro_vencimento ? "border-neg" : "border-line"}`}
+            />
+            <p className={`text-sm ${erros?.primeiro_vencimento ? "text-neg" : "text-muted"}`}>
+              {erros?.primeiro_vencimento ?? `As seguintes vencem todo mês no mesmo dia (hoje é ${formatarData(hoje)}).`}
+            </p>
+          </div>
+        </>
+      )}
+      {editando && inicial && (
+        <>
+          <p className="text-sm text-muted">
+            Prestações {inicial.inicial}/{inicial.total} a {inicial.total}/{inicial.total}, a partir de {formatarData(inicial.vencimento)}.
+            Mudar o valor, a conta ou a categoria muda só as prestações <strong>em aberto deste mês em diante</strong>; as pagas não mudam.
+          </p>
+          <CampoValor id="valor_prestacao" rotulo="Valor de cada prestação" valorInicial={inicial.valor} erro={erros?.valor_prestacao} />
+        </>
+      )}
+      {semContas ? (
+        <p className="text-sm text-neg">
+          Cadastre antes uma conta em <Link href="/contas/nova" className="underline">Contas</Link>: as prestações saem dela.
+        </p>
+      ) : (
+        <SelecaoAgrupada
+          id="conta_id"
+          rotulo="Sai da conta"
+          grupos={opcoes.contas}
+          valorInicial={valores?.conta_id || inicial?.contaId}
+          erro={erros?.conta_id}
+        />
+      )}
+      <SelecaoAgrupada
+        id="categoria_id"
+        rotulo="Categoria das prestações"
+        grupos={opcoes.categorias}
+        valorInicial={valores?.categoria_id || inicial?.categoriaId || opcoes.sugerida}
+        erro={erros?.categoria_id}
+        dica="Pode criar uma categoria como “Financiamento do carro” em Configurações › Plano de contas."
+      />
+      {!editando && <PreviaPrestacoes total={total} proxima={proxima} valor={valor} vencimento={vencimento} />}
+    </div>
+  );
+}
 
 const TEXTOS = {
   bem: {
@@ -45,15 +182,20 @@ export function FormItem({
   inicial,
   hoje,
   bens = [],
+  opcoes,
 }: {
   especie: Especie;
   inicial: DadosItem;
   hoje: string;
   /** Para ligar a dívida a um bem (opcional). */
   bens?: { id: string; nome: string }[];
+  /** Contas e categorias para as prestações (só dívidas). */
+  opcoes?: OpcoesPrestacoes;
 }) {
   const [estado, acao, salvando] = useActionState(salvarItem, {} as EstadoItem);
   const editando = Boolean(inicial.id);
+  const [forma, setForma] = useState<"prestacoes" | "fixo">("prestacoes");
+  const emPrestacoes = especie === "divida" && (editando ? Boolean(inicial.prestacoes) : forma === "prestacoes");
   const t = TEXTOS[especie];
   const voltar = editando ? `/patrimonio/${especie === "bem" ? "bens" : "dividas"}/${inicial.id}` : "/patrimonio";
 
@@ -80,7 +222,36 @@ export function FormItem({
           dica="Só para mostrar juntos, como o apartamento e o financiamento dele. Não muda a conta."
         />
       )}
-      {!editando && (
+      {especie === "divida" && !editando && opcoes && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-sm font-semibold">Como você paga</legend>
+          {(
+            [
+              ["prestacoes", "Em prestações", "O app cria as prestações futuras em Lançamentos; você só marca cada uma como paga."],
+              ["fixo", "Valor fixo", "Só o saldo devedor, que você atualiza quando quiser (ex.: dívida sem parcelas definidas)."],
+            ] as const
+          ).map(([valor, rotulo, dica]) => (
+            <label key={valor} className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${forma === valor ? "border-accent bg-accent/5" : "border-line"}`}>
+              <input type="radio" name="forma" value={valor} checked={forma === valor} onChange={() => setForma(valor)} className="mt-1" />
+              <span>
+                <span className="font-semibold">{rotulo}</span>
+                <span className="block text-sm text-muted">{dica}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {emPrestacoes && opcoes && (
+        <CamposPrestacoes
+          editando={editando}
+          inicial={inicial.prestacoes}
+          opcoes={opcoes}
+          erros={estado.erros}
+          valores={estado.valores}
+          hoje={hoje}
+        />
+      )}
+      {!editando && !emPrestacoes && (
         <>
           <CampoValor id="valor" rotulo={t.valor} erro={estado.erros?.valor} dica={t.dicaValor} />
           <CampoData
@@ -98,7 +269,7 @@ export function FormItem({
           />
         </>
       )}
-      {editando && <CampoData id="data_fim" rotulo={t.fim} valorInicial={inicial.dataFim ?? ""} erro={estado.erros?.data_fim} dica={t.dicaFim} />}
+      {editando && <CampoData id="data_fim" rotulo={t.fim} valorInicial={inicial.dataFim ?? ""} erro={estado.erros?.data_fim} dica={emPrestacoes ? `${t.dicaFim} As prestações em aberto que vencem a partir dessa data saem de Lançamentos; as pagas ficam.` : t.dicaFim} />}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="observacao" className="text-sm font-semibold">
           Observação <span className="font-normal text-muted">(opcional)</span>
@@ -128,7 +299,7 @@ export function FormItem({
 }
 
 /** Novo valor do bem ou novo saldo da dívida. */
-export function FormValor({ especie, id, hoje }: { especie: Especie; id: string; hoje: string }) {
+export function FormValor({ especie, id, hoje, prestacoes = false }: { especie: Especie; id: string; hoje: string; prestacoes?: boolean }) {
   const [estado, acao, salvando] = useActionState(registrarValor, {} as EstadoItem);
   const t = TEXTOS[especie];
   return (
@@ -139,7 +310,10 @@ export function FormValor({ especie, id, hoje }: { especie: Especie; id: string;
         <CampoValor id="valor" rotulo={especie === "bem" ? "Novo valor" : "Novo saldo devedor"} erro={estado.erros?.valor} />
         <CampoData id="data" rotulo={t.dataValor} valorInicial={hoje} erro={estado.erros?.data} />
       </div>
-      <p className="text-xs text-muted">Na mesma data, o valor novo substitui o anterior.</p>
+      <p className="text-xs text-muted">
+        Na mesma data, o valor novo substitui o anterior.
+        {prestacoes && " O saldo já cai sozinho a cada prestação paga; use isto só para acertar pelo extrato do banco (os juros fazem a diferença). As prestações pagas depois dessa data continuam descontando."}
+      </p>
       <AvisoErro mensagem={estado.mensagem} />
       <div>
         <Botao type="submit" disabled={salvando}>

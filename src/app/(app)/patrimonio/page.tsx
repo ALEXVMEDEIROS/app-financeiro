@@ -126,7 +126,8 @@ async function Conteudo() {
     supabase.from("bens").select("id, nome, tipo, data_saida").order("nome"),
     supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
     supabase.from("dividas").select("id, nome, tipo, data_quitacao, bem_id").order("nome"),
-    supabase.from("saldos_dividas").select("divida_id, data, saldo"),
+    // Saldo de hoje já descontando as prestações pagas (R22).
+    supabase.rpc("saldos_das_dividas", { p_hoje: hoje }),
   ]);
 
   if (serieR.error || bensR.error || avaliacoesR.error || dividasR.error || saldosR.error) {
@@ -149,10 +150,8 @@ async function Conteudo() {
     return { id: b.id, nome: b.nome, tipo: b.tipo, fim: b.data_saida, valor: v?.valor ?? null, dataValor: v?.data ?? null };
   });
   const dividas: Linha[] = (dividasR.data ?? []).map((d) => {
-    const v = valorNaData(
-      (saldosR.data ?? []).filter((s) => s.divida_id === d.id).map((s) => ({ data: s.data, valor: Number(s.saldo) })),
-      hoje,
-    );
+    const s = (saldosR.data ?? []).find((x) => x.divida_id === d.id);
+    const v = s ? { valor: Number(s.saldo), data: hoje } : null;
     return {
       id: d.id,
       nome: d.nome,

@@ -8,14 +8,17 @@ import { formatarMoeda } from "@/lib/dinheiro";
 import { contaNaData, nomeDoTipo, type Especie } from "@/lib/patrimonio";
 import { createClient } from "@/lib/supabase/server";
 import { apagarValor } from "../../acoes";
-import { ExcluirItem, FormItem, FormValor } from "../../form-item";
+import { ExcluirItem, FormItem, FormValor, type DadosItem } from "../../form-item";
+import { carregarOpcoesPrestacoes, type OpcoesPrestacoes } from "../../opcoes-prestacoes";
 
 export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: { index: false } };
 
 type Parametros = Promise<{ especie: string; id: string }>;
+type Busca = Promise<{ criadas?: string }>;
+type Prestacao = { id: string; parcela_num: number | null; data_vencimento: string; data_pagamento: string | null; valor: number };
 type Registro = { id: string; data: string; valor: number };
 
-async function Detalhe({ params }: { params: Parametros }) {
+async function Detalhe({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
   await connection();
   const { especie: segmento, id } = await params;
   if (segmento !== "bens" && segmento !== "dividas") notFound();
@@ -27,6 +30,10 @@ async function Detalhe({ params }: { params: Parametros }) {
   let historico: Registro[] = [];
   let bens: { id: string; nome: string }[] = [];
   let dividasLigadas: { id: string; nome: string }[] = [];
+  let prestacoes: DadosItem["prestacoes"] = null;
+  let listaPrestacoes: Prestacao[] = [];
+  let opcoes: OpcoesPrestacoes | undefined;
+  let saldoHoje: number | null = null;
 
   if (especie === "bem") {
     const { data } = await supabase.from("bens").select("id, nome, tipo, observacao, data_saida").eq("id", id).maybeSingle();
@@ -40,21 +47,48 @@ async function Detalhe({ params }: { params: Parametros }) {
       dividasLigadas = d.data ?? [];
     }
   } else {
-    const { data } = await supabase.from("dividas").select("id, nome, tipo, observacao, data_quitacao, bem_id").eq("id", id).maybeSingle();
+    const { data } = await supabase
+      .from("dividas")
+      .select("id, nome, tipo, observacao, data_quitacao, bem_id, prestacoes_total, prestacao_inicial, valor_prestacao, primeiro_vencimento, conta_id, categoria_id")
+      .eq("id", id)
+      .maybeSingle();
     if (data) {
       item = { id: data.id, nome: data.nome, tipo: data.tipo, observacao: data.observacao, dataFim: data.data_quitacao, bemId: data.bem_id };
-      const [h, b] = await Promise.all([
+      if (data.prestacoes_total && data.prestacao_inicial && data.valor_prestacao && data.primeiro_vencimento && data.conta_id && data.categoria_id) {
+        prestacoes = {
+          total: data.prestacoes_total,
+          inicial: data.prestacao_inicial,
+          valor: Number(data.valor_prestacao),
+          vencimento: data.primeiro_vencimento,
+          contaId: data.conta_id,
+          categoriaId: data.categoria_id,
+        };
+      }
+      const [h, b, s, l, o] = await Promise.all([
         supabase.from("saldos_dividas").select("id, data, saldo").eq("divida_id", id).order("data", { ascending: false }),
         supabase.from("bens").select("id, nome").order("nome"),
+        supabase.rpc("saldo_divida_na_data", { p_divida: id, p_data: hoje }),
+        prestacoes
+          ? supabase.from("lancamentos").select("id, parcela_num, data_vencimento, data_pagamento, valor").eq("divida_id", id).order("parcela_num")
+          : Promise.resolve({ data: [] }),
+        prestacoes ? carregarOpcoesPrestacoes(supabase) : Promise.resolve(undefined),
       ]);
       historico = (h.data ?? []).map((r) => ({ id: r.id, data: r.data, valor: Number(r.saldo) }));
       bens = b.data ?? [];
+      saldoHoje = s.data == null ? null : Number(s.data);
+      listaPrestacoes = (l.data ?? []).map((p) => ({ ...p, valor: Number(p.valor) }));
+      opcoes = o;
     }
   }
   // A proteção por usuário faz o item de outra pessoa simplesmente não aparecer.
   if (!item) notFound();
 
-  const atual = historico[0];
+  const ultimoRegistro = historico.find((r) => r.data <= hoje);
+  const atual = especie === "divida" && saldoHoje != null && ultimoRegistro ? { data: hoje, valor: saldoHoje } : historico[0];
+  const { criadas } = await searchParams;
+  const pagas = listaPrestacoes.filter((p) => p.data_pagamento);
+  const proxima = listaPrestacoes.find((p) => !p.data_pagamento);
+  const voltarAqui = encodeURIComponent(`/patrimonio/dividas/${item.id}`);
   const ativo = contaNaData(item.dataFim, hoje);
   const bemLigado = item.bemId ? bens.find((b) => b.id === item.bemId) : undefined;
 
@@ -95,9 +129,55 @@ async function Detalhe({ params }: { params: Parametros }) {
         )}
       </div>
 
+      {criadas && Number(criadas) > 0 && (
+        <p className="rounded-lg bg-pos/10 px-3 py-2 text-sm" role="status">
+          Dívida cadastrada. {criadas} prestações foram criadas em Lançamentos, em aberto: é só marcar cada uma como paga.
+        </p>
+      )}
+
+      {prestacoes && (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Prestações">
+          <h2 className="font-display text-lg font-bold">Prestações</h2>
+          <p className="text-sm">
+            <strong>{pagas.length}</strong> de {listaPrestacoes.length} pagas no app · {formatarMoeda(prestacoes.valor)} cada · contrato de{" "}
+            {prestacoes.total}
+          </p>
+          {proxima ? (
+            <p className="text-sm">
+              Próxima: <strong>{proxima.parcela_num}/{prestacoes.total}</strong> em {formatarData(proxima.data_vencimento)}
+              {proxima.data_vencimento < hoje && <span className="font-semibold text-neg"> (atrasada)</span>} ·{" "}
+              <Link href={`/lancamentos/${proxima.id}?voltar=${voltarAqui}`} className="font-semibold text-accent underline-offset-4 hover:underline">
+                abrir para pagar
+              </Link>
+            </p>
+          ) : (
+            <p className="text-sm text-muted">Nenhuma prestação em aberto.</p>
+          )}
+          {listaPrestacoes.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-semibold text-accent">Ver todas</summary>
+              <ul className="mt-2 flex max-h-80 flex-col overflow-y-auto">
+                {listaPrestacoes.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
+                    <Link href={`/lancamentos/${p.id}?voltar=${voltarAqui}`} className="tabular-nums text-accent underline-offset-4 hover:underline">
+                      {p.parcela_num}/{prestacoes.total}
+                    </Link>
+                    <span className="tabular-nums">{formatarData(p.data_vencimento)}</span>
+                    <span className="ml-auto tabular-nums">{formatarMoeda(p.valor)}</span>
+                    <span className={`w-20 text-right text-xs font-semibold ${p.data_pagamento ? "text-pos" : p.data_vencimento < hoje ? "text-neg" : "text-muted"}`}>
+                      {p.data_pagamento ? "paga" : p.data_vencimento < hoje ? "atrasada" : "em aberto"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
+
       <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
-        <h2 className="font-display text-lg font-bold">{especie === "bem" ? "Atualizar o valor" : "Atualizar o saldo devedor"}</h2>
-        <FormValor especie={especie} id={item.id} hoje={hoje} />
+        <h2 className="font-display text-lg font-bold">{prestacoes ? "Corrigir o saldo devedor" : especie === "bem" ? "Atualizar o valor" : "Atualizar o saldo devedor"}</h2>
+        <FormValor especie={especie} id={item.id} hoje={hoje} prestacoes={Boolean(prestacoes)} />
         <div className="border-t border-line pt-3">
           <h3 className="mb-2 text-sm font-semibold">Histórico</h3>
           <ul className="flex flex-col">
@@ -128,7 +208,8 @@ async function Detalhe({ params }: { params: Parametros }) {
           especie={especie}
           hoje={hoje}
           bens={bens}
-          inicial={{ id: item.id, nome: item.nome, tipo: item.tipo, observacao: item.observacao, dataFim: item.dataFim, bemId: item.bemId }}
+          inicial={{ id: item.id, nome: item.nome, tipo: item.tipo, observacao: item.observacao, dataFim: item.dataFim, bemId: item.bemId, prestacoes }}
+          opcoes={opcoes}
         />
       </section>
       <ExcluirItem especie={especie} id={item.id} />
@@ -136,14 +217,14 @@ async function Detalhe({ params }: { params: Parametros }) {
   );
 }
 
-export default function PaginaItem({ params }: { params: Parametros }) {
+export default function PaginaItem({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <Link href="/patrimonio" className="text-sm font-semibold text-accent underline-offset-4 hover:underline">
         ← Patrimônio
       </Link>
       <Suspense fallback={<p className="text-muted">Carregando…</p>}>
-        <Detalhe params={params} />
+        <Detalhe params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -1,7 +1,7 @@
 // Patrimônio (R10): bens + saldos das contas − dívidas.
 // Funções puras usadas pela tela /patrimonio e pelas ações (validação).
 
-import { dataValida } from "./datas";
+import { dataValida, somarMeses } from "./datas";
 import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "./dinheiro";
 
 export type Especie = "bem" | "divida";
@@ -83,6 +83,82 @@ export function validarValor(
   else if (campos.data > hoje) erros.data = "Use a data de hoje ou uma data passada.";
   if (Object.keys(erros).length > 0) return { erros };
   return { erros, valor: valor as number, data: campos.data };
+}
+
+export type ErrosPrestacoes = {
+  prestacoes_total?: string;
+  prestacao_inicial?: string;
+  valor_prestacao?: string;
+  primeiro_vencimento?: string;
+  conta_id?: string;
+  categoria_id?: string;
+};
+
+export type Prestacoes = {
+  total: number;
+  inicial: number;
+  valor: number;
+  /** Vencimento da prestação "inicial"; as seguintes, mês a mês no mesmo dia. */
+  vencimento: string;
+  contaId: string;
+  categoriaId: string;
+};
+
+export const MAXIMO_PRESTACOES = 600;
+
+const inteiro = (texto: string) => (/^\d{1,4}$/.test(texto.trim()) ? Number(texto.trim()) : null);
+
+/**
+ * Dívida em prestações (R22): total do contrato, número da próxima (dívida já em
+ * andamento: "próxima é a 31 de 60"; vazio = 1), valor igual em todas, vencimento
+ * da próxima, conta e categoria de despesa.
+ */
+export function validarPrestacoes(campos: {
+  total: string;
+  proxima: string;
+  valor: string;
+  vencimento: string;
+  contaId: string;
+  categoriaId: string;
+}): { erros: ErrosPrestacoes; prestacoes?: Prestacoes } {
+  const erros: ErrosPrestacoes = {};
+  const total = inteiro(campos.total);
+  const inicial = campos.proxima.trim() === "" ? 1 : inteiro(campos.proxima);
+  const valor = lerValor(campos.valor.trim());
+  if (total === null || total < 2 || total > MAXIMO_PRESTACOES) {
+    erros.prestacoes_total = `Informe o total de prestações do contrato, de 2 a ${MAXIMO_PRESTACOES}.`;
+  }
+  if (inicial === null || inicial < 1) erros.prestacao_inicial = "Informe o número da próxima prestação a pagar, como 31.";
+  else if (total !== null && !erros.prestacoes_total && inicial > total) {
+    erros.prestacao_inicial = `A próxima prestação não pode passar do total (${total}).`;
+  }
+  if (campos.valor.trim() === "" || valor === null || valor <= 0) erros.valor_prestacao = "Informe o valor de cada prestação, como 1.250,00.";
+  else if (valor > VALOR_MAXIMO) erros.valor_prestacao = TEXTO_VALOR_MAXIMO;
+  if (!dataValida(campos.vencimento)) erros.primeiro_vencimento = "Escolha o vencimento da próxima prestação.";
+  if (!campos.contaId) erros.conta_id = "Escolha a conta de onde sai o pagamento.";
+  if (!campos.categoriaId) erros.categoria_id = "Escolha a categoria das prestações.";
+  if (Object.keys(erros).length > 0) return { erros };
+  return {
+    erros,
+    prestacoes: {
+      total: total as number,
+      inicial: inicial as number,
+      valor: valor as number,
+      vencimento: campos.vencimento,
+      contaId: campos.contaId,
+      categoriaId: campos.categoriaId,
+    },
+  };
+}
+
+/** Quantas prestações serão criadas, o saldo inicial e o vencimento da última. */
+export function resumoDasPrestacoes(p: Pick<Prestacoes, "total" | "inicial" | "valor" | "vencimento">) {
+  const quantidade = p.total - p.inicial + 1;
+  return {
+    quantidade,
+    saldo: Math.round(quantidade * p.valor * 100) / 100,
+    ultimoVencimento: somarMeses(p.vencimento, quantidade - 1),
+  };
 }
 
 export type Historico = { data: string; valor: number }[];

@@ -259,38 +259,70 @@ export type Database = {
         Row: {
           ativo: boolean
           bem_id: string | null
+          categoria_id: string | null
+          conta_id: string | null
           criado_em: string
           data_quitacao: string | null
           id: string
           nome: string
           observacao: string | null
+          prestacao_inicial: number | null
+          prestacoes_total: number | null
+          primeiro_vencimento: string | null
           tipo: string
           usuario_id: string
+          valor_prestacao: number | null
         }
         ComputedFields: never
         Insert: {
           ativo?: boolean
           bem_id?: string | null
+          categoria_id?: string | null
+          conta_id?: string | null
           criado_em?: string
           data_quitacao?: string | null
           id?: string
           nome: string
           observacao?: string | null
+          prestacao_inicial?: number | null
+          prestacoes_total?: number | null
+          primeiro_vencimento?: string | null
           tipo: string
           usuario_id?: string
+          valor_prestacao?: number | null
         }
         Update: {
           ativo?: boolean
           bem_id?: string | null
+          categoria_id?: string | null
+          conta_id?: string | null
           criado_em?: string
           data_quitacao?: string | null
           id?: string
           nome?: string
           observacao?: string | null
+          prestacao_inicial?: number | null
+          prestacoes_total?: number | null
+          primeiro_vencimento?: string | null
           tipo?: string
           usuario_id?: string
+          valor_prestacao?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "dividas_categoria_fkey"
+            columns: ["usuario_id", "categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categorias"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "dividas_conta_fkey"
+            columns: ["usuario_id", "conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_financeiras"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "dividas_usuario_id_bem_id_fkey"
             columns: ["usuario_id", "bem_id"]
@@ -409,6 +441,7 @@ export type Database = {
           data_pagamento: string | null
           data_vencimento: string
           desconto: number
+          divida_id: string | null
           forma_pagamento_id: string | null
           grupo_parcelas_id: string | null
           id: string
@@ -436,6 +469,7 @@ export type Database = {
           data_pagamento?: string | null
           data_vencimento: string
           desconto?: number
+          divida_id?: string | null
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
@@ -462,6 +496,7 @@ export type Database = {
           data_pagamento?: string | null
           data_vencimento?: string
           desconto?: number
+          divida_id?: string | null
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
@@ -482,6 +517,13 @@ export type Database = {
             columns: ["usuario_id", "conta_fixa_id"]
             isOneToOne: false
             referencedRelation: "contas_fixas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "lancamentos_divida_fkey"
+            columns: ["usuario_id", "divida_id"]
+            isOneToOne: false
+            referencedRelation: "dividas"
             referencedColumns: ["usuario_id", "id"]
           },
           {
@@ -709,6 +751,7 @@ export type Database = {
     Functions: {
       aceitar_termos: { Args: { p_versao: string }; Returns: string }
       aplicar_conta_fixa: { Args: { p_id: string }; Returns: number }
+      aplicar_prestacoes_divida: { Args: { p_id: string }; Returns: number }
       cancelar_exclusao_conta: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -764,6 +807,7 @@ export type Database = {
         }[]
       }
       gerar_meses_conta_fixa: { Args: { p_id: string }; Returns: number }
+      gerar_prestacoes_divida: { Args: { p_id: string }; Returns: number }
       importar_lancamentos: {
         Args: {
           p_arquivo: string
@@ -803,6 +847,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      quitar_prestacoes_divida: {
+        Args: { p_data: string; p_id: string }
+        Returns: number
+      }
       registrar_acesso: { Args: { p_ip: string }; Returns: undefined }
       registrar_tentativa: {
         Args: { p_acao: string; p_chaves: string[] }
@@ -823,6 +871,10 @@ export type Database = {
           valor: number
         }[]
       }
+      saldo_divida_na_data: {
+        Args: { p_data: string; p_divida: string }
+        Returns: number
+      }
       saldos_contas: {
         Args: { p_data_atual: string; p_data_prevista: string }
         Returns: {
@@ -834,6 +886,14 @@ export type Database = {
           saldo_inicial: number
           saldo_previsto: number
           tipo: string
+        }[]
+      }
+      saldos_das_dividas: {
+        Args: { p_hoje: string }
+        Returns: {
+          data: string
+          divida_id: string
+          saldo: number
         }[]
       }
       vencimento_conta_fixa: {

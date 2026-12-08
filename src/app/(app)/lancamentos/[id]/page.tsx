@@ -38,7 +38,7 @@ async function Detalhe({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id",
+      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id",
     )
     .eq("id", id)
     .maybeSingle();
@@ -94,6 +94,14 @@ async function Detalhe({ params, searchParams }: Props) {
         <p className="font-display text-xl font-bold">
           {tipo === "transferencia" ? "Transferência" : categoria.data?.nome ?? "Sem categoria"}
           {l.parcela_num && <span className="font-normal text-muted"> · parcela {l.parcela_num}/{l.parcela_total}</span>}
+          {l.divida_id && (
+            <span className="font-normal text-muted">
+              {" "}·{" "}
+              <Link href={`/patrimonio/dividas/${l.divida_id}`} className="text-accent underline underline-offset-4">
+                prestação da dívida
+              </Link>
+            </span>
+          )}
           {l.conta_fixa_id && l.categoria_id && (
             <span className="font-normal text-muted">
               {" "}· conta fixa (

@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { FormItem } from "../../form-item";
+import { carregarOpcoesPrestacoes } from "../../opcoes-prestacoes";
 
 export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: { index: false } };
 
@@ -18,8 +19,11 @@ async function Formulario({ params }: { params: Parametros }) {
   if (especie === "bens") return <FormItem especie="bem" inicial={{}} hoje={hoje} />;
 
   const supabase = await createClient();
-  const { data: bens } = await supabase.from("bens").select("id, nome").is("data_saida", null).order("nome");
-  return <FormItem especie="divida" inicial={{}} hoje={hoje} bens={bens ?? []} />;
+  const [{ data: bens }, opcoes] = await Promise.all([
+    supabase.from("bens").select("id, nome").is("data_saida", null).order("nome"),
+    carregarOpcoesPrestacoes(supabase),
+  ]);
+  return <FormItem especie="divida" inicial={{}} hoje={hoje} bens={bens ?? []} opcoes={opcoes} />;
 }
 
 async function Titulo({ params }: { params: Parametros }) {

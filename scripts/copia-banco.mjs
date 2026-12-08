@@ -34,10 +34,10 @@ const ORDEM = [
   "bens",
   "avaliacoes_bens",
   "importacoes",
+  "dividas", // antes dos lançamentos: as prestações apontam para a dívida (R22)
   "contas_fixas",
   "lancamentos",
   "limites_gastos",
-  "dividas",
   "saldos_dividas",
 ];
 
