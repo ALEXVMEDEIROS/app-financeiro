@@ -8,7 +8,7 @@ import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor, SelecaoAgrupada } from "@/components/ui/campos";
 import { TIPOS_CREDITO } from "@/lib/credito";
 import { formatarData } from "@/lib/datas";
-import { formatarMoeda } from "@/lib/dinheiro";
+import { formatarMoeda, lerValor } from "@/lib/dinheiro";
 import { resumoDasPrestacoes, TIPOS_BEM, TIPOS_DIVIDA, validarPrestacoes, type Especie } from "@/lib/patrimonio";
 import { excluirItem, registrarValor, salvarItem, type EstadoItem } from "./acoes";
 import type { OpcoesPrestacoes } from "./opcoes-prestacoes";
@@ -164,8 +164,8 @@ function CamposPrestacoes({
 }) {
   const [total, setTotal] = useState(valores?.prestacoes_total ?? "");
   const [proxima, setProxima] = useState(valores?.prestacao_inicial ?? "");
-  const [valor, setValor] = useState<number | null>(null);
-  const [valorDivida, setValorDivida] = useState<number | null>(null);
+  const [valor, setValor] = useState<number | null>(valores?.valor_prestacao ? lerValor(valores.valor_prestacao) : null);
+  const [valorDivida, setValorDivida] = useState<number | null>(valores?.valor_divida ? lerValor(valores.valor_divida) : null);
   const [vencimento, setVencimento] = useState(valores?.primeiro_vencimento ?? "");
   const semContas = opcoes.contas[0]?.opcoes.length === 0;
   return (
@@ -175,6 +175,7 @@ function CamposPrestacoes({
           <CampoValor
             id="valor_divida"
             rotulo="Valor da dívida"
+            valorInicial={valorDivida ?? undefined}
             erro={erros?.valor_divida}
             aoMudar={setValorDivida}
             dica="Quanto você pegou emprestado ou financiou no contrato (sem os juros)."
@@ -214,7 +215,7 @@ function CamposPrestacoes({
               </p>
             </div>
           </div>
-          <CampoValor id="valor_prestacao" rotulo="Valor de cada prestação" erro={erros?.valor_prestacao} aoMudar={setValor} />
+          <CampoValor id="valor_prestacao" rotulo="Valor de cada prestação" valorInicial={valor ?? undefined} erro={erros?.valor_prestacao} aoMudar={setValor} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="primeiro_vencimento" className="text-sm font-semibold">Vencimento da próxima prestação</label>
             <input
@@ -308,6 +309,7 @@ export function FormItem({
   hoje,
   bens = [],
   opcoes,
+  preenchido,
 }: {
   especie: Especie;
   inicial: DadosItem;
@@ -316,8 +318,10 @@ export function FormItem({
   bens?: { id: string; nome: string }[];
   /** Contas e categorias para as prestações (só dívidas). */
   opcoes?: OpcoesPrestacoes;
+  /** Campos já preenchidos (ex.: vindos do simulador "Cabe no meu bolso?"). */
+  preenchido?: Record<string, string>;
 }) {
-  const [estado, acao, salvando] = useActionState(salvarItem, {} as EstadoItem);
+  const [estado, acao, salvando] = useActionState(salvarItem, (preenchido ? { valores: preenchido } : {}) as EstadoItem);
   const editando = Boolean(inicial.id);
   const [forma, setForma] = useState<"prestacoes" | "fixo">("prestacoes");
   const emPrestacoes = especie === "divida" && (editando ? Boolean(inicial.prestacoes) : forma === "prestacoes");

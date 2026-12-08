@@ -8,7 +8,7 @@ import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { fraseComparacao } from "./quadro-juros";
 
-// Crédito consciente: "Meus juros estão justos?" (R23) e, depois, "Cabe no meu bolso?" (R15).
+// Crédito consciente: "Meus juros estão justos?" (R23) e "Cabe no meu bolso?" (R15).
 
 export const metadata: Metadata = { title: "Crédito consciente · Sobra Vida", robots: { index: false } };
 
@@ -74,13 +74,15 @@ export default function PaginaCreditoConsciente() {
         </Suspense>
       </section>
 
-      <section className="flex flex-col gap-2 rounded-xl border border-dashed border-line p-5" aria-label="Cabe no meu bolso?">
-        <h2 className="font-display text-lg font-bold">
-          Cabe no meu bolso? <span className="ml-1 rounded-full bg-bg px-2 py-0.5 align-middle text-xs font-semibold text-muted">em breve</span>
-        </h2>
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Cabe no meu bolso?">
+        <h2 className="font-display text-lg font-bold">Cabe no meu bolso?</h2>
         <p className="text-sm text-muted">
-          Para quem vai assumir um financiamento: simule as prestações e veja se elas cabem no que sobra do seu mês.
+          Para quem vai assumir um financiamento ou empréstimo: simule as parcelas com juros, tarifas, seguro e IOF e veja quanto
+          elas pesam na sua renda e no que sobra do seu mês.
         </p>
+        <Link href="/credito-consciente/simular" className="inline-flex min-h-11 items-center self-start rounded-lg bg-accent px-4 font-semibold text-bg">
+          Simular um financiamento
+        </Link>
       </section>
     </div>
   );
