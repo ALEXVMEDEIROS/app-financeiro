@@ -73,9 +73,9 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     proposito: proposito || null,
     meta,
   };
-  const { error } = id
-    ? await supabase.from("contas_financeiras").update(dados).eq("id", id)
-    : await supabase.from("contas_financeiras").insert(dados);
+  const { data: salva, error } = id
+    ? await supabase.from("contas_financeiras").update(dados).eq("id", id).select("id").single()
+    : await supabase.from("contas_financeiras").insert(dados).select("id").single();
 
   if (error) {
     if (error.code === "23505") {
@@ -92,6 +92,21 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   // Editando: volta ao extrato da conta; criando: vai para a lista (ou ao roteiro
   // de primeiros passos, se veio de lá).
   if (!id && formData.get("volta") === "boas-vindas") redirect("/boas-vindas");
+  // Vindo do cadastro de um ativo (R14): volta para ele com a conta nova escolhida.
+  if (!id && formData.get("volta") === "investimentos" && salva) {
+    const de = new URLSearchParams(String(formData.get("volta_dados") ?? ""));
+    const ativo = de.get("ativo") ?? "";
+    const volta = new URLSearchParams({ conta: salva.id });
+    for (const c of ["tipo", "codigo", "nome"]) {
+      const v = (de.get(c) ?? "").slice(0, 120);
+      if (v) volta.set(c, v);
+    }
+    redirect(
+      /^[0-9a-f-]{36}$/.test(ativo)
+        ? `/patrimonio/investimentos/${ativo}?conta=${salva.id}`
+        : `/patrimonio/investimentos/novo?${volta.toString()}`,
+    );
+  }
   redirect(id ? `/contas/${id}` : "/contas");
 }
 

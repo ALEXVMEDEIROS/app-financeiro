@@ -7,15 +7,37 @@ import { instituicoesDoUsuario } from "../instituicoes";
 
 export const metadata: Metadata = { title: "Nova conta · Sobra Vida", robots: { index: false } };
 
-type Parametros = Promise<{ de?: string }>;
+type Parametros = Promise<{ de?: string; tipo?: string; codigo?: string; nome?: string; ativo?: string }>;
 
 async function Formulario({ searchParams }: { searchParams: Parametros }) {
   await connection();
-  const { de } = await searchParams;
+  const busca = await searchParams;
   const instituicoes = await instituicoesDoUsuario();
+  if (busca.de === "investimentos") {
+    // Vindo do cadastro de um ativo (R14): conta de investimentos e, depois, volta ao ativo.
+    const dados = new URLSearchParams();
+    for (const c of ["tipo", "codigo", "nome", "ativo"] as const) {
+      const v = (busca[c] ?? "").slice(0, 120);
+      if (v) dados.set(c, v);
+    }
+    return (
+      <>
+        <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
+          Conta da corretora: depois de salvar, você volta ao cadastro do ativo com esta conta já escolhida.
+        </p>
+        <FormConta
+          inicial={{ tipo: "corretora", saldo: 0 }}
+          hoje={hojeEmSaoPaulo()}
+          instituicoes={instituicoes}
+          volta="investimentos"
+          voltaDados={dados.toString()}
+        />
+      </>
+    );
+  }
   // Vindo das boas-vindas, volta para lá depois de salvar (próximo passo).
   return (
-    <FormConta inicial={{}} hoje={hojeEmSaoPaulo()} instituicoes={instituicoes} volta={de === "boas-vindas" ? "boas-vindas" : undefined} />
+    <FormConta inicial={{}} hoje={hojeEmSaoPaulo()} instituicoes={instituicoes} volta={busca.de === "boas-vindas" ? "boas-vindas" : undefined} />
   );
 }
 

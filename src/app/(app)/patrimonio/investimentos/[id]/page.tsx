@@ -15,7 +15,7 @@ import { ExcluirAtivo, FormAtivo, FormCotacao, FormOperacao } from "../formulari
 export const metadata: Metadata = { title: "Investimentos · Sobra Vida", robots: { index: false } };
 
 type Parametros = Promise<{ id: string }>;
-type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string }>;
+type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string; conta?: string }>;
 
 const AVISOS: Record<string, string> = {
   compra: "Compra registrada.",
@@ -59,7 +59,8 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const cotacoes = cotacoesR.data ?? [];
   const p = calcularPosicao(operacoes as Operacao[], cotacoes);
   const historico = ordenarOperacoes(operacoes as (Operacao & (typeof operacoes)[number])[]).reverse();
-  const aviso = busca.erro ? null : busca.novo ? "Ativo cadastrado. Agora registre a primeira compra." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
+  const contaNova = contas[0]?.opcoes.some((o) => o.valor === busca.conta) ? busca.conta : undefined;
+  const aviso = contaNova ? "Conta cadastrada. Ela já está escolhida em \"Editar ativo\": salve para ligar ao ativo." : busca.erro ? null : busca.novo ? "Ativo cadastrado. Agora registre a primeira compra." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -200,11 +201,12 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         )}
       </section>
 
-      <details className="rounded-xl border border-line p-4">
+      <details className="rounded-xl border border-line p-4" open={Boolean(contaNova)}>
         <summary className="cursor-pointer font-semibold">Editar ativo</summary>
         <div className="mt-3 flex flex-col gap-4">
           <FormAtivo
-            inicial={{ id: ativo.id, tipo: ativo.tipo, codigo: ativo.codigo, nome: ativo.nome, contaId: ativo.conta_id, observacao: ativo.observacao }}
+            key={contaNova ?? ""}
+            inicial={{ id: ativo.id, tipo: ativo.tipo, codigo: ativo.codigo, nome: ativo.nome, contaId: contaNova ?? ativo.conta_id, observacao: ativo.observacao }}
             contas={contas}
           />
           <div>

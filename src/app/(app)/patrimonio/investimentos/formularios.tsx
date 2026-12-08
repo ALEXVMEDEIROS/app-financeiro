@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
@@ -86,6 +87,7 @@ export type DadosAtivo = { id?: string; tipo?: string; codigo?: string; nome?: s
 /** Cadastro e edição do ativo (código, tipo, corretora). */
 export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; contas: GrupoDeOpcoes[] }) {
   const [estado, acao, salvando] = useActionState(salvarAtivo, {} as EstadoInvestimento);
+  const router = useRouter();
   const v = estado.valores;
   const editando = Boolean(inicial.id);
   return (
@@ -123,18 +125,35 @@ export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; cont
         />
         {estado.erros?.nome && <p className="text-sm text-neg">{estado.erros.nome}</p>}
       </div>
-      {contas[0]?.opcoes.length > 0 && (
-        <SelecaoAgrupada
-          key={`conta-${v?.conta_id ?? ""}`}
-          id="conta_id"
-          rotulo="Conta na corretora (opcional)"
-          grupos={contas}
-          valorInicial={v?.conta_id ?? inicial.contaId ?? ""}
-          vazio="Não informar"
-          opcional
-          dica="Só para lembrar onde o ativo está guardado. Não muda o saldo da conta."
-        />
-      )}
+      <div className="flex flex-col gap-2">
+        {contas[0]?.opcoes.length > 0 && (
+          <SelecaoAgrupada
+            key={`conta-${v?.conta_id ?? inicial.contaId ?? ""}`}
+            id="conta_id"
+            rotulo="Conta na corretora (opcional)"
+            grupos={contas}
+            valorInicial={v?.conta_id ?? inicial.contaId ?? ""}
+            vazio="Não informar"
+            opcional
+            dica="Onde o ativo está guardado; também é a conta sugerida para receber os proventos. Comprar e vender não muda o saldo dela."
+          />
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            // Leva o que já foi digitado, para voltar com tudo preenchido e a conta nova escolhida.
+            const f = e.currentTarget.form!;
+            const campo = (n: string) => String(new FormData(f).get(n) ?? "").trim();
+            const q = new URLSearchParams({ de: "investimentos" });
+            if (inicial.id) q.set("ativo", inicial.id);
+            for (const c of ["tipo", "codigo", "nome"]) if (campo(c)) q.set(c, campo(c));
+            router.push(`/contas/nova?${q.toString()}`);
+          }}
+          className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          + Cadastrar nova conta da corretora
+        </button>
+      </div>
       <Observacao inicial={v?.observacao ?? inicial.observacao} erro={estado.erros?.observacao} />
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
