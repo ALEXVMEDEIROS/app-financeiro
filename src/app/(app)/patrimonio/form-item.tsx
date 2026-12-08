@@ -6,6 +6,7 @@ import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor, SelecaoAgrupada } from "@/components/ui/campos";
+import { TIPOS_CREDITO } from "@/lib/credito";
 import { formatarData } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { resumoDasPrestacoes, TIPOS_BEM, TIPOS_DIVIDA, validarPrestacoes, type Especie } from "@/lib/patrimonio";
@@ -20,7 +21,20 @@ export type DadosItem = {
   dataFim?: string | null;
   bemId?: string | null;
   /** Dívida em prestações (R22). */
-  prestacoes?: { valorDivida: number | null; total: number; inicial: number; valor: number; vencimento: string; contaId: string; categoriaId: string } | null;
+  prestacoes?: {
+    valorDivida: number | null;
+    total: number;
+    inicial: number;
+    valor: number;
+    vencimento: string;
+    contaId: string;
+    categoriaId: string;
+    /** Para comparar os juros com a média do Banco Central (R23). */
+    tipoCredito?: string | null;
+    dataContrato?: string | null;
+    taxaContrato?: number | null;
+    taxaContratoPeriodo?: string | null;
+  } | null;
 };
 
 /** Prévia do que será criado: quantas despesas, de quando a quando, e o saldo inicial. */
@@ -57,6 +71,78 @@ function PreviaPrestacoes({ valorDivida, total, proxima, valor, vencimento }: { 
         <strong>{formatarMoeda(x.saldo)}</strong>, que cai a cada prestação paga.
       </p>
     </div>
+  );
+}
+
+/** Campos opcionais para "Meus juros estão justos?" (R23): tipo de crédito, data e taxa do contrato. */
+function CamposJurosContrato({
+  inicial,
+  erros,
+  valores,
+}: {
+  inicial?: DadosItem["prestacoes"];
+  erros?: EstadoItem["erros"];
+  valores?: Record<string, string>;
+}) {
+  const taxaInicial = valores?.taxa_contrato ?? (inicial?.taxaContrato != null ? String(inicial.taxaContrato).replace(".", ",") : "");
+  const periodoInicial = valores?.taxa_contrato_periodo || inicial?.taxaContratoPeriodo || "mes";
+  return (
+    <fieldset className="flex flex-col gap-4 border-t border-line pt-4">
+      <legend className="sr-only">Comparar os juros com o mercado</legend>
+      <div>
+        <p className="font-semibold">Comparar os juros com o mercado <span className="font-normal text-muted">(opcional)</span></p>
+        <p className="text-sm text-muted">
+          Com o tipo de crédito, o app compara a taxa de juros desta dívida com a taxa média cobrada pelos bancos, publicada
+          pelo Banco Central, no mês do contrato.
+        </p>
+      </div>
+      <SelecaoAgrupada
+        id="tipo_credito"
+        rotulo="Tipo de crédito"
+        grupos={[{ grupo: "", opcoes: TIPOS_CREDITO.map((c) => ({ valor: c.valor, rotulo: c.rotulo })) }]}
+        valorInicial={valores?.tipo_credito ?? inicial?.tipoCredito ?? ""}
+        vazio="Não informar"
+        opcional
+        erro={erros?.tipo_credito}
+      />
+      <CampoData
+        id="data_contrato"
+        rotulo="Data do contrato (opcional)"
+        valorInicial={valores?.data_contrato ?? inicial?.dataContrato ?? ""}
+        erro={erros?.data_contrato}
+        dica="Em branco, o app estima pela data das prestações."
+      />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="taxa_contrato" className="text-sm font-semibold">
+          Taxa de juros do contrato <span className="font-normal text-muted">(opcional)</span>
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="taxa_contrato"
+            name="taxa_contrato"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="Ex.: 1,99"
+            defaultValue={taxaInicial}
+            aria-invalid={Boolean(erros?.taxa_contrato)}
+            aria-describedby="taxa_contrato-ajuda"
+            className={`min-h-11 w-32 rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${erros?.taxa_contrato ? "border-neg" : "border-line"}`}
+          />
+          <select
+            name="taxa_contrato_periodo"
+            aria-label="Período da taxa"
+            defaultValue={periodoInicial}
+            className="min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <option value="mes">% ao mês</option>
+            <option value="ano">% ao ano</option>
+          </select>
+        </div>
+        <p id="taxa_contrato-ajuda" className={`text-sm ${erros?.taxa_contrato ? "text-neg" : "text-muted"}`}>
+          {erros?.taxa_contrato ?? "Está no contrato ou no app do banco. Em branco, o app usa a taxa calculada pelas prestações."}
+        </p>
+      </div>
+    </fieldset>
   );
 }
 
@@ -170,6 +256,7 @@ function CamposPrestacoes({
         </p>
       ) : (
         <SelecaoAgrupada
+          key={`conta-${valores?.conta_id ?? ""}`}
           id="conta_id"
           rotulo="Sai da conta"
           grupos={opcoes.contas}
@@ -178,6 +265,7 @@ function CamposPrestacoes({
         />
       )}
       <SelecaoAgrupada
+        key={`categoria-${valores?.categoria_id ?? ""}`}
         id="categoria_id"
         rotulo="Categoria das prestações"
         grupos={opcoes.categorias}
@@ -186,6 +274,8 @@ function CamposPrestacoes({
         dica="Pode criar uma categoria como “Financiamento do carro” em Configurações › Plano de contas."
       />
       {!editando && <PreviaPrestacoes valorDivida={valorDivida} total={total} proxima={proxima} valor={valor} vencimento={vencimento} />}
+      {/* A chave recria os campos depois de um erro, para voltarem com o que foi digitado. */}
+      <CamposJurosContrato key={valores ? JSON.stringify(valores) : "inicio"} inicial={inicial} erros={erros} valores={valores} />
     </div>
   );
 }

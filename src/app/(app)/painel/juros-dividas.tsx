@@ -35,9 +35,14 @@ export async function JurosDasDividas({ hoje, mes }: { hoje: string; mes: string
           </>
         )}
       </p>
-      <Link href="/patrimonio" className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
-        Ver as dívidas
-      </Link>
+      <div className="flex flex-wrap gap-x-4">
+        <Link href="/patrimonio" className="text-sm font-semibold text-accent underline-offset-4 hover:underline">
+          Ver as dívidas
+        </Link>
+        <Link href="/credito-consciente" className="text-sm font-semibold text-accent underline-offset-4 hover:underline">
+          Meus juros estão justos?
+        </Link>
+      </div>
     </section>
   );
 }

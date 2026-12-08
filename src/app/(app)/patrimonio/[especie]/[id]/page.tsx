@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { QuadroJurosContrato } from "@/app/(app)/credito-consciente/quadro-juros";
+import { analisarDivida, type DividaParaAnalise } from "@/lib/credito-servidor";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { contaNaData, nomeDoTipo, type Especie } from "@/lib/patrimonio";
@@ -17,6 +19,13 @@ type Parametros = Promise<{ especie: string; id: string }>;
 type Busca = Promise<{ criadas?: string }>;
 type Prestacao = { id: string; parcela_num: number | null; data_vencimento: string; data_pagamento: string | null; valor: number; juros: number };
 type Registro = { id: string; data: string; valor: number };
+
+/** "Meus juros estão justos?" (R23): consulta o Banco Central à parte, para não atrasar a tela. */
+async function JurosDoContrato({ divida }: { divida: DividaParaAnalise }) {
+  const analise = await analisarDivida(divida);
+  if (!analise) return null;
+  return <QuadroJurosContrato analise={analise} />;
+}
 
 async function Detalhe({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
   await connection();
@@ -34,6 +43,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   let listaPrestacoes: Prestacao[] = [];
   let opcoes: OpcoesPrestacoes | undefined;
   let saldoHoje: number | null = null;
+  let paraAnalise: DividaParaAnalise | null = null;
 
   if (especie === "bem") {
     const { data } = await supabase.from("bens").select("id, nome, tipo, observacao, data_saida").eq("id", id).maybeSingle();
@@ -49,7 +59,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   } else {
     const { data } = await supabase
       .from("dividas")
-      .select("id, nome, tipo, observacao, data_quitacao, bem_id, prestacoes_total, prestacao_inicial, valor_prestacao, primeiro_vencimento, conta_id, categoria_id, valor_divida")
+      .select("id, nome, tipo, observacao, data_quitacao, bem_id, prestacoes_total, prestacao_inicial, valor_prestacao, primeiro_vencimento, conta_id, categoria_id, valor_divida, tipo_credito, data_contrato, taxa_contrato, taxa_contrato_periodo")
       .eq("id", id)
       .maybeSingle();
     if (data) {
@@ -63,7 +73,12 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
           vencimento: data.primeiro_vencimento,
           contaId: data.conta_id,
           categoriaId: data.categoria_id,
+          tipoCredito: data.tipo_credito,
+          dataContrato: data.data_contrato,
+          taxaContrato: data.taxa_contrato == null ? null : Number(data.taxa_contrato),
+          taxaContratoPeriodo: data.taxa_contrato_periodo,
         };
+        paraAnalise = data;
       }
       const [h, b, s, l, o] = await Promise.all([
         supabase.from("saldos_dividas").select("id, data, saldo").eq("divida_id", id).order("data", { ascending: false }),
@@ -206,6 +221,15 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
               </ul>
             </details>
           )}
+        </section>
+      )}
+
+      {paraAnalise && (
+        <section id="juros-do-contrato" className="flex scroll-mt-20 flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Meus juros estão justos?">
+          <h2 className="font-display text-lg font-bold">Meus juros estão justos?</h2>
+          <Suspense fallback={<p className="text-sm text-muted">Consultando a média do Banco Central…</p>}>
+            <JurosDoContrato divida={paraAnalise} />
+          </Suspense>
         </section>
       )}
 

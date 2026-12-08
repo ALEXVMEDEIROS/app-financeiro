@@ -245,6 +245,9 @@ async function Conteudo() {
         base="/patrimonio/dividas"
         vazio="Nenhuma dívida cadastrada."
       />
+      <Link href="/credito-consciente" className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
+        Crédito consciente: meus juros estão justos?
+      </Link>
     </div>
   );
 }

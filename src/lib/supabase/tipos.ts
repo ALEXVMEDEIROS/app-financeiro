@@ -262,6 +262,7 @@ export type Database = {
           categoria_id: string | null
           conta_id: string | null
           criado_em: string
+          data_contrato: string | null
           data_quitacao: string | null
           id: string
           nome: string
@@ -269,7 +270,10 @@ export type Database = {
           prestacao_inicial: number | null
           prestacoes_total: number | null
           primeiro_vencimento: string | null
+          taxa_contrato: number | null
+          taxa_contrato_periodo: string | null
           tipo: string
+          tipo_credito: string | null
           usuario_id: string
           valor_divida: number | null
           valor_prestacao: number | null
@@ -281,6 +285,7 @@ export type Database = {
           categoria_id?: string | null
           conta_id?: string | null
           criado_em?: string
+          data_contrato?: string | null
           data_quitacao?: string | null
           id?: string
           nome: string
@@ -288,7 +293,10 @@ export type Database = {
           prestacao_inicial?: number | null
           prestacoes_total?: number | null
           primeiro_vencimento?: string | null
+          taxa_contrato?: number | null
+          taxa_contrato_periodo?: string | null
           tipo: string
+          tipo_credito?: string | null
           usuario_id?: string
           valor_divida?: number | null
           valor_prestacao?: number | null
@@ -299,6 +307,7 @@ export type Database = {
           categoria_id?: string | null
           conta_id?: string | null
           criado_em?: string
+          data_contrato?: string | null
           data_quitacao?: string | null
           id?: string
           nome?: string
@@ -306,7 +315,10 @@ export type Database = {
           prestacao_inicial?: number | null
           prestacoes_total?: number | null
           primeiro_vencimento?: string | null
+          taxa_contrato?: number | null
+          taxa_contrato_periodo?: string | null
           tipo?: string
+          tipo_credito?: string | null
           usuario_id?: string
           valor_divida?: number | null
           valor_prestacao?: number | null

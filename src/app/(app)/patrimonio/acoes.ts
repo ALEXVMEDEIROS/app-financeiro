@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { validarJurosContrato, type ErrosJurosContrato } from "@/lib/credito";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { mensagemDeErro } from "@/lib/erros-banco";
 import {
@@ -18,12 +19,12 @@ import { createClient } from "@/lib/supabase/server";
 
 export type EstadoItem = {
   mensagem?: string;
-  erros?: ErrosItem & ErrosPrestacoes;
+  erros?: ErrosItem & ErrosPrestacoes & ErrosJurosContrato;
   /** O que foi digitado, para não perder os campos quando houver erro. */
   valores?: Record<string, string>;
 };
 
-const CAMPOS_PRESTACOES = ["forma", "valor_divida", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id"];
+const CAMPOS_PRESTACOES = ["forma", "valor_divida", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id", "tipo_credito", "data_contrato", "taxa_contrato", "taxa_contrato_periodo"];
 
 /** Lê e valida as prestações do formulário (R22). */
 function lerPrestacoes(formData: FormData) {
@@ -81,10 +82,19 @@ export async function salvarItem(_anterior: EstadoItem, formData: FormData): Pro
       : lerPrestacoes(formData)
     : null;
 
+  // Para comparar os juros com a média do Banco Central (R23); tudo opcional.
+  const juros = emPrestacoes
+    ? validarJurosContrato(
+        { tipo: texto(formData, "tipo_credito"), data: texto(formData, "data_contrato"), taxa: texto(formData, "taxa_contrato"), periodo: texto(formData, "taxa_contrato_periodo") },
+        hoje,
+      )
+    : null;
+
   const primeiro = id || emPrestacoes ? null : validarValor(especie, { valor: texto(formData, "valor"), data: texto(formData, "data") }, hoje);
-  const todos = { ...erros, ...(primeiro?.erros ?? {}), ...(lidas?.erros ?? {}) };
+  const todos = { ...erros, ...(primeiro?.erros ?? {}), ...(lidas?.erros ?? {}), ...(juros?.erros ?? {}) };
   if (!item || Object.keys(todos).length > 0) return { erros: todos, valores };
   const p = lidas?.prestacoes;
+  const j = juros?.dados;
 
   const bemLigado = texto(formData, "bem_id") || null;
   const camposDivida = {
@@ -106,6 +116,9 @@ export async function salvarItem(_anterior: EstadoItem, formData: FormData): Pro
             conta_id: p.contaId,
             categoria_id: p.categoriaId,
           }
+      : {}),
+    ...(p && j
+      ? { tipo_credito: j.tipoCredito, data_contrato: j.dataContrato, taxa_contrato: j.taxaContrato, taxa_contrato_periodo: j.taxaContratoPeriodo }
       : {}),
   };
   const { data, error } =
