@@ -121,6 +121,8 @@ for (const t of ORDEM.filter((t) => tabelas.includes(t))) {
       [t],
     )
   ).rows
+    // Só as colunas que existem na cópia: coluna mais nova que ela fica com o valor padrão.
+    .filter((r) => linhas.length === 0 || linhas.some((l) => Object.hasOwn(l, r.column_name)))
     .map((r) => `"${r.column_name}"`)
     .join(", ");
   try {
