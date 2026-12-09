@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Ajuda } from "@/components/ui/ajuda";
+import { BalaoComposicao } from "@/components/balao-composicao";
 import { Valor } from "@/components/ui/valor";
+import { carregarComposicao } from "@/lib/composicao-patrimonio";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { comRendaFixa, serieDoPatrimonio } from "@/lib/patrimonio";
 import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
@@ -21,6 +23,7 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
   // Renda fixa (R14): calculada no app pelos índices do Banco Central.
   const rendaFixa = await carregarRendaFixa(supabase, bruta.map((m) => m.data), hoje);
   const [anterior, atual] = comRendaFixa(bruta, rendaFixa.total);
+  const itens = await carregarComposicao(supabase, hoje, rendaFixa);
   const semCadastro = (bens ?? 0) + (dividas ?? 0) === 0;
   const mudou = Math.round((atual.liquido - anterior.liquido) * 100) / 100;
 
@@ -35,13 +38,16 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
       </h2>
       <Valor valor={atual.liquido} className="font-display text-3xl" />
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums text-muted">
-        <span>Bens <strong className="text-fg">{formatarMoeda(atual.bens)}</strong></span>
-        <span>Contas <strong className="text-fg">{formatarMoeda(atual.contas)}</strong></span>
+        <span>Bens <BalaoComposicao titulo="Bens" total={atual.bens} itens={itens.bens} className="font-bold text-fg" /></span>
+        <span>Contas <BalaoComposicao titulo="Contas" total={atual.contas} itens={itens.contas} className="font-bold text-fg" /></span>
         {atual.investimentos !== 0 && (
-          <span>Investimentos <strong className="text-fg">{formatarMoeda(atual.investimentos)}</strong></span>
+          <span>
+            Investimentos{" "}
+            <BalaoComposicao titulo="Investimentos" total={atual.investimentos} itens={itens.investimentos} className="font-bold text-fg" />
+          </span>
         )}
         <span>
-          Dívidas <strong className="whitespace-nowrap text-neg">{atual.dividas > 0 ? "− " : ""}{formatarMoeda(atual.dividas)}</strong>
+          Dívidas <BalaoComposicao titulo="Dívidas" total={atual.dividas} itens={itens.dividas} negativo className="font-bold text-neg" />
         </span>
       </p>
       {!semCadastro && mudou !== 0 && (

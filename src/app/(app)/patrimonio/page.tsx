@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
+import { BalaoComposicao } from "@/components/balao-composicao";
 import { Valor } from "@/components/ui/valor";
+import { carregarComposicao } from "@/lib/composicao-patrimonio";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from "@/lib/investimentos";
@@ -151,6 +153,7 @@ async function Conteudo() {
   const serie = comRendaFixa(bruta, rendaFixa.total);
   const titulos = rendaFixa.titulos.filter((t) => (t.situacao.get(hoje)?.valor ?? 0) > 0);
   const agora = serie[serie.length - 1];
+  const itens = await carregarComposicao(supabase, hoje, rendaFixa);
   const nomeDoBem = new Map((bensR.data ?? []).map((b) => [b.id, b.nome]));
 
   const bens: Linha[] = (bensR.data ?? []).map((b) => {
@@ -208,23 +211,27 @@ async function Conteudo() {
         <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-4 sm:gap-2">
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Bens</dt>
-            <dd className="font-semibold">{formatarMoeda(agora.bens)}</dd>
+            <dd className="font-semibold"><BalaoComposicao titulo="Bens" total={agora.bens} itens={itens.bens} /></dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">
               <Link href="/contas" className="underline-offset-4 hover:underline">Contas</Link>
             </dt>
-            <dd className="font-semibold">{formatarMoeda(agora.contas)}</dd>
+            <dd className="font-semibold"><BalaoComposicao titulo="Contas" total={agora.contas} itens={itens.contas} /></dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">
               <Link href="/patrimonio/investimentos" className="underline-offset-4 hover:underline">Investimentos</Link>
             </dt>
-            <dd className="font-semibold">{formatarMoeda(agora.investimentos)}</dd>
+            <dd className="font-semibold">
+              <BalaoComposicao titulo="Investimentos" total={agora.investimentos} itens={itens.investimentos} />
+            </dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Dívidas</dt>
-            <dd className="whitespace-nowrap font-semibold text-neg">{agora.dividas > 0 ? "− " : ""}{formatarMoeda(agora.dividas)}</dd>
+            <dd className="whitespace-nowrap font-semibold text-neg">
+              <BalaoComposicao titulo="Dívidas" total={agora.dividas} itens={itens.dividas} negativo />
+            </dd>
           </div>
         </dl>
       </section>
