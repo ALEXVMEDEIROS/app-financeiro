@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type EstadoRendaFixa = {
   mensagem?: string;
-  erros?: ErrosTitulo & ErrosMovimento;
+  erros?: ErrosTitulo & ErrosMovimento & { conta_id?: string };
   valores?: Record<string, string>;
 };
 
@@ -31,8 +31,11 @@ export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormDat
     vencimento: valores.vencimento,
     observacao: valores.observacao,
   });
-  if (!titulo) return { erros, valores };
-  const campos = { ...titulo, conta_id: valores.conta_id || null };
+  // Toda aplicação fica numa instituição (banco ou corretora), cadastrada como conta.
+  const todos: EstadoRendaFixa["erros"] = { ...erros };
+  if (!valores.conta_id) todos.conta_id = "Escolha o banco ou a corretora onde a aplicação está (ou cadastre uma conta nova).";
+  if (!titulo || Object.keys(todos).length) return { erros: todos, valores };
+  const campos = { ...titulo, conta_id: valores.conta_id };
   const supabase = await createClient();
   const { data, error } = await (id
     ? supabase.from("titulos_renda_fixa").update(campos).eq("id", id).select("id").single()

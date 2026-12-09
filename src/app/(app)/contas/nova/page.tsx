@@ -7,7 +7,17 @@ import { instituicoesDoUsuario } from "../instituicoes";
 
 export const metadata: Metadata = { title: "Nova conta · Sobra Vida", robots: { index: false } };
 
-type Parametros = Promise<{ de?: string; tipo?: string; codigo?: string; nome?: string; ativo?: string }>;
+type Parametros = Promise<{
+  de?: string;
+  tipo?: string;
+  codigo?: string;
+  nome?: string;
+  ativo?: string;
+  indexador?: string;
+  taxa?: string;
+  vencimento?: string;
+  titulo?: string;
+}>;
 
 async function Formulario({ searchParams }: { searchParams: Parametros }) {
   await connection();
@@ -30,6 +40,29 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
           hoje={hojeEmSaoPaulo()}
           instituicoes={instituicoes}
           volta="investimentos"
+          voltaDados={dados.toString()}
+        />
+      </>
+    );
+  }
+  if (busca.de === "renda-fixa") {
+    // Vindo do cadastro de um título de renda fixa (R14): depois de salvar, volta ao título.
+    const dados = new URLSearchParams();
+    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "titulo"] as const) {
+      const v = (busca[c] ?? "").slice(0, 120);
+      if (v) dados.set(c, v);
+    }
+    return (
+      <>
+        <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
+          Conta do banco ou da corretora onde a aplicação está: depois de salvar, você volta ao cadastro da renda fixa com
+          esta conta já escolhida.
+        </p>
+        <FormConta
+          inicial={{ saldo: 0 }}
+          hoje={hojeEmSaoPaulo()}
+          instituicoes={instituicoes}
+          volta="renda-fixa"
           voltaDados={dados.toString()}
         />
       </>

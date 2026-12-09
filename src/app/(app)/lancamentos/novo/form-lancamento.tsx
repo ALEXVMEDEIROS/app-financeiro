@@ -10,6 +10,7 @@ import { dataValida, formatarData } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { dividirParcelas } from "@/lib/parcelas";
 import { criarLancamento, editarLancamento, type EstadoLancamento } from "../acoes";
+import { Radio } from "@/components/ui/radio";
 
 export type Opcao = { id: string; rotulo: string };
 export type CategoriaOpcao = { id: string; nome: string; grupo: string; natureza: "receita" | "despesa"; ordem: number };
@@ -154,8 +155,7 @@ export function FormLancamento({
               tipo === t.valor ? t.cor : "text-muted"
             }`}
           >
-            <input
-              type="radio"
+            <Radio
               name="tipo"
               value={t.valor}
               checked={tipo === t.valor}
@@ -433,8 +433,7 @@ export function FormLancamento({
             { valor: "todas", rotulo: "Todas as parcelas" },
           ].map((o) => (
             <label key={o.valor} className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input
-                type="radio"
+              <Radio
                 name="alcance"
                 value={o.valor}
                 checked={alcance === o.valor}

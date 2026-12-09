@@ -7,24 +7,50 @@ import { FormTitulo } from "../formularios";
 
 export const metadata: Metadata = { title: "Nova renda fixa · Sobra Vida", robots: { index: false } };
 
-async function Formulario() {
+// Pode voltar do cadastro de conta (+ Cadastrar nova conta) com o que já tinha sido digitado.
+type Busca = Promise<{ conta?: string; tipo?: string; nome?: string; indexador?: string; taxa?: string; vencimento?: string }>;
+
+async function Formulario({ searchParams }: { searchParams: Busca }) {
   await connection();
   const supabase = await createClient();
+  const b = await searchParams;
+  const curto = (v?: string) => (v ?? "").slice(0, 120);
   const contas = await carregarContas(supabase);
-  return <FormTitulo contas={contas} />;
+  const conta = contas[0]?.opcoes.some((o) => o.valor === b.conta) ? b.conta : undefined;
+  return (
+    <>
+      {conta && (
+        <p className="rounded-lg bg-pos/10 px-3 py-2 text-sm font-semibold text-pos" role="status">
+          Conta cadastrada e já escolhida abaixo. Confira os dados da aplicação e salve.
+        </p>
+      )}
+      <FormTitulo
+        key={conta ?? ""}
+        inicial={{
+          tipo: curto(b.tipo) || undefined,
+          nome: curto(b.nome) || undefined,
+          indexador: curto(b.indexador) || undefined,
+          taxa: curto(b.taxa) || undefined,
+          vencimento: /^\d{4}-\d{2}-\d{2}$/.test(b.vencimento ?? "") ? b.vencimento : undefined,
+          contaId: conta,
+        }}
+        contas={contas}
+      />
+    </>
+  );
 }
 
-export default function PaginaNovaRendaFixa() {
+export default function PaginaNovaRendaFixa({ searchParams }: { searchParams: Busca }) {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <h1 className="font-display text-3xl font-extrabold tracking-tight">Nova renda fixa</h1>
       <p className="text-sm text-muted">
-        CDB, LCI, LCA, Tesouro Direto, debêntures e outros títulos. Cadastre como o título rende e depois registre a
-        aplicação (ou o saldo de hoje, se você já tem o título). O app calcula o valor sozinho pelo CDI, pela Selic,
-        pelo IPCA ou pela taxa prefixada.
+        CDB, LCI, LCA, Tesouro Direto, debêntures e outros títulos. Cadastre onde está e como o título rende; depois
+        registre a aplicação (ou o saldo de hoje, se você já tem o título). O app calcula o valor sozinho pelo CDI, pela
+        Selic, pelo IPCA ou pela taxa prefixada.
       </p>
       <Suspense fallback={<p className="text-muted">Carregando…</p>}>
-        <Formulario />
+        <Formulario searchParams={searchParams} />
       </Suspense>
     </div>
   );

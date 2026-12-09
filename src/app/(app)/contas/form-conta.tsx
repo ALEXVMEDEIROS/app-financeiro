@@ -41,7 +41,7 @@ export function FormConta({
   hoje: string;
   instituicoes?: string[];
   /** "boas-vindas": volta ao roteiro de primeiros passos; "investimentos": volta ao ativo (R14). */
-  volta?: "boas-vindas" | "investimentos";
+  volta?: "boas-vindas" | "investimentos" | "renda-fixa";
   /** Com volta "investimentos": o que já foi digitado no ativo (tipo, código, nome, id). */
   voltaDados?: string;
 }) {
@@ -159,6 +159,8 @@ export function FormConta({
         dica={
           volta === "investimentos"
             ? "Só o dinheiro parado na corretora (sem aplicar). As ações e fundos entram pela carteira, não aqui; senão contariam duas vezes."
+            : volta === "renda-fixa"
+            ? "Só o dinheiro parado na conta (sem aplicar). A aplicação entra pela renda fixa, não aqui; senão contaria duas vezes."
             : "Se a conta estiver no negativo, digite o sinal de menos: -150,00."
         }
         ajuda={

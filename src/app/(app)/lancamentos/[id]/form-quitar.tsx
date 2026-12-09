@@ -9,6 +9,7 @@ import { formatarMoeda, formatarNumero, lerValor } from "@/lib/dinheiro";
 import { diasDeAtraso, jurosAoMes, valorDoPercentual } from "@/lib/encargos";
 import { valorEfetivo } from "@/lib/parcelas";
 import { quitarLancamento, type EstadoQuitar } from "../quitar";
+import { Radio } from "@/components/ui/radio";
 
 type Modo = "reais" | "percentual";
 type Entrada = { modo: Modo; texto: string };
@@ -90,8 +91,7 @@ function CampoEncargo({
                 modo === m ? "bg-fg text-bg" : "text-muted"
               }`}
             >
-              <input
-                type="radio"
+              <Radio
                 name={`${id}-modo`}
                 value={m}
                 checked={modo === m}

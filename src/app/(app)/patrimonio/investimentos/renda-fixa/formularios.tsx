@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
@@ -9,6 +10,7 @@ import { CampoData, CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/co
 import { lerValor } from "@/lib/dinheiro";
 import { INDEXADORES, TIPOS_RENDA_FIXA, type TipoMovimento } from "@/lib/renda-fixa";
 import { excluirTitulo, salvarMovimento, salvarTitulo, type EstadoRendaFixa } from "./acoes";
+import { Radio } from "@/components/ui/radio";
 
 const estiloCampo = (erro?: string) =>
   `min-h-11 w-full rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -60,9 +62,11 @@ export type DadosTitulo = {
 /** Cadastro e edição do título (tipo, nome, como rende, vencimento, conta). */
 export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; contas: GrupoDeOpcoes[] }) {
   const [estado, acao, salvando] = useActionState(salvarTitulo, {} as EstadoRendaFixa);
+  const router = useRouter();
   const v = estado.valores;
   const e = estado.erros;
   const editando = Boolean(inicial.id);
+  const temContas = contas[0]?.opcoes.length > 0;
   const [indexador, setIndexador] = useState(v?.indexador || inicial.indexador || "cdi");
   const taxa = ROTULO_TAXA[indexador] ?? ROTULO_TAXA.cdi;
   return (
@@ -85,6 +89,41 @@ export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; co
         erro={e?.nome}
         dica='Do jeito que você reconhece, como "CDB Banco X 2028" ou "Tesouro IPCA+ 2035".'
       />
+      <div className="flex flex-col gap-2">
+        {temContas ? (
+          <SelecaoAgrupada
+            key={`conta-${v?.conta_id ?? inicial.contaId ?? ""}`}
+            id="conta_id"
+            rotulo="Banco ou corretora"
+            grupos={contas}
+            valorInicial={v?.conta_id ?? inicial.contaId ?? ""}
+            erro={e?.conta_id}
+            dica="A instituição onde a aplicação está. Aplicar e resgatar aqui não muda o saldo da conta."
+          />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-semibold">Banco ou corretora</p>
+            <p className={`text-sm ${e?.conta_id ? "text-neg" : "text-muted"}`}>
+              {e?.conta_id ?? "Você ainda não tem contas cadastradas. Cadastre a do banco ou da corretora onde a aplicação está."}
+            </p>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={(x) => {
+            // Leva o que já foi digitado, para voltar com tudo preenchido e a conta nova escolhida.
+            const f = x.currentTarget.form!;
+            const campo = (n: string) => String(new FormData(f).get(n) ?? "").trim();
+            const q = new URLSearchParams({ de: "renda-fixa" });
+            if (inicial.id) q.set("titulo", inicial.id);
+            for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento"]) if (campo(c)) q.set(c, campo(c));
+            router.push(`/contas/nova?${q.toString()}`);
+          }}
+          className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          + Cadastrar nova conta (banco ou corretora)
+        </button>
+      </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
           Como rende
@@ -97,7 +136,7 @@ export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; co
         <div className="flex flex-wrap gap-2">
           {INDEXADORES.map((i) => (
             <label key={i.valor} className={opcao(indexador === i.valor)}>
-              <input type="radio" name="indexador" value={i.valor} checked={indexador === i.valor} onChange={() => setIndexador(i.valor)} />
+              <Radio name="indexador" value={i.valor} checked={indexador === i.valor} onChange={() => setIndexador(i.valor)} />
               {i.rotulo}
             </label>
           ))}
@@ -134,18 +173,6 @@ export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; co
         erro={e?.vencimento}
         dica="Depois do vencimento, o valor para de render. Deixe em branco se não tiver (liquidez diária sem prazo)."
       />
-      {contas[0]?.opcoes.length > 0 && (
-        <SelecaoAgrupada
-          key={`conta-${v?.conta_id ?? inicial.contaId ?? ""}`}
-          id="conta_id"
-          rotulo="Banco ou corretora (opcional)"
-          grupos={contas}
-          valorInicial={v?.conta_id ?? inicial.contaId ?? ""}
-          vazio="Não informar"
-          opcional
-          dica="Onde o título está guardado. Aplicar e resgatar aqui não muda o saldo da conta."
-        />
-      )}
       <Observacao id="titulo_observacao" inicial={v?.observacao ?? inicial.observacao} erro={e?.observacao} />
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
@@ -203,7 +230,7 @@ export function FormMovimento({
         <legend className="mb-1.5 text-sm font-semibold">O que aconteceu</legend>
         {opcoes.map(([valor, rotulo]) => (
           <label key={valor} className={opcao(tipo === valor)}>
-            <input type="radio" name="tipo" value={valor} checked={tipo === valor} onChange={() => setTipo(valor)} />
+            <Radio name="tipo" value={valor} checked={tipo === valor} onChange={() => setTipo(valor)} />
             {rotulo}
           </label>
         ))}

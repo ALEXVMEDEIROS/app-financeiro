@@ -5,6 +5,7 @@ import { Botao } from "@/components/ui/botao";
 import { CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/components/ui/campos";
 import { formatarNumero } from "@/lib/dinheiro";
 import { salvarLimite, type EstadoLimite } from "./acoes";
+import { Radio } from "@/components/ui/radio";
 
 export type LimiteInicial = { categoria: string; tipo: "valor" | "percentual"; valor: number };
 
@@ -68,8 +69,7 @@ export function FormLimite({
               tipo === o.valor ? "border-accent" : "border-line"
             }`}
           >
-            <input
-              type="radio"
+            <Radio
               name="tipo"
               value={o.valor}
               checked={tipo === o.valor}

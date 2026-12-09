@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { AvisoErro } from "@/components/campo";
 import { Botao } from "@/components/ui/botao";
 import { excluirLancamento, type EstadoExcluirLancamento } from "../acoes";
+import { Radio } from "@/components/ui/radio";
 
 export type ResumoParcelas = {
   numero: number;
@@ -64,8 +65,7 @@ export function ExcluirLancamento({
             ] as const
           ).map((o) => (
             <label key={o.valor} className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input
-                type="radio"
+              <Radio
                 name="alcance"
                 value={o.valor}
                 checked={alcance === o.valor}

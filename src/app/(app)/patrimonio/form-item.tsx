@@ -12,6 +12,7 @@ import { formatarMoeda, lerValor } from "@/lib/dinheiro";
 import { resumoDasPrestacoes, TIPOS_BEM, TIPOS_DIVIDA, validarPrestacoes, type Especie } from "@/lib/patrimonio";
 import { excluirItem, registrarValor, salvarItem, type EstadoItem } from "./acoes";
 import type { OpcoesPrestacoes } from "./opcoes-prestacoes";
+import { Radio } from "@/components/ui/radio";
 
 export type DadosItem = {
   id?: string;
@@ -361,7 +362,7 @@ export function FormItem({
             ] as const
           ).map(([valor, rotulo, dica]) => (
             <label key={valor} className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${forma === valor ? "border-accent bg-accent/5" : "border-line"}`}>
-              <input type="radio" name="forma" value={valor} checked={forma === valor} onChange={() => setForma(valor)} className="mt-1" />
+              <Radio name="forma" value={valor} checked={forma === valor} onChange={() => setForma(valor)} className="mt-1" />
               <span>
                 <span className="font-semibold">{rotulo}</span>
                 <span className="block text-sm text-muted">{dica}</span>

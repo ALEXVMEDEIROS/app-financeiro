@@ -107,6 +107,21 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
         : `/patrimonio/investimentos/novo?${volta.toString()}`,
     );
   }
+  // Vindo do cadastro de um título de renda fixa (R14): volta para ele com a conta nova escolhida.
+  if (!id && formData.get("volta") === "renda-fixa" && salva) {
+    const de = new URLSearchParams(String(formData.get("volta_dados") ?? ""));
+    const titulo = de.get("titulo") ?? "";
+    const volta = new URLSearchParams({ conta: salva.id });
+    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento"]) {
+      const v = (de.get(c) ?? "").slice(0, 120);
+      if (v) volta.set(c, v);
+    }
+    redirect(
+      /^[0-9a-f-]{36}$/.test(titulo)
+        ? `/patrimonio/investimentos/renda-fixa/${titulo}?conta=${salva.id}`
+        : `/patrimonio/investimentos/renda-fixa/nova?${volta.toString()}`,
+    );
+  }
   redirect(id ? `/contas/${id}` : "/contas");
 }
 

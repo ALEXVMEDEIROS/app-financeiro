@@ -7,6 +7,7 @@ import { anualDeMensal, formatarTaxa, formatarVezes, lerTaxa, LIMITE_ALERTA, men
 import { formatarData, nomeDoMes, somarMeses } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { avaliarBolso, LIMITE_RENDA, simular, type Orcamento, type Sistema } from "@/lib/simulador";
+import { Radio } from "@/components/ui/radio";
 
 // "Cabe no meu bolso?" (R15): tudo é calculado no navegador, a cada mudança.
 // A renda e a sobra médias e as taxas do Banco Central vêm prontas do servidor.
@@ -121,7 +122,7 @@ export function SimuladorBolso({ hoje, orcamento, medias }: { hoje: string; orca
                 ] as const
               ).map(([v, rotulo]) => (
                 <label key={v} className={`flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${sistema === v ? "border-accent bg-accent/5" : "border-line"}`}>
-                  <input type="radio" name="sistema" value={v} checked={sistema === v} onChange={() => setSistema(v)} />
+                  <Radio name="sistema" value={v} checked={sistema === v} onChange={() => setSistema(v)} />
                   {rotulo}
                 </label>
               ))}

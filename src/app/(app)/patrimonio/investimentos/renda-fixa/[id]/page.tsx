@@ -24,7 +24,7 @@ import { ExcluirTitulo, FormMovimento, FormTitulo } from "../formularios";
 export const metadata: Metadata = { title: "Renda fixa · Sobra Vida", robots: { index: false } };
 
 type Parametros = Promise<{ id: string }>;
-type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string }>;
+type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string; conta?: string }>;
 
 const AVISOS: Record<string, string> = {
   saldo_inicial: "Saldo inicial registrado. Daqui em diante, o app calcula o rendimento.",
@@ -64,7 +64,9 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const s = situacaoNaData(titulo, movimentos, indices, hoje);
   const historico = ordenarMovimentos(movimentos).reverse();
   const vencido = Boolean(titulo.vencimento && titulo.vencimento <= hoje);
-  const aviso = busca.erro ? null : busca.novo ? "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
+  // Voltou do cadastro de conta: a conta nova já vem escolhida em "Editar título".
+  const contaNova = contas[0]?.opcoes.some((o) => o.valor === busca.conta) ? busca.conta : undefined;
+  const aviso = contaNova ? "Conta cadastrada. Ela já está escolhida em \"Editar título\": salve para ligar ao título." : busca.erro ? null : busca.novo ? "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -184,10 +186,14 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         )}
       </section>
 
-      <details className="rounded-xl border border-line p-4">
+      <details className="rounded-xl border border-line p-4" open={Boolean(contaNova) || !titulo.conta_id}>
         <summary className="cursor-pointer font-semibold">Editar título</summary>
+        {!titulo.conta_id && !contaNova && (
+          <p className="mt-2 text-sm text-muted">Informe o banco ou a corretora onde a aplicação está.</p>
+        )}
         <div className="mt-3 flex flex-col gap-4">
           <FormTitulo
+            key={contaNova ?? ""}
             inicial={{
               id: titulo.id,
               tipo: titulo.tipo,
@@ -195,7 +201,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
               indexador: titulo.indexador,
               taxa: String(Number(titulo.taxa)).replace(".", ","),
               vencimento: titulo.vencimento,
-              contaId: titulo.conta_id,
+              contaId: contaNova ?? titulo.conta_id,
               observacao: titulo.observacao,
             }}
             contas={contas}

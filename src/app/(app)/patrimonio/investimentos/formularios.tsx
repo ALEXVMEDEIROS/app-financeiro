@@ -10,6 +10,7 @@ import { CampoData, CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/co
 import { formatarMoeda, lerValor } from "@/lib/dinheiro";
 import { formatarDecimal, lerDecimal, TIPOS_ATIVO, TIPOS_PROVENTO } from "@/lib/investimentos";
 import { excluirAtivo, salvarAtivo, salvarCotacao, salvarOperacao, type EstadoInvestimento } from "./acoes";
+import { Radio } from "@/components/ui/radio";
 
 const estiloCampo = (erro?: string) =>
   `min-h-11 w-full rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -218,7 +219,7 @@ export function FormOperacao({
             key={valor}
             className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 font-semibold ${tipo === valor ? "border-accent bg-accent/5" : "border-line"}`}
           >
-            <input type="radio" name="tipo" value={valor} checked={tipo === valor} onChange={() => setTipo(valor)} />
+            <Radio name="tipo" value={valor} checked={tipo === valor} onChange={() => setTipo(valor)} />
             {rotulo}
           </label>
         ))}
