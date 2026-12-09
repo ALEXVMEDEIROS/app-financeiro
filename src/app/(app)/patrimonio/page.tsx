@@ -265,10 +265,13 @@ async function Conteudo() {
               prefixada. Tudo entra no patrimônio.
             </Ajuda>
           </h2>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="whitespace-nowrap font-semibold tabular-nums">{formatarMoeda(agora.investimentos)}</span>
             <Link href="/patrimonio/investimentos/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
-              + Novo ativo
+              + Ação, FII ou ETF
+            </Link>
+            <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Nova renda fixa
             </Link>
             <Link href="/patrimonio/investimentos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               Ver carteira
