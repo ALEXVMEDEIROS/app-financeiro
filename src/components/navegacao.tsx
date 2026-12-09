@@ -39,6 +39,12 @@ const ITENS: Item[] = [
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle {...traco} cx="12" cy="12" r="9" /><path {...traco} d="M15 9l-6 6" /><circle {...traco} cx="9.5" cy="9.5" r="1" /><circle {...traco} cx="14.5" cy="14.5" r="1" /></svg>,
   },
   {
+    // Pensando no futuro (R18): quanto preciso para viver de renda.
+    href: "/futuro",
+    rotulo: "Futuro",
+    icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M4 18l5-5 4 3 7-8M15 8h5v5" /></svg>,
+  },
+  {
     href: "/relatorios",
     rotulo: "Relatórios",
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
@@ -145,9 +151,12 @@ export function BotaoNovoCabecalho() {
   return (
     <Link
       href="/lancamentos/novo"
+      aria-label="Novo lançamento"
+      title="Novo lançamento"
       className="hidden min-h-10 items-center whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-semibold text-bg lg:inline-flex"
     >
-      + Novo lançamento
+      {/* Curto para caber o item Futuro no cabeçalho (o cabeçalho tem no máximo 1024 px). */}
+      + Lançar
     </Link>
   );
 }

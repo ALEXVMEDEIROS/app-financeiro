@@ -370,6 +370,9 @@ async function Conteudo() {
       <Link href="/credito-consciente" className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
         Crédito consciente: meus juros estão justos?
       </Link>
+      <Link href="/futuro" className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
+        Pensando no futuro: quanto preciso para viver de renda?
+      </Link>
     </div>
   );
 }
