@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type EstadoRendaFixa = {
   mensagem?: string;
-  erros?: ErrosTitulo & ErrosMovimento & { conta_id?: string };
+  erros?: ErrosTitulo & ErrosMovimento & { conta_id?: string; saldo_valor?: string; saldo_data?: string; saldo_investido?: string };
   valores?: Record<string, string>;
 };
 
@@ -21,7 +21,10 @@ const BASE = "/patrimonio/investimentos/renda-fixa";
 export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormData): Promise<EstadoRendaFixa> {
   const id = texto(formData, "id");
   const valores = Object.fromEntries(
-    ["tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "observacao"].map((c) => [c, texto(formData, c)]),
+    ["tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "observacao", "saldo_valor", "saldo_data", "saldo_investido"].map((c) => [
+      c,
+      texto(formData, c),
+    ]),
   );
   const { erros, titulo } = validarTitulo({
     tipo: valores.tipo,
@@ -34,6 +37,25 @@ export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormDat
   // Toda aplicação fica numa instituição (banco ou corretora), cadastrada como conta.
   const todos: EstadoRendaFixa["erros"] = { ...erros };
   if (!valores.conta_id) todos.conta_id = "Escolha o banco ou a corretora onde a aplicação está (ou cadastre uma conta nova).";
+  // Título que a pessoa já tem: o valor de hoje entra junto, como saldo inicial.
+  let saldo: ReturnType<typeof validarMovimento>["movimento"];
+  if (!id && valores.saldo_valor.trim()) {
+    const r = validarMovimento(
+      {
+        tipo: "saldo_inicial",
+        data: valores.saldo_data,
+        valor: valores.saldo_valor,
+        investido: valores.saldo_investido,
+        resgateTotal: false,
+        observacao: "",
+      },
+      hojeEmSaoPaulo(),
+    );
+    if (r.erros.valor) todos.saldo_valor = r.erros.valor;
+    if (r.erros.data) todos.saldo_data = r.erros.data;
+    if (r.erros.investido) todos.saldo_investido = r.erros.investido;
+    saldo = r.movimento;
+  }
   if (!titulo || Object.keys(todos).length) return { erros: todos, valores };
   const campos = { ...titulo, conta_id: valores.conta_id };
   const supabase = await createClient();
@@ -41,7 +63,22 @@ export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormDat
     ? supabase.from("titulos_renda_fixa").update(campos).eq("id", id).select("id").single()
     : supabase.from("titulos_renda_fixa").insert(campos).select("id").single());
   if (error || !data) return { mensagem: mensagemDeErro(error), valores };
-  redirect(`${BASE}/${data.id}${id ? "?salvo=titulo" : "?novo=1"}`);
+  if (saldo) {
+    const { error: erroSaldo } = await supabase.from("movimentos_renda_fixa").insert({
+      titulo_id: data.id,
+      tipo: "saldo_inicial",
+      data: saldo.data,
+      valor: saldo.valor,
+      investido: saldo.investido,
+      resgate_total: false,
+    });
+    if (erroSaldo) {
+      // Sem o saldo, o título ficaria zerado: desfaz para a pessoa tentar de novo.
+      await supabase.from("titulos_renda_fixa").delete().eq("id", data.id);
+      return { mensagem: mensagemDeErro(erroSaldo), valores };
+    }
+  }
+  redirect(`${BASE}/${data.id}${id ? "?salvo=titulo" : saldo ? "?salvo=saldo_inicial" : "?novo=1"}`);
 }
 
 /** Exclui o título com todos os movimentos. */

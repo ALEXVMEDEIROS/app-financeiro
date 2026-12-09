@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { dataValida, hojeEmSaoPaulo } from "@/lib/datas";
+import { lerValor } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
 import { carregarContas } from "../../dados";
 import { FormTitulo } from "../formularios";
@@ -8,7 +10,17 @@ import { FormTitulo } from "../formularios";
 export const metadata: Metadata = { title: "Nova renda fixa · Sobra Vida", robots: { index: false } };
 
 // Pode voltar do cadastro de conta (+ Cadastrar nova conta) com o que já tinha sido digitado.
-type Busca = Promise<{ conta?: string; tipo?: string; nome?: string; indexador?: string; taxa?: string; vencimento?: string }>;
+type Busca = Promise<{
+  conta?: string;
+  tipo?: string;
+  nome?: string;
+  indexador?: string;
+  taxa?: string;
+  vencimento?: string;
+  aplicado?: string;
+  data?: string;
+  investido?: string;
+}>;
 
 async function Formulario({ searchParams }: { searchParams: Busca }) {
   await connection();
@@ -21,7 +33,8 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
     <>
       {conta && (
         <p className="rounded-lg bg-pos/10 px-3 py-2 text-sm font-semibold text-pos" role="status">
-          Conta cadastrada e já escolhida abaixo. Confira os dados da aplicação e salve.
+          Conta cadastrada e já escolhida abaixo.{" "}
+          {lerValor(b.aplicado ?? "") ? "O valor aplicado está em \"Já tenho este título\". " : ""}Confira os dados e salve.
         </p>
       )}
       <FormTitulo
@@ -33,8 +46,12 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
           taxa: curto(b.taxa) || undefined,
           vencimento: /^\d{4}-\d{2}-\d{2}$/.test(b.vencimento ?? "") ? b.vencimento : undefined,
           contaId: conta,
+          saldoValor: lerValor(b.aplicado ?? "") ?? undefined,
+          saldoData: dataValida(b.data ?? "") ? b.data : undefined,
+          saldoInvestido: lerValor(b.investido ?? "") ?? undefined,
         }}
         contas={contas}
+        hoje={hojeEmSaoPaulo()}
       />
     </>
   );

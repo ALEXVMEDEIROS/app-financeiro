@@ -53,6 +53,11 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   const saldo = textoSaldo === "" ? 0 : lerValor(textoSaldo);
   if (saldo === null) erros.saldo = "Informe um valor como 1.234,56 (use - na frente se estiver negativo).";
   else if (Math.abs(saldo) > VALOR_MAXIMO) erros.saldo = TEXTO_VALOR_MAXIMO;
+  // Vindo da renda fixa (R14): o valor digitado é o que já está aplicado no título,
+  // não dinheiro parado na conta. Ele vai para o título como saldo inicial e a conta
+  // nasce com saldo zero (senão o mesmo dinheiro contaria duas vezes).
+  const paraRendaFixa = !id && formData.get("volta") === "renda-fixa";
+  if (paraRendaFixa && saldo !== null && saldo < 0) erros.saldo = "O valor aplicado não pode ser negativo.";
   if (!dataValida(data)) erros.data = "Escolha uma data válida.";
   if (proposito.length > 60) erros.proposito = "Use no máximo 60 caracteres.";
   const meta = textoMeta === "" ? null : lerValor(textoMeta);
@@ -68,7 +73,7 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     numero_conta: numeroConta || null,
     nome,
     tipo: tipo as TipoConta,
-    saldo_inicial: saldo as number,
+    saldo_inicial: paraRendaFixa ? 0 : (saldo as number),
     data_saldo_inicial: data,
     proposito: proposito || null,
     meta,
@@ -108,17 +113,23 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     );
   }
   // Vindo do cadastro de um título de renda fixa (R14): volta para ele com a conta nova escolhida.
-  if (!id && formData.get("volta") === "renda-fixa" && salva) {
+  if (paraRendaFixa && salva) {
     const de = new URLSearchParams(String(formData.get("volta_dados") ?? ""));
     const titulo = de.get("titulo") ?? "";
     const volta = new URLSearchParams({ conta: salva.id });
-    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento"]) {
+    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "investido"]) {
       const v = (de.get(c) ?? "").slice(0, 120);
       if (v) volta.set(c, v);
     }
+    // O valor aplicado volta para o título, com a data, para virar o saldo inicial dele.
+    if (saldo) {
+      volta.set("aplicado", String(saldo).replace(".", ","));
+      volta.set("data", data);
+    }
+    if (/^[0-9a-f-]{36}$/.test(titulo)) volta.delete("tipo");
     redirect(
       /^[0-9a-f-]{36}$/.test(titulo)
-        ? `/patrimonio/investimentos/renda-fixa/${titulo}?conta=${salva.id}`
+        ? `/patrimonio/investimentos/renda-fixa/${titulo}?${volta.toString()}`
         : `/patrimonio/investimentos/renda-fixa/nova?${volta.toString()}`,
     );
   }

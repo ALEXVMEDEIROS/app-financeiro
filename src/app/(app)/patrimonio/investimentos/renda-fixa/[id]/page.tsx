@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
-import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
-import { formatarMoeda } from "@/lib/dinheiro";
+import { dataValida, formatarData, hojeEmSaoPaulo } from "@/lib/datas";
+import { formatarMoeda, lerValor } from "@/lib/dinheiro";
 import { carregarIndices } from "@/lib/indices-bcb";
 import {
   descreverTaxa,
@@ -24,7 +24,17 @@ import { ExcluirTitulo, FormMovimento, FormTitulo } from "../formularios";
 export const metadata: Metadata = { title: "Renda fixa · Sobra Vida", robots: { index: false } };
 
 type Parametros = Promise<{ id: string }>;
-type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string; conta?: string }>;
+type Busca = Promise<{
+  salvo?: string;
+  novo?: string;
+  apagado?: string;
+  erro?: string;
+  n?: string;
+  conta?: string;
+  aplicado?: string;
+  data?: string;
+  investido?: string;
+}>;
 
 const AVISOS: Record<string, string> = {
   saldo_inicial: "Saldo inicial registrado. Daqui em diante, o app calcula o rendimento.",
@@ -66,7 +76,11 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const vencido = Boolean(titulo.vencimento && titulo.vencimento <= hoje);
   // Voltou do cadastro de conta: a conta nova já vem escolhida em "Editar título".
   const contaNova = contas[0]?.opcoes.some((o) => o.valor === busca.conta) ? busca.conta : undefined;
-  const aviso = contaNova ? "Conta cadastrada. Ela já está escolhida em \"Editar título\": salve para ligar ao título." : busca.erro ? null : busca.novo ? "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
+  const aplicado = contaNova ? (lerValor(busca.aplicado ?? "") ?? undefined) : undefined;
+  const aviso = contaNova
+    ? "Conta cadastrada. Ela já está escolhida em \"Editar título\": salve para ligar ao título." +
+      (aplicado ? " O valor que você informou está pronto em \"Registrar\", abaixo: confira e registre." : "")
+    : busca.erro ? null : busca.novo ? "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -141,11 +155,21 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Registrar">
         <h2 className="font-display text-lg font-bold">Registrar aplicação, resgate ou valor do extrato</h2>
         <FormMovimento
-          key={`mov-${busca.n ?? ""}`}
+          key={`mov-${busca.n ?? ""}-${aplicado ?? ""}`}
           tituloId={titulo.id}
           hoje={hoje}
           temSaldoInicial={movimentos.some((m) => m.tipo === "saldo_inicial")}
           semMovimentos={movimentos.length === 0}
+          inicial={
+            aplicado
+              ? {
+                  tipo: movimentos.some((m) => m.tipo === "saldo_inicial") ? "valor_informado" : "saldo_inicial",
+                  valor: aplicado,
+                  data: dataValida(busca.data ?? "") ? busca.data : undefined,
+                  investido: lerValor(busca.investido ?? "") ?? undefined,
+                }
+              : undefined
+          }
         />
       </section>
 

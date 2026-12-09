@@ -57,10 +57,14 @@ export type DadosTitulo = {
   vencimento?: string | null;
   contaId?: string | null;
   observacao?: string | null;
+  /** Só no cadastro: o título que a pessoa já tem entra com o saldo inicial. */
+  saldoValor?: number;
+  saldoData?: string;
+  saldoInvestido?: number;
 };
 
 /** Cadastro e edição do título (tipo, nome, como rende, vencimento, conta). */
-export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; contas: GrupoDeOpcoes[] }) {
+export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitulo; contas: GrupoDeOpcoes[]; hoje?: string }) {
   const [estado, acao, salvando] = useActionState(salvarTitulo, {} as EstadoRendaFixa);
   const router = useRouter();
   const v = estado.valores;
@@ -117,6 +121,10 @@ export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; co
             const q = new URLSearchParams({ de: "renda-fixa" });
             if (inicial.id) q.set("titulo", inicial.id);
             for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento"]) if (campo(c)) q.set(c, campo(c));
+            // O valor de hoje do título vai junto: na conta nova ele aparece já preenchido.
+            if (campo("saldo_valor")) q.set("aplicado", campo("saldo_valor"));
+            if (campo("saldo_data")) q.set("data", campo("saldo_data"));
+            if (campo("saldo_investido")) q.set("investido", campo("saldo_investido"));
             router.push(`/contas/nova?${q.toString()}`);
           }}
           className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
@@ -173,6 +181,36 @@ export function FormTitulo({ inicial = {}, contas }: { inicial?: DadosTitulo; co
         erro={e?.vencimento}
         dica="Depois do vencimento, o valor para de render. Deixe em branco se não tiver (liquidez diária sem prazo)."
       />
+      {!editando && (
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-4">
+          <legend className="px-1 text-sm font-semibold">Já tenho este título (opcional)</legend>
+          <p className="text-sm text-muted">
+            Se a aplicação já existe, informe o valor bruto do extrato e a data dele: o app começa a calcular daí. Se ainda
+            vai aplicar, deixe em branco e registre a aplicação depois.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CampoValor
+              id="saldo_valor"
+              rotulo="Valor bruto na data"
+              valorInicial={lerValor(v?.saldo_valor ?? "") ?? inicial.saldoValor}
+              erro={e?.saldo_valor}
+            />
+            <CampoData
+              id="saldo_data"
+              rotulo="Data desse valor"
+              valorInicial={v?.saldo_data || inicial.saldoData || hoje || ""}
+              erro={e?.saldo_data}
+            />
+          </div>
+          <CampoValor
+            id="saldo_investido"
+            rotulo="Quanto aplicou no começo (opcional)"
+            valorInicial={lerValor(v?.saldo_investido ?? "") ?? inicial.saldoInvestido}
+            erro={e?.saldo_investido}
+            dica="Sem esse valor, o rendimento é contado a partir do saldo de hoje."
+          />
+        </fieldset>
+      )}
       <Observacao id="titulo_observacao" inicial={v?.observacao ?? inicial.observacao} erro={e?.observacao} />
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
@@ -203,17 +241,20 @@ export function FormMovimento({
   hoje,
   temSaldoInicial = false,
   semMovimentos = false,
+  inicial,
 }: {
   tituloId: string;
   hoje: string;
   temSaldoInicial?: boolean;
   semMovimentos?: boolean;
+  /** Valor trazido do cadastro de conta (renda fixa que já existe). */
+  inicial?: { tipo: TipoMovimento; valor?: number; data?: string; investido?: number };
 }) {
   const [estado, acao, salvando] = useActionState(salvarMovimento, {} as EstadoRendaFixa);
   const v = estado.valores;
   const e = estado.erros;
   const [tipo, setTipo] = useState<TipoMovimento>(
-    (v?.tipo as TipoMovimento) || (semMovimentos ? "aplicacao" : "valor_informado"),
+    (v?.tipo as TipoMovimento) || inicial?.tipo || (semMovimentos ? "aplicacao" : "valor_informado"),
   );
   const [total, setTotal] = useState(v?.resgate_total === "sim");
   const r = ROTULOS[tipo];
@@ -249,14 +290,14 @@ export function FormMovimento({
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoData id="data" rotulo={r.data} valorInicial={v?.data || hoje} erro={e?.data} />
-        <CampoValor key={`valor-${tipo}`} id="valor" rotulo={r.valor} valorInicial={lerValor(v?.valor ?? "") ?? undefined} erro={e?.valor} />
+        <CampoData id="data" rotulo={r.data} valorInicial={v?.data || inicial?.data || hoje} erro={e?.data} />
+        <CampoValor key={`valor-${tipo}`} id="valor" rotulo={r.valor} valorInicial={lerValor(v?.valor ?? "") ?? inicial?.valor} erro={e?.valor} />
       </div>
       {tipo === "saldo_inicial" && (
         <CampoValor
           id="investido"
           rotulo="Quanto aplicou no começo (opcional)"
-          valorInicial={lerValor(v?.investido ?? "") ?? undefined}
+          valorInicial={lerValor(v?.investido ?? "") ?? inicial?.investido}
           erro={e?.investido}
           dica="Sem esse valor, o rendimento é contado a partir do saldo inicial."
         />

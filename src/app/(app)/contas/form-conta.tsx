@@ -153,14 +153,14 @@ export function FormConta({
       />
       <CampoValor
         id="saldo"
-        rotulo={editando ? "Saldo inicial" : "Saldo de hoje"}
+        rotulo={volta === "renda-fixa" ? "Valor que já está aplicado no título (opcional)" : editando ? "Saldo inicial" : "Saldo de hoje"}
         valorInicial={inicial.saldo}
         erro={estado.erros?.saldo}
         dica={
           volta === "investimentos"
             ? "Só o dinheiro parado na corretora (sem aplicar). As ações e fundos entram pela carteira, não aqui; senão contariam duas vezes."
             : volta === "renda-fixa"
-            ? "Só o dinheiro parado na conta (sem aplicar). A aplicação entra pela renda fixa, não aqui; senão contaria duas vezes."
+            ? "O valor bruto da aplicação no extrato. Ele entra no título de renda fixa como saldo inicial, na data abaixo, e o app passa a calcular o rendimento. A conta fica com saldo zero (dinheiro parado na conta corrente você acerta depois, em Contas). Se ainda vai aplicar, deixe em branco."
             : "Se a conta estiver no negativo, digite o sinal de menos: -150,00."
         }
         ajuda={
@@ -172,7 +172,7 @@ export function FormConta({
       />
       <CampoData
         id="data"
-        rotulo="Data do saldo"
+        rotulo={volta === "renda-fixa" ? "Data desse valor" : "Data do saldo"}
         valorInicial={inicial.data ?? hoje}
         erro={estado.erros?.data}
         ajuda={
