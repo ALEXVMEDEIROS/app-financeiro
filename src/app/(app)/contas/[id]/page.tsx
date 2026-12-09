@@ -38,7 +38,7 @@ async function Extrato({ params, searchParams }: Props) {
   const supabase = await createClient();
   const { data: conta } = await supabase
     .from("contas_financeiras")
-    .select("id, instituicao, nome, tipo, ativa, codigo_banco, agencia, numero_conta, data_saldo_inicial, proposito, meta")
+    .select("id, instituicao, nome, tipo, ativa, codigo_banco, agencia, numero_conta, data_saldo_inicial, proposito, meta, exclusiva_investimento")
     .eq("id", id)
     .maybeSingle();
   // A proteção por usuário faz a conta de outra pessoa simplesmente não aparecer.
@@ -72,6 +72,16 @@ async function Extrato({ params, searchParams }: Props) {
           {dados && <p className="text-sm text-muted tabular-nums">{dados}</p>}
           {conta.proposito && <p className="font-semibold text-dourado-texto">{conta.proposito}</p>}
           {!conta.ativa && <p className="text-sm font-semibold text-warn">Conta desativada</p>}
+          {conta.exclusiva_investimento && (
+            <p className="text-sm text-muted">
+              <span className="font-semibold text-accent">Conta do investimento.</span> O saldo é o valor aplicado; o
+              rendimento aparece na{" "}
+              <Link href="/patrimonio/investimentos" className="font-semibold text-accent underline-offset-4 hover:underline">
+                renda fixa
+              </Link>
+              . Fica fora do saldo de hoje e o patrimônio conta esse dinheiro uma vez só, pelo investimento.
+            </p>
+          )}
         </div>
         <Link href={`/contas/${id}/editar`} className={botao}>
           Editar conta

@@ -299,6 +299,9 @@ async function Painel() {
       : Promise.resolve({ data: [], error: null }),
     supabase.from("contas_financeiras").select("id, nome, proposito, meta").eq("ativa", true).not("meta", "is", null),
   ]);
+  // Conta exclusiva de um investimento: fora do saldo de hoje (o dinheiro está aplicado).
+  const { data: exclusivas } = await supabase.from("contas_financeiras").select("id").eq("exclusiva_investimento", true);
+  const deInvestimento = new Set((exclusivas ?? []).map((c) => c.id));
   const serie = serieDeMeses(meses6, {
     [ano]: caixa.data ?? [],
     ...(anoAnterior ? { [anoAnterior]: caixaAnterior.data ?? [] } : {}),
@@ -319,7 +322,7 @@ async function Painel() {
     redirect("/boas-vindas");
   }
   const soma = (campo: "saldo_atual" | "saldo_previsto") =>
-    ativas.reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
+    ativas.filter((c) => !deInvestimento.has(c.conta_id)).reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
   const saldoPorConta = new Map(ativas.map((c) => [c.conta_id, Number(c.saldo_atual)]));
   const metas: MetaDoPainel[] = (contasComMeta ?? [])
     .filter((c) => c.meta !== null && saldoPorConta.has(c.id))

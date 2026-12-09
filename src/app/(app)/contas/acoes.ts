@@ -53,9 +53,9 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   const saldo = textoSaldo === "" ? 0 : lerValor(textoSaldo);
   if (saldo === null) erros.saldo = "Informe um valor como 1.234,56 (use - na frente se estiver negativo).";
   else if (Math.abs(saldo) > VALOR_MAXIMO) erros.saldo = TEXTO_VALOR_MAXIMO;
-  // Vindo da renda fixa (R14): o valor digitado é o que já está aplicado no título,
-  // não dinheiro parado na conta. Ele vai para o título como saldo inicial e a conta
-  // nasce com saldo zero (senão o mesmo dinheiro contaria duas vezes).
+  // Vindo da renda fixa (R14): a conta é exclusiva daquele investimento. O valor digitado
+  // é o que já está aplicado: vira o saldo da conta e também o saldo inicial do título.
+  // O patrimônio, o saldo de hoje e o fluxo contam esse dinheiro uma vez só, pelo investimento.
   const paraRendaFixa = !id && formData.get("volta") === "renda-fixa";
   if (paraRendaFixa && saldo !== null && saldo < 0) erros.saldo = "O valor aplicado não pode ser negativo.";
   if (!dataValida(data)) erros.data = "Escolha uma data válida.";
@@ -73,7 +73,8 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     numero_conta: numeroConta || null,
     nome,
     tipo: tipo as TipoConta,
-    saldo_inicial: paraRendaFixa ? 0 : (saldo as number),
+    saldo_inicial: saldo as number,
+    ...(paraRendaFixa ? { exclusiva_investimento: true } : {}),
     data_saldo_inicial: data,
     proposito: proposito || null,
     meta,

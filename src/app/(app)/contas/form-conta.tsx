@@ -160,7 +160,7 @@ export function FormConta({
           volta === "investimentos"
             ? "Só o dinheiro parado na corretora (sem aplicar). As ações e fundos entram pela carteira, não aqui; senão contariam duas vezes."
             : volta === "renda-fixa"
-            ? "O valor bruto da aplicação no extrato. Ele entra no título de renda fixa como saldo inicial, na data abaixo, e o app passa a calcular o rendimento. A conta fica com saldo zero (dinheiro parado na conta corrente você acerta depois, em Contas). Se ainda vai aplicar, deixe em branco."
+            ? "O valor da aplicação no extrato. Ele fica como saldo desta conta e entra no título de renda fixa como saldo inicial, na data abaixo. A conta fica marcada como conta do investimento: no patrimônio e no saldo de hoje esse dinheiro é contado uma vez só, pelo investimento."
             : "Se a conta estiver no negativo, digite o sinal de menos: -150,00."
         }
         ajuda={
