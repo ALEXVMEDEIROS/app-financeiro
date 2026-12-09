@@ -94,7 +94,7 @@ function Saldos({ hoje, previsto, fimDoMes }: { hoje: number; previsto: number; 
       <Link href="/contas" className={`${cartao} hover:border-muted`}>
         <span className="flex items-center gap-2 text-sm font-semibold text-muted">Saldo de hoje</span>
         <Valor valor={hoje} className="font-display text-3xl" />
-        <span className="text-xs text-muted">Soma das contas ativas, com o que já foi pago ou recebido.</span>
+        <span className="text-xs text-muted">Soma das contas ativas, com o que já foi pago ou recebido. Reservas e investimentos ficam de fora.</span>
       </Link>
       <Link href="/contas" className={`${cartao} hover:border-muted`}>
         <span className="text-sm font-semibold text-muted">Previsto em {formatarData(fimDoMes).slice(0, 5)}</span>
@@ -299,8 +299,11 @@ async function Painel() {
       : Promise.resolve({ data: [], error: null }),
     supabase.from("contas_financeiras").select("id, nome, proposito, meta").eq("ativa", true).not("meta", "is", null),
   ]);
-  // Conta exclusiva de um investimento: fora do saldo de hoje (o dinheiro está aplicado).
-  const { data: exclusivas } = await supabase.from("contas_financeiras").select("id").eq("exclusiva_investimento", true);
+  // Conta exclusiva de um investimento ou marcada como reserva: fora do saldo do dia a dia.
+  const { data: exclusivas } = await supabase
+    .from("contas_financeiras")
+    .select("id")
+    .or("exclusiva_investimento.eq.true,fora_do_saldo.eq.true");
   const deInvestimento = new Set((exclusivas ?? []).map((c) => c.id));
   const serie = serieDeMeses(meses6, {
     [ano]: caixa.data ?? [],

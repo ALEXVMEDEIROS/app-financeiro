@@ -66,6 +66,10 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   if (Object.keys(erros).length > 0) return { erros };
 
   const supabase = await createClient();
+  // Conta da renda fixa: exclusiva do investimento. As outras: reserva só se a pessoa marcar.
+  const marcas: { exclusiva_investimento?: boolean; fora_do_saldo?: boolean } = paraRendaFixa
+    ? { exclusiva_investimento: true }
+    : { fora_do_saldo: formData.get("fora_do_saldo") === "sim" };
   const dados = {
     instituicao: instituicao || null,
     codigo_banco: codigoBanco || null,
@@ -74,7 +78,7 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     nome,
     tipo: tipo as TipoConta,
     saldo_inicial: saldo as number,
-    ...(paraRendaFixa ? { exclusiva_investimento: true } : {}),
+    ...marcas,
     data_saldo_inicial: data,
     proposito: proposito || null,
     meta,

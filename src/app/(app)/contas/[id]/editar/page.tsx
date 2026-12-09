@@ -17,7 +17,7 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: conta } = await supabase
     .from("contas_financeiras")
-    .select("id, instituicao, codigo_banco, agencia, numero_conta, nome, tipo, saldo_inicial, data_saldo_inicial, ativa, proposito, meta")
+    .select("id, instituicao, codigo_banco, agencia, numero_conta, nome, tipo, saldo_inicial, data_saldo_inicial, ativa, proposito, meta, fora_do_saldo, exclusiva_investimento")
     .eq("id", id)
     .maybeSingle();
 
@@ -43,6 +43,8 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
           codigo_banco: conta.codigo_banco,
           agencia: conta.agencia,
           numero_conta: conta.numero_conta,
+          fora_do_saldo: conta.fora_do_saldo,
+          exclusiva_investimento: conta.exclusiva_investimento,
           nome: conta.nome,
           tipo: conta.tipo,
           saldo: Number(conta.saldo_inicial),

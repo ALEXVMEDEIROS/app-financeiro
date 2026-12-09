@@ -195,6 +195,7 @@ export type Database = {
           criado_em: string
           data_saldo_inicial: string
           exclusiva_investimento: boolean
+          fora_do_saldo: boolean
           id: string
           instituicao: string | null
           meta: number | null
@@ -213,6 +214,7 @@ export type Database = {
           criado_em?: string
           data_saldo_inicial?: string
           exclusiva_investimento?: boolean
+          fora_do_saldo?: boolean
           id?: string
           instituicao?: string | null
           meta?: number | null
@@ -230,6 +232,7 @@ export type Database = {
           criado_em?: string
           data_saldo_inicial?: string
           exclusiva_investimento?: boolean
+          fora_do_saldo?: boolean
           id?: string
           instituicao?: string | null
           meta?: number | null

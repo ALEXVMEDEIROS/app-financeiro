@@ -21,6 +21,10 @@ export type DadosConta = {
   data?: string;
   proposito?: string | null;
   meta?: number | null;
+  /** Reserva: fica fora do saldo de hoje, do previsto e do fluxo de todas as contas. */
+  fora_do_saldo?: boolean;
+  /** Conta criada pelo cadastro de renda fixa (já fica fora do saldo). */
+  exclusiva_investimento?: boolean;
 };
 
 const TIPOS = [
@@ -208,6 +212,36 @@ export function FormConta({
           dica="Ex.: 10.000,00. Deixe em branco se a conta não tem meta."
         />
       </fieldset>
+      {volta !== "renda-fixa" &&
+        (inicial.exclusiva_investimento ? (
+          <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">
+            Conta do investimento: já fica fora do saldo do dia a dia, e o patrimônio conta esse dinheiro pelo investimento.
+          </p>
+        ) : (
+          <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-4">
+            <input
+              type="checkbox"
+              name="fora_do_saldo"
+              value="sim"
+              defaultChecked={Boolean(inicial.fora_do_saldo)}
+              className="mt-1"
+            />
+            <span>
+              <span className="flex items-center gap-2 font-semibold">
+                Não somar no saldo do dia a dia
+                <Ajuda titulo="Não somar no saldo do dia a dia">
+                  Para o dinheiro que é para não mexer, como a poupança ou a reserva de emergência. A conta continua
+                  com o saldo dela e entra no patrimônio, mas fica fora do saldo de hoje, do previsto no fim do mês e
+                  do fluxo de caixa de todas as contas. Transferir para ela conta como saída do dia a dia; tirar dela,
+                  como entrada. Dá para mudar quando quiser.
+                </Ajuda>
+              </span>
+              <span className="block text-sm text-muted">
+                Para poupança, reserva de emergência e outro dinheiro guardado. Continua no patrimônio.
+              </span>
+            </span>
+          </label>
+        ))}
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
         <Botao type="submit" disabled={salvando}>
