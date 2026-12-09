@@ -6,11 +6,14 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo, somarMeses } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
+import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
+import { carregarRendaFixa, type TituloCarregado } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Investimentos · Sobra Vida", robots: { index: false } };
 
-// Carteira de investimentos (R14, etapa 1): ações, FII, ETF e BDR, com o preço digitado.
+// Carteira de investimentos (R14): ações, FII, ETF e BDR, com o preço digitado (etapa 1), e
+// renda fixa com o valor calculado pelos índices do Banco Central (etapa 3).
 
 function Resultado({ valor }: { valor: number }) {
   return (
@@ -54,13 +57,45 @@ function CartaoAtivo({ item }: { item: Item }) {
   );
 }
 
+function CartaoTitulo({ titulo, hoje }: { titulo: TituloCarregado; hoje: string }) {
+  const s = titulo.situacao.get(hoje)!;
+  return (
+    <li className="min-w-0">
+      <Link
+        href={`/patrimonio/investimentos/renda-fixa/${titulo.id}`}
+        className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <div className="min-w-0">
+          <p className="truncate font-semibold" title={titulo.nome}>{titulo.nome}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipoRendaFixa(titulo.tipo)}</p>
+          <p className="text-xs text-muted">
+            {descreverTaxa(titulo.indexador, titulo.taxa)}
+            {titulo.vencimento && <> · vence {formatarData(titulo.vencimento)}</>}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end text-right">
+          <span className="font-semibold tabular-nums">{s.comecou ? formatarMoeda(s.valor) : "—"}</span>
+          {s.comecou && !s.encerrado && s.rendimento !== 0 && (
+            <span className="text-xs">
+              <Resultado valor={s.rendimento} />
+            </span>
+          )}
+          {!s.comecou && <span className="text-xs text-muted">sem aplicação</span>}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
 async function Conteudo() {
   await connection();
+  const hoje = hojeEmSaoPaulo();
   const supabase = await createClient();
-  const [ativosR, operacoesR, cotacoesR] = await Promise.all([
+  const [ativosR, operacoesR, cotacoesR, rendaFixa] = await Promise.all([
     supabase.from("ativos").select("id, codigo, nome, tipo").order("codigo"),
     supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
     supabase.from("cotacoes_ativos").select("ativo_id, data, preco"),
+    carregarRendaFixa(supabase, [hoje], hoje),
   ]);
   if (ativosR.error || operacoesR.error || cotacoesR.error) {
     return (
@@ -79,14 +114,28 @@ async function Conteudo() {
   const emCarteira = itens.filter((i) => i.posicao.quantidade > 0);
   const zerados = itens.filter((i) => i.posicao.quantidade === 0);
   const t = totaisDaCarteira(itens.map((i) => i.posicao));
+  const titulosAtivos = rendaFixa.titulos.filter((x) => { const s = x.situacao.get(hoje)!; return !s.comecou || !s.encerrado; });
+  const titulosEncerrados = rendaFixa.titulos.filter((x) => { const s = x.situacao.get(hoje)!; return s.comecou && s.encerrado; });
+  const totalRendaFixa = rendaFixa.total(hoje);
+  const rendimentoRendaFixa = Math.round(titulosAtivos.reduce((soma, x) => soma + (x.situacao.get(hoje)?.rendimento ?? 0), 0) * 100) / 100;
   const antigos = emCarteira.filter((i) => i.posicao.ultimoPreco).sort((a, b) => a.posicao.ultimoPreco!.data.localeCompare(b.posicao.ultimoPreco!.data));
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Resumo da carteira">
+      <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5" aria-label="Total dos investimentos">
+        <p className="text-sm font-semibold text-muted">Total dos investimentos</p>
+        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa)}</p>
+        <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
+          <span>Bolsa <strong className="text-fg">{formatarMoeda(t.valorAtual)}</strong></span>
+          <span>Renda fixa <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
+        </p>
+      </section>
+
+      <h2 className="-mb-3 font-display text-xl font-bold">Bolsa: ações, FII, ETF e BDR</h2>
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Resumo da bolsa">
         <p className="flex items-center gap-2 text-sm font-semibold text-muted">
-          Valor da carteira
-          <Ajuda titulo="Valor da carteira">
+          Valor na bolsa
+          <Ajuda titulo="Valor na bolsa">
             A quantidade de cada ativo vezes o último preço que você informou (ou o preço da última compra ou venda). O
             app não busca cotações sozinho: atualize o preço de vez em quando, olhando o app da sua corretora. Esse valor
             entra no seu patrimônio.
@@ -112,7 +161,7 @@ async function Conteudo() {
           </div>
         </dl>
         {t.semPreco > 0 && <p className="text-sm text-muted">{t.semPreco} ativo(s) sem preço não entram no valor.</p>}
-        {antigos.length > 0 && antigos[0].posicao.ultimoPreco!.data < somarMeses(hojeEmSaoPaulo(), -1) && (
+        {antigos.length > 0 && antigos[0].posicao.ultimoPreco!.data < somarMeses(hoje, -1) && (
           <p className="text-sm text-muted">
             O preço de {antigos[0].codigo} é de {formatarData(antigos[0].posicao.ultimoPreco!.data)}. Atualize para o valor ficar mais perto do real.
           </p>
@@ -121,7 +170,7 @@ async function Conteudo() {
 
       <section className="flex flex-col gap-3" aria-label="Ativos">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
-          <h2 className="font-display text-lg font-bold">Ativos</h2>
+          <h2 className="font-display text-lg font-bold">Ativos na bolsa</h2>
           <Link href="/patrimonio/investimentos/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
             + Novo ativo
           </Link>
@@ -151,8 +200,59 @@ async function Conteudo() {
         )}
       </section>
 
+      <section className="flex flex-col gap-3" aria-label="Renda fixa">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
+            Renda fixa
+            <Ajuda titulo="Renda fixa">
+              CDB, LCI, LCA, Tesouro Direto e outros títulos. O app calcula o valor de cada um pelo rendimento contratado
+              (CDI, Selic, IPCA ou taxa prefixada), com os índices publicados pelo Banco Central. É uma estimativa bruta,
+              antes do imposto de renda; para acertar, registre de vez em quando o valor do extrato.
+            </Ajuda>
+          </h2>
+          <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+            + Nova renda fixa
+          </Link>
+        </div>
+        {rendaFixa.erro && (
+          <p className="rounded-lg bg-neg/10 px-3 py-2 text-sm text-neg" role="alert">Não foi possível carregar a renda fixa agora.</p>
+        )}
+        {rendaFixa.semIndice && (
+          <p className="rounded-lg bg-neg/10 px-3 py-2 text-sm text-neg" role="alert">
+            Não foi possível buscar os índices no Banco Central agora: alguns valores estão sem o rendimento recente. Atualize a página mais tarde.
+          </p>
+        )}
+        {titulosAtivos.length > 0 && (
+          <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
+            <span>Valor estimado <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
+            <span>Rendimento bruto <strong><Resultado valor={rendimentoRendaFixa} /></strong></span>
+          </p>
+        )}
+        {titulosAtivos.length === 0 ? (
+          <p className="text-sm text-muted">
+            {rendaFixa.titulos.length === 0 ? "Nenhum título de renda fixa cadastrado ainda." : "Nenhum título com saldo."}
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {titulosAtivos.map((x) => (
+              <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
+            ))}
+          </ul>
+        )}
+        {titulosEncerrados.length > 0 && (
+          <details className="rounded-xl border border-line p-4">
+            <summary className="cursor-pointer font-semibold text-muted">Resgatados ({titulosEncerrados.length})</summary>
+            <ul className="mt-3 grid gap-3 opacity-70 sm:grid-cols-2">
+              {titulosEncerrados.map((x) => (
+                <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
       <p className="rounded-lg bg-bg px-4 py-3 text-sm text-muted">
-        Compras e vendas registradas aqui não mexem no saldo das contas. Se você já acompanha o valor dos investimentos
+        Compras, vendas, aplicações e resgates registrados aqui não mexem no saldo das contas. Se você já acompanha o valor dos investimentos
         pelo saldo de uma conta da corretora, ele contaria duas vezes no patrimônio: escolha um dos dois jeitos. O Sobra
         Vida só organiza o que você informa; não recomenda nem avalia investimentos.
       </p>
@@ -167,7 +267,7 @@ async function Aviso({ searchParams }: { searchParams: Busca }) {
   if (!excluido) return null;
   return (
     <p className="rounded-lg bg-pos/10 px-4 py-3 font-semibold text-pos" role="status">
-      Ativo excluído.
+      {excluido === "renda-fixa" ? "Título de renda fixa excluído." : "Ativo excluído."}
     </p>
   );
 }

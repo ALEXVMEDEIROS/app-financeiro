@@ -42,6 +42,8 @@ const ORDEM = [
   "ativos", // carteira de investimentos (R14)
   "operacoes_ativos", // depois dos lançamentos: o provento pode apontar para a receita
   "cotacoes_ativos",
+  "titulos_renda_fixa", // renda fixa (R14, etapa 3)
+  "movimentos_renda_fixa",
 ];
 
 function consultar(sql) {

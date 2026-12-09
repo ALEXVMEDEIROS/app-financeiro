@@ -7,7 +7,9 @@ import { Valor } from "@/components/ui/valor";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from "@/lib/investimentos";
-import { contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
+import { comRendaFixa, contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
+import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
+import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 import { GraficoPatrimonio } from "./grafico-patrimonio";
 
@@ -143,7 +145,11 @@ async function Conteudo() {
     );
   }
 
-  const serie = serieDoPatrimonio(serieR.data ?? []);
+  const bruta = serieDoPatrimonio(serieR.data ?? []);
+  // Renda fixa (R14): calculada no app pelos índices do Banco Central, mês a mês.
+  const rendaFixa = await carregarRendaFixa(supabase, bruta.map((m) => m.data), hoje);
+  const serie = comRendaFixa(bruta, rendaFixa.total);
+  const titulos = rendaFixa.titulos.filter((t) => (t.situacao.get(hoje)?.valor ?? 0) > 0);
   const agora = serie[serie.length - 1];
   const nomeDoBem = new Map((bensR.data ?? []).map((b) => [b.id, b.nome]));
 
@@ -254,8 +260,9 @@ async function Conteudo() {
             Investimentos
             <Ajuda titulo="Investimentos">
               Ações, fundos imobiliários (FII), ETFs e BDRs: você registra as compras, vendas e
-              proventos e informa o preço de vez em quando. O app calcula o preço médio e o valor da
-              carteira, que entra no patrimônio.
+              proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro):
+              você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
+              prefixada. Tudo entra no patrimônio.
             </Ajuda>
           </h2>
           <div className="flex items-center gap-3">
@@ -268,15 +275,37 @@ async function Conteudo() {
             </Link>
           </div>
         </div>
-        {ativos.length === 0 ? (
+        {ativos.length === 0 && titulos.length === 0 ? (
           <p className="text-sm text-muted">
             Nenhum investimento cadastrado.{" "}
             <Link href="/patrimonio/investimentos/novo" className="font-semibold text-accent underline-offset-4 hover:underline">
               Cadastrar ativo
+            </Link>{" "}
+            ou{" "}
+            <Link href="/patrimonio/investimentos/renda-fixa/nova" className="font-semibold text-accent underline-offset-4 hover:underline">
+              renda fixa
             </Link>
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
+            {titulos.map((t) => (
+              <li key={t.id} className="min-w-0">
+                <Link
+                  href={"/patrimonio/investimentos/renda-fixa/" + t.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold" title={t.nome}>{t.nome}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipoRendaFixa(t.tipo)}</p>
+                    <p className="text-xs text-muted">{descreverTaxa(t.indexador, t.taxa)}</p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span className="font-semibold tabular-nums">{formatarMoeda(t.situacao.get(hoje)!.valor)}</span>
+                    <span className="text-xs text-muted">estimado hoje</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
             {ativos.map((a) => (
               <li key={a.id} className="min-w-0">
                 <Link

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { serieDoPatrimonio } from "@/lib/patrimonio";
+import { comRendaFixa, serieDoPatrimonio } from "@/lib/patrimonio";
+import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 
 // Cartão do patrimônio no painel (R10, pedido do dono em 07/12/2026): o líquido de hoje,
@@ -16,7 +17,10 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
     supabase.from("dividas").select("id", { count: "exact", head: true }),
   ]);
   if (error || !data?.length) return null;
-  const [anterior, atual] = serieDoPatrimonio(data);
+  const bruta = serieDoPatrimonio(data);
+  // Renda fixa (R14): calculada no app pelos índices do Banco Central.
+  const rendaFixa = await carregarRendaFixa(supabase, bruta.map((m) => m.data), hoje);
+  const [anterior, atual] = comRendaFixa(bruta, rendaFixa.total);
   const semCadastro = (bens ?? 0) + (dividas ?? 0) === 0;
   const mudou = Math.round((atual.liquido - anterior.liquido) * 100) / 100;
 

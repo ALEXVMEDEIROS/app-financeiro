@@ -1,0 +1,218 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Ajuda } from "@/components/ui/ajuda";
+import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
+import { formatarMoeda } from "@/lib/dinheiro";
+import { carregarIndices } from "@/lib/indices-bcb";
+import {
+  descreverTaxa,
+  nomeDoMovimento,
+  nomeDoTipoRendaFixa,
+  ordenarMovimentos,
+  primeiraData,
+  situacaoNaData,
+  type Movimento,
+} from "@/lib/renda-fixa";
+import { createClient } from "@/lib/supabase/server";
+import { carregarContas } from "../../dados";
+import { apagarMovimento } from "../acoes";
+import { ExcluirTitulo, FormMovimento, FormTitulo } from "../formularios";
+
+export const metadata: Metadata = { title: "Renda fixa · Sobra Vida", robots: { index: false } };
+
+type Parametros = Promise<{ id: string }>;
+type Busca = Promise<{ salvo?: string; novo?: string; apagado?: string; erro?: string; n?: string }>;
+
+const AVISOS: Record<string, string> = {
+  saldo_inicial: "Saldo inicial registrado. Daqui em diante, o app calcula o rendimento.",
+  aplicacao: "Aplicação registrada.",
+  resgate: "Resgate registrado.",
+  valor_informado: "Valor do extrato registrado.",
+  titulo: "Título alterado.",
+};
+
+function Sinal({ valor }: { valor: number }) {
+  return (
+    <span className={`tabular-nums ${valor > 0 ? "text-pos" : valor < 0 ? "text-neg" : ""}`}>
+      {valor > 0 ? "+ " : valor < 0 ? "− " : ""}
+      {formatarMoeda(Math.abs(valor))}
+    </span>
+  );
+}
+
+async function Detalhe({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
+  await connection();
+  const { id } = await params;
+  const busca = await searchParams;
+  const hoje = hojeEmSaoPaulo();
+  const supabase = await createClient();
+  const { data: titulo } = await supabase
+    .from("titulos_renda_fixa")
+    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao")
+    .eq("id", id)
+    .maybeSingle();
+  if (!titulo) notFound();
+  const [movimentosR, contas] = await Promise.all([
+    supabase.from("movimentos_renda_fixa").select("id, tipo, data, valor, investido, resgate_total, observacao, criado_em").eq("titulo_id", id),
+    carregarContas(supabase),
+  ]);
+  const movimentos = (movimentosR.data ?? []) as (Movimento & { id: string; observacao: string | null })[];
+  const indices = await carregarIndices(new Set([titulo.indexador]), primeiraData(movimentos), hoje);
+  const s = situacaoNaData(titulo, movimentos, indices, hoje);
+  const historico = ordenarMovimentos(movimentos).reverse();
+  const vencido = Boolean(titulo.vencimento && titulo.vencimento <= hoje);
+  const aviso = busca.erro ? null : busca.novo ? "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      {aviso && (
+        <p className="rounded-lg bg-pos/10 px-4 py-3 font-semibold text-pos" role="status">
+          {aviso}
+        </p>
+      )}
+      {busca.erro && (
+        <p className="rounded-lg bg-neg/10 px-4 py-3 text-neg" role="alert">
+          {busca.erro.slice(0, 300)}
+        </p>
+      )}
+      <div className="flex flex-col gap-1">
+        <Link href="/patrimonio/investimentos" className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
+          ← Investimentos
+        </Link>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">{titulo.nome}</h1>
+        <p className="text-sm text-muted">
+          {nomeDoTipoRendaFixa(titulo.tipo)} · {descreverTaxa(titulo.indexador, titulo.taxa)}
+          {titulo.vencimento && <> · vence em {formatarData(titulo.vencimento)}</>}
+        </p>
+      </div>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Valor">
+        <p className="flex items-center gap-2 text-sm font-semibold text-muted">
+          Valor estimado hoje
+          <Ajuda titulo="Valor estimado">
+            Calculado pelo rendimento contratado, dia útil a dia útil, com o CDI, a Selic ou o IPCA publicados pelo Banco
+            Central. É o valor bruto, antes do imposto de renda e de outras taxas. No Tesouro e em títulos vendidos antes
+            do vencimento, o valor de venda pode ser diferente. Para acertar, registre o valor do extrato.
+          </Ajuda>
+        </p>
+        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(s.valor)}</p>
+        {s.valorInformadoEm && (
+          <p className="text-sm text-muted">A partir do valor do extrato de {formatarData(s.valorInformadoEm)}.</p>
+        )}
+        {s.semIndice && (
+          <p className="rounded-lg bg-neg/10 px-3 py-2 text-sm text-neg" role="alert">
+            Não foi possível buscar o índice no Banco Central agora: o rendimento pelo índice ficou de fora. Atualize a página mais tarde.
+          </p>
+        )}
+        {!s.semIndice && s.estimado && (
+          <p className="text-sm text-muted">
+            {titulo.indexador === "ipca"
+              ? "O IPCA dos meses mais recentes ainda não saiu; usamos o último publicado."
+              : "Os dias mais recentes ainda sem taxa publicada usam a última taxa conhecida."}
+          </p>
+        )}
+        {vencido && !s.encerrado && s.valor > 0 && (
+          <p className="text-sm font-semibold">Venceu em {formatarData(titulo.vencimento!)}. Quando o dinheiro cair na conta, registre o resgate.</p>
+        )}
+        <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-3 sm:gap-2">
+          <div className="flex items-baseline justify-between sm:block">
+            <dt className="text-xs text-muted">Aplicado (ainda no título)</dt>
+            <dd className="font-semibold">{formatarMoeda(s.investido)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between sm:block">
+            <dt className="text-xs text-muted">Rendimento bruto</dt>
+            <dd className="font-semibold"><Sinal valor={s.rendimento} /></dd>
+          </div>
+          <div className="flex items-baseline justify-between sm:block">
+            <dt className="text-xs text-muted">Resgatado</dt>
+            <dd className="font-semibold">{formatarMoeda(s.resgatado)}</dd>
+          </div>
+        </dl>
+        <p className="text-xs text-muted">
+          Cálculo para você acompanhar; não substitui o extrato do banco nem o informe de rendimentos.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Registrar">
+        <h2 className="font-display text-lg font-bold">Registrar aplicação, resgate ou valor do extrato</h2>
+        <FormMovimento
+          key={`mov-${busca.n ?? ""}`}
+          tituloId={titulo.id}
+          hoje={hoje}
+          temSaldoInicial={movimentos.some((m) => m.tipo === "saldo_inicial")}
+          semMovimentos={movimentos.length === 0}
+        />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-label="Histórico">
+        <h2 className="border-b border-line pb-2 font-display text-lg font-bold">Histórico</h2>
+        {historico.length === 0 ? (
+          <p className="text-sm text-muted">Nenhum registro ainda.</p>
+        ) : (
+          <ul className="flex flex-col">
+            {historico.map((m) => (
+              <li key={m.id} className="flex items-center gap-3 border-b border-line py-2 text-sm">
+                <span className="w-24 shrink-0 tabular-nums text-muted">{formatarData(m.data)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">
+                    {nomeDoMovimento(m.tipo)}
+                    {m.tipo === "resgate" && m.resgate_total && " (tudo)"}
+                  </span>
+                  {m.tipo === "saldo_inicial" && Number(m.investido) > 0 && (
+                    <span className="block text-xs text-muted tabular-nums">aplicado no começo: {formatarMoeda(Number(m.investido))}</span>
+                  )}
+                  {m.observacao && <span className="block truncate text-xs text-muted" title={m.observacao}>{m.observacao}</span>}
+                </span>
+                <span className={`shrink-0 font-semibold tabular-nums ${m.tipo === "resgate" ? "text-pos" : ""}`}>
+                  {formatarMoeda(Number(m.valor))}
+                </span>
+                <form action={apagarMovimento.bind(null, titulo.id, m.id)}>
+                  <button
+                    type="submit"
+                    aria-label={`Apagar ${nomeDoMovimento(m.tipo).toLowerCase()} de ${formatarData(m.data)}`}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted hover:text-neg"
+                  >
+                    ✕
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <details className="rounded-xl border border-line p-4">
+        <summary className="cursor-pointer font-semibold">Editar título</summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <FormTitulo
+            inicial={{
+              id: titulo.id,
+              tipo: titulo.tipo,
+              nome: titulo.nome,
+              indexador: titulo.indexador,
+              taxa: String(Number(titulo.taxa)).replace(".", ","),
+              vencimento: titulo.vencimento,
+              contaId: titulo.conta_id,
+              observacao: titulo.observacao,
+            }}
+            contas={contas}
+          />
+          <div>
+            <ExcluirTitulo id={titulo.id} nome={titulo.nome} />
+          </div>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+export default function PaginaTitulo({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
+  return (
+    <Suspense fallback={<p className="text-muted">Carregando…</p>}>
+      <Detalhe params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}

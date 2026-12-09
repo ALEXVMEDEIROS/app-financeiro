@@ -25,6 +25,8 @@ const ORIGEM: Record<NomeTabela, string> = {
   ativos: "ativos",
   operacoes_de_ativos: "operacoes_ativos",
   cotacoes_de_ativos: "cotacoes_ativos",
+  titulos_de_renda_fixa: "titulos_renda_fixa",
+  movimentos_de_renda_fixa: "movimentos_renda_fixa",
 };
 
 const POR_PAGINA = 1000; // limite de linhas por consulta da API do Supabase

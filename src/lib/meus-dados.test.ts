@@ -34,6 +34,8 @@ const dados: Record<NomeTabela, Linha[]> = {
   ativos: [{ id: "a1", tipo: "fii", codigo: "ABCD11", nome: null, conta_id: "c1" }],
   operacoes_de_ativos: [{ id: "o1", ativo_id: "a1", tipo: "compra", data: "2026-12-01", quantidade: "10.50000000", preco: 0.12345678, custos: "4.9" }],
   cotacoes_de_ativos: [{ id: "q1", ativo_id: "a1", data: "2026-12-05", preco: "101.00000000", origem: "manual" }],
+  titulos_de_renda_fixa: [{ id: "t1", tipo: "cdb", nome: "CDB X", indexador: "cdi", taxa: "110.0000", vencimento: null, conta_id: null }],
+  movimentos_de_renda_fixa: [{ id: "m1", titulo_id: "t1", tipo: "saldo_inicial", data: "2026-12-01", valor: "1200.00", investido: "1000.00", resgate_total: false }],
 };
 
 describe("valorCsv", () => {
@@ -114,6 +116,8 @@ describe("arquivosMeusDados", () => {
       "dados-completos/ativos.csv",
       "dados-completos/operacoes_de_ativos.csv",
       "dados-completos/cotacoes_de_ativos.csv",
+      "dados-completos/titulos_de_renda_fixa.csv",
+      "dados-completos/movimentos_de_renda_fixa.csv",
     ]);
     expect(arquivos[0].conteudo).toContain("lancamentos.csv: 3 linhas");
     expect(arquivos[0].conteudo).toContain("bens.csv: 0 linhas");

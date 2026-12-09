@@ -715,6 +715,54 @@ export type Database = {
           },
         ]
       }
+      movimentos_renda_fixa: {
+        Row: {
+          criado_em: string
+          data: string
+          id: string
+          investido: number | null
+          observacao: string | null
+          resgate_total: boolean
+          tipo: string
+          titulo_id: string
+          usuario_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          data: string
+          id?: string
+          investido?: number | null
+          observacao?: string | null
+          resgate_total?: boolean
+          tipo: string
+          titulo_id: string
+          usuario_id?: string
+          valor: number
+        }
+        Update: {
+          criado_em?: string
+          data?: string
+          id?: string
+          investido?: number | null
+          observacao?: string | null
+          resgate_total?: boolean
+          tipo?: string
+          titulo_id?: string
+          usuario_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "movimentos_renda_fixa_usuario_id_titulo_id_fkey"
+            columns: ["usuario_id", "titulo_id"]
+            isOneToOne: false
+            referencedRelation: "titulos_renda_fixa"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
       operacoes_ativos: {
         Row: {
           ativo_id: string
@@ -903,6 +951,54 @@ export type Database = {
             columns: ["usuario_id", "divida_id"]
             isOneToOne: false
             referencedRelation: "dividas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
+      titulos_renda_fixa: {
+        Row: {
+          conta_id: string | null
+          criado_em: string
+          id: string
+          indexador: string
+          nome: string
+          observacao: string | null
+          taxa: number
+          tipo: string
+          usuario_id: string
+          vencimento: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          conta_id?: string | null
+          criado_em?: string
+          id?: string
+          indexador: string
+          nome: string
+          observacao?: string | null
+          taxa: number
+          tipo: string
+          usuario_id?: string
+          vencimento?: string | null
+        }
+        Update: {
+          conta_id?: string | null
+          criado_em?: string
+          id?: string
+          indexador?: string
+          nome?: string
+          observacao?: string | null
+          taxa?: number
+          tipo?: string
+          usuario_id?: string
+          vencimento?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "titulos_renda_fixa_usuario_id_conta_id_fkey"
+            columns: ["usuario_id", "conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_financeiras"
             referencedColumns: ["usuario_id", "id"]
           },
         ]

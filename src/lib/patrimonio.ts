@@ -248,6 +248,19 @@ export function serieDoPatrimonio(linhas: Record<string, unknown>[]): MesPatrimo
   }));
 }
 
+/** Soma a renda fixa (calculada no app, R14 etapa 3) aos investimentos e ao líquido de cada mês. */
+export function comRendaFixa(serie: MesPatrimonio[], rendaFixaNaData: (data: string) => number): MesPatrimonio[] {
+  return serie.map((m) => {
+    const rf = rendaFixaNaData(m.data);
+    if (!rf) return m;
+    return {
+      ...m,
+      investimentos: Math.round((m.investimentos + rf) * 100) / 100,
+      liquido: Math.round((m.liquido + rf) * 100) / 100,
+    };
+  });
+}
+
 export type Camada = { chave: "bens" | "contas" | "investimentos" | "dividas"; de: number; ate: number };
 
 /**
