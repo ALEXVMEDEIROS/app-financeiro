@@ -4,13 +4,18 @@
 //       npm run copia-banco -- "D:\X"            → salva na pasta indicada
 //       npm run copia-banco -- --cifrar-antigas  → também cifra as cópias antigas em texto aberto
 //
+// Segunda cópia na nuvem (pedido do dono, 10/12/2026): a pasta cifrada também vai para
+// G:\Meu Drive\Sobra Vida - copias (Google Drive), se o Drive estiver no computador.
+// Outra pasta: SOBRA_VIDA_COPIA_NUVEM=<pasta> no .env.copia.local; "nao" desliga.
+// Só vai a cópia CIFRADA: as abertas (_aberta) nunca saem do computador.
+//
 // A estrutura do banco já está guardada no Git (supabase/migrations); aqui ficam os DADOS,
 // um arquivo por tabela, CIFRADO com senha (scripts/cifra-copia.mjs; para abrir:
 // npm run abrir-copia), mais um resumo aberto só com a contagem de linhas e a versão do código.
 // A cópia contém dados pessoais: fica FORA do projeto e nunca vai para o GitHub.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { gravarCifrado, senhaDasCopias } from "./cifra-copia.mjs";
@@ -115,14 +120,51 @@ console.log(`\nCópia conferida e salva (cifrada) em:\n${pasta}`);
 // aaaa-mm-dd_hhmm, e as abertas por abrir-copia, com _aberta) com mais de 30 dias.
 // Outras pastas nunca são tocadas.
 const LIMITE_DIAS = 30;
-for (const nome of readdirSync(base)) {
-  const m = nome.match(/^(\d{4})-(\d{2})-(\d{2})_\d{4}(_aberta)?$/);
-  if (!m) continue;
-  const dias = (Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86_400_000;
-  if (dias > LIMITE_DIAS) {
-    rmSync(join(base, nome), { recursive: true, force: true });
-    console.log(`Cópia antiga apagada (mais de ${LIMITE_DIAS} dias): ${nome}`);
+function apagarAntigas(dir, onde) {
+  for (const nome of readdirSync(dir)) {
+    const m = nome.match(/^(\d{4})-(\d{2})-(\d{2})_\d{4}(_aberta)?$/);
+    if (!m) continue;
+    const dias = (Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86_400_000;
+    if (dias > LIMITE_DIAS) {
+      rmSync(join(dir, nome), { recursive: true, force: true });
+      console.log(`Cópia antiga apagada${onde} (mais de ${LIMITE_DIAS} dias): ${nome}`);
+    }
   }
+}
+apagarAntigas(base, "");
+
+// Segunda cópia, no Google Drive: só as pastas cifradas (aaaa-mm-dd_hhmm), nunca as abertas.
+function pastaDaNuvem() {
+  let escolhida = process.env.SOBRA_VIDA_COPIA_NUVEM;
+  if (!escolhida) {
+    try {
+      const linha = readFileSync(join(PROJETO, ".env.copia.local"), "utf8").split(/\r?\n/).find((l) => l.startsWith("SOBRA_VIDA_COPIA_NUVEM="));
+      escolhida = linha?.slice("SOBRA_VIDA_COPIA_NUVEM=".length).trim();
+    } catch {}
+  }
+  if (escolhida?.toLowerCase() === "nao") return null;
+  if (escolhida) return resolve(escolhida);
+  return existsSync("G:\\Meu Drive") ? join("G:\\Meu Drive", "Sobra Vida - copias") : null;
+}
+const nuvem = PASTA_ESCOLHIDA ? null : pastaDaNuvem();
+if (nuvem) {
+  try {
+    mkdirSync(nuvem, { recursive: true });
+    // Leva também as cifradas dos últimos 30 dias que ainda não estão lá.
+    for (const nome of readdirSync(base)) {
+      if (!/^\d{4}-\d{2}-\d{2}_\d{4}$/.test(nome) || existsSync(join(nuvem, nome))) continue;
+      const arquivos = readdirSync(join(base, nome));
+      if (arquivos.some((a) => a.endsWith(".json") && a !== "_resumo.json")) continue; // cópia antiga ainda aberta: não sobe
+      cpSync(join(base, nome), join(nuvem, nome), { recursive: true });
+      console.log(`Copiada para o Google Drive: ${nome}`);
+    }
+    apagarAntigas(nuvem, " do Google Drive");
+    console.log(`Segunda cópia (cifrada) no Google Drive: ${join(nuvem, carimbo)}`);
+  } catch (e) {
+    console.error(`Aviso: não foi possível copiar para o Google Drive (${e.message}). A cópia no computador está feita.`);
+  }
+} else if (!PASTA_ESCOLHIDA) {
+  console.log("Aviso: Google Drive não encontrado; a cópia ficou só no computador.");
 }
 
 // Cópias feitas antes de 04/12/2026 estavam em texto aberto: cifra cada arquivo,
