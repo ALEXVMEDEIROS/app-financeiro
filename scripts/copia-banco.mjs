@@ -44,6 +44,7 @@ const ORDEM = [
   "cotacoes_ativos",
   "titulos_renda_fixa", // renda fixa (R14, etapa 3)
   "movimentos_renda_fixa",
+  "planos_futuro", // Pensando no futuro (R18, etapa 2)
 ];
 
 function consultar(sql) {
