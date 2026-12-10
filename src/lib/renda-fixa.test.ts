@@ -160,7 +160,7 @@ describe("validação", () => {
 
   it("aceita um CDB de 110,5% do CDI", () => {
     const { titulo } = validarTitulo(base);
-    expect(titulo).toEqual({ tipo: "cdb", nome: "CDB Banco X", indexador: "cdi", taxa: 110.5, vencimento: "2028-01-03", observacao: null });
+    expect(titulo).toEqual({ tipo: "cdb", nome: "CDB Banco X", indexador: "cdi", taxa: 110.5, vencimento: "2028-01-03", observacao: null, plano: null, tabela_ir: null });
   });
 
   it("recusa taxa fora do razoável e nome vazio", () => {
@@ -185,5 +185,43 @@ describe("validação", () => {
     expect(descreverTaxa("cdi", "110.5")).toBe("110,5% do CDI");
     expect(descreverTaxa("ipca", 6.25)).toBe("IPCA + 6,25% a.a.");
     expect(descreverTaxa("prefixado", 12)).toBe("12% a.a. prefixado");
+  });
+});
+
+describe("previdência (PGBL/VGBL)", () => {
+  const prev = { tipo: "previdencia", nome: "Previdência Banco X", indexador: "informado", taxa: "", vencimento: "2030-01-01", observacao: "", plano: "pgbl", tabelaIr: "regressiva" };
+
+  it("aceita só pelo extrato, sem taxa e sem vencimento", () => {
+    expect(validarTitulo(prev).titulo).toEqual({
+      tipo: "previdencia", nome: "Previdência Banco X", indexador: "informado", taxa: 0, vencimento: null, observacao: null, plano: "pgbl", tabela_ir: "regressiva",
+    });
+    expect(validarTitulo({ ...prev, tabelaIr: "" }).titulo?.tabela_ir).toBeNull();
+  });
+
+  it("pede o plano e só aceita os jeitos de acompanhar da previdência", () => {
+    expect(validarTitulo({ ...prev, plano: "" }).erros.plano).toBeTruthy();
+    expect(validarTitulo({ ...prev, indexador: "ipca", taxa: "5" }).erros.indexador).toBeTruthy();
+    expect(validarTitulo({ ...prev, indexador: "cdi", taxa: "" }).erros.taxa).toBeTruthy();
+    expect(validarTitulo({ ...prev, indexador: "cdi", taxa: "95" }).titulo?.taxa).toBe(95);
+    // Título comum não aceita "só pelo extrato" nem plano.
+    expect(validarTitulo({ ...prev, tipo: "cdb" }).erros.indexador).toBeTruthy();
+    expect(validarTitulo({ ...prev, tipo: "cdb", indexador: "cdi", taxa: "100" }).titulo?.plano).toBeNull();
+  });
+
+  it("só pelo extrato: último extrato mais contribuições, menos resgates", () => {
+    const movimentos: Movimento[] = [
+      { tipo: "saldo_inicial", data: "2026-01-05", valor: 10000 },
+      { tipo: "aplicacao", data: "2026-02-10", valor: 500 },
+      { tipo: "valor_informado", data: "2026-03-31", valor: 11200 },
+      { tipo: "aplicacao", data: "2026-04-10", valor: 500 },
+      { tipo: "resgate", data: "2026-05-04", valor: 1000 },
+    ];
+    const r = evoluir({ indexador: "informado", taxa: 0 }, movimentos, {}, ["2026-02-28", "2026-03-31", "2026-04-30", "2026-06-30"]);
+    expect(r.get("2026-02-28")!.valor).toBe(10500);
+    expect(r.get("2026-03-31")!.valor).toBe(11200);
+    expect(r.get("2026-04-30")!.valor).toBe(11700);
+    expect(r.get("2026-06-30")!.valor).toBe(10700);
+    expect(r.get("2026-06-30")!.estimado).toBe(false);
+    expect(descreverTaxa("informado", 0)).toBe("Pelo valor do extrato");
   });
 });

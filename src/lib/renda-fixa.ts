@@ -31,8 +31,30 @@ export const INDEXADORES = [
   { valor: "prefixado", rotulo: "Prefixado (taxa ao ano)" },
 ] as const;
 
-export type TipoRendaFixa = (typeof TIPOS_RENDA_FIXA)[number]["valor"];
-export type Indexador = (typeof INDEXADORES)[number]["valor"];
+/**
+ * Previdência privada (PGBL/VGBL): um tipo de título à parte, com tela própria. O valor vem
+ * do extrato da seguradora; entre um extrato e outro, o app só estima se a pessoa escolher
+ * um rendimento aproximado (% do CDI ou taxa ao ano). Decisão do dono em 10/12/2026.
+ */
+export const TIPO_PREVIDENCIA = "previdencia";
+export const INDEXADORES_PREVIDENCIA = [
+  { valor: "informado", rotulo: "Só pelo extrato (sem estimativa)" },
+  { valor: "cdi", rotulo: "Estimar por % do CDI" },
+  { valor: "prefixado", rotulo: "Estimar por uma taxa ao ano" },
+] as const;
+export const PLANOS = [
+  { valor: "pgbl", rotulo: "PGBL" },
+  { valor: "vgbl", rotulo: "VGBL" },
+] as const;
+export const TABELAS_IR = [
+  { valor: "progressiva", rotulo: "Progressiva" },
+  { valor: "regressiva", rotulo: "Regressiva" },
+] as const;
+export type Plano = (typeof PLANOS)[number]["valor"];
+export type TabelaIr = (typeof TABELAS_IR)[number]["valor"];
+
+export type TipoRendaFixa = (typeof TIPOS_RENDA_FIXA)[number]["valor"] | typeof TIPO_PREVIDENCIA;
+export type Indexador = (typeof INDEXADORES)[number]["valor"] | "informado";
 export type TipoMovimento = "saldo_inicial" | "aplicacao" | "resgate" | "valor_informado";
 
 const ROTULO_CURTO: Record<string, string> = {
@@ -42,6 +64,7 @@ const ROTULO_CURTO: Record<string, string> = {
   debenture: "Debênture",
   cri_cra: "CRI/CRA",
   outro: "Renda fixa",
+  previdencia: "Previdência",
 };
 export const nomeDoTipoRendaFixa = (tipo: string) => ROTULO_CURTO[tipo] ?? tipo;
 
@@ -50,6 +73,7 @@ const pct = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 
 /** "110% do CDI", "IPCA + 6,25% a.a.", "12,5% a.a. prefixado", "100% da Selic". */
 export function descreverTaxa(indexador: string, taxa: number | string): string {
   const t = Number(taxa);
+  if (indexador === "informado") return "Pelo valor do extrato";
   if (indexador === "cdi") return `${pct(t)}% do CDI`;
   if (indexador === "selic") return `${pct(t)}% da Selic`;
   if (indexador === "ipca") return t > 0 ? `IPCA + ${pct(t)}% a.a.` : "IPCA";
@@ -222,6 +246,8 @@ function fatorDoDia(titulo: Titulo, indices: Indices) {
   const chaves = serie ? [...serie.keys()].sort() : [];
   return (dia: string): { fator: number; projetado: boolean; semIndice: boolean } => {
     if (titulo.indexador === "prefixado") return { fator: fixo, projetado: false, semIndice: false };
+    // Só pelo extrato: não rende entre um extrato e outro.
+    if (titulo.indexador === "informado") return { fator: 1, projetado: false, semIndice: false };
     if (!serie || chaves.length === 0) {
       // Sem o índice: só a parte fixa do IPCA +; CDI e Selic ficam parados.
       return { fator: titulo.indexador === "ipca" ? fixo : 1, projetado: true, semIndice: true };
@@ -341,7 +367,16 @@ export function primeiraData(movimentos: { data: string }[]): string | null {
 
 // ---------------------------------------------------------------- validação
 
-export type ErrosTitulo = { tipo?: string; nome?: string; indexador?: string; taxa?: string; vencimento?: string; observacao?: string };
+export type ErrosTitulo = {
+  tipo?: string;
+  nome?: string;
+  indexador?: string;
+  taxa?: string;
+  vencimento?: string;
+  observacao?: string;
+  plano?: string;
+  tabela_ir?: string;
+};
 export type TituloValidado = {
   tipo: TipoRendaFixa;
   nome: string;
@@ -349,9 +384,11 @@ export type TituloValidado = {
   taxa: number;
   vencimento: string | null;
   observacao: string | null;
+  plano: Plano | null;
+  tabela_ir: TabelaIr | null;
 };
 
-const LIMITE_TAXA: Record<Indexador, { max: number; texto: string }> = {
+const LIMITE_TAXA: Record<Exclude<Indexador, "informado">, { max: number; texto: string }> = {
   cdi: { max: 300, texto: "Digite o percentual do CDI, como 100 ou 110,5." },
   selic: { max: 300, texto: "Digite o percentual da Selic, como 100." },
   ipca: { max: 50, texto: "Digite a taxa ao ano além do IPCA, como 6,25 (ou 0)." },
@@ -365,20 +402,28 @@ export function validarTitulo(campos: {
   taxa: string;
   vencimento: string;
   observacao: string;
+  plano?: string;
+  tabelaIr?: string;
 }): { erros: ErrosTitulo; titulo?: TituloValidado } {
   const erros: ErrosTitulo = {};
   const tipo = campos.tipo as TipoRendaFixa;
-  if (!TIPOS_RENDA_FIXA.some((t) => t.valor === tipo)) erros.tipo = "Escolha o tipo.";
+  const previdencia = tipo === TIPO_PREVIDENCIA;
+  if (!previdencia && !TIPOS_RENDA_FIXA.some((t) => t.valor === tipo)) erros.tipo = "Escolha o tipo.";
   const nome = campos.nome.trim().replace(/\s+/g, " ");
-  if (!nome) erros.nome = 'Dê um nome, como "CDB Banco X 2028" ou "Tesouro Selic 2029".';
+  if (!nome)
+    erros.nome = previdencia ? 'Dê um nome, como "Previdência Banco X".' : 'Dê um nome, como "CDB Banco X 2028" ou "Tesouro Selic 2029".';
   else if (nome.length > 120) erros.nome = "Use até 120 caracteres.";
   const indexador = campos.indexador as Indexador;
-  const valido = INDEXADORES.some((t) => t.valor === indexador);
-  if (!valido) erros.indexador = "Escolha como o título rende.";
+  const valido = (previdencia ? INDEXADORES_PREVIDENCIA : INDEXADORES).some((t) => t.valor === indexador);
+  if (!valido) erros.indexador = previdencia ? "Escolha como acompanhar o valor." : "Escolha como o título rende.";
+  const plano = (campos.plano ?? "") as Plano;
+  const tabelaIr = (campos.tabelaIr ?? "") as TabelaIr;
+  if (previdencia && !PLANOS.some((p) => p.valor === plano)) erros.plano = "Escolha PGBL ou VGBL (está no extrato ou no contrato).";
+  if (previdencia && tabelaIr && !TABELAS_IR.some((t) => t.valor === tabelaIr)) erros.tabela_ir = "Escolha a tabela ou deixe sem.";
   const taxaTexto = campos.taxa.replace("%", "").trim();
-  const taxa = lerDecimal(taxaTexto);
-  if (valido) {
-    const limite = LIMITE_TAXA[indexador];
+  const taxa = indexador === "informado" ? 0 : lerDecimal(taxaTexto);
+  if (valido && indexador !== "informado") {
+    const limite = LIMITE_TAXA[indexador as Exclude<Indexador, "informado">];
     const minimo = indexador === "ipca" ? 0 : 0.0001;
     if (taxa === null || taxa < minimo || taxa > limite.max || !/^[\d.,]+$/.test(taxaTexto) || (taxaTexto.split(/[,]/)[1]?.length ?? 0) > 4)
       erros.taxa = limite.texto;
@@ -395,8 +440,10 @@ export function validarTitulo(campos: {
       nome,
       indexador,
       taxa: Math.round(taxa! * 10000) / 10000,
-      vencimento: vencimento || null,
+      vencimento: previdencia ? null : vencimento || null,
       observacao: observacao || null,
+      plano: previdencia ? plano : null,
+      tabela_ir: previdencia && tabelaIr ? tabelaIr : null,
     },
   };
 }

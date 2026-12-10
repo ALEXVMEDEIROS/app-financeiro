@@ -12,12 +12,15 @@ import {
   nomeDoMovimento,
   nomeDoTipoRendaFixa,
   ordenarMovimentos,
+  PLANOS,
   primeiraData,
+  TABELAS_IR,
+  TIPO_PREVIDENCIA,
   situacaoNaData,
   type Movimento,
 } from "@/lib/renda-fixa";
 import { createClient } from "@/lib/supabase/server";
-import { carregarContas } from "../../dados";
+import { carregarCategoriasDeDespesa, carregarContas } from "../../dados";
 import { apagarMovimento } from "../acoes";
 import { ExcluirTitulo, FormMovimento, FormTitulo } from "../formularios";
 
@@ -44,6 +47,14 @@ const AVISOS: Record<string, string> = {
   titulo: "Título alterado.",
 };
 
+const AVISOS_PREVIDENCIA: Record<string, string> = {
+  saldo_inicial: "Saldo inicial registrado.",
+  aplicacao: "Contribuição registrada.",
+  resgate: "Resgate registrado.",
+  valor_informado: "Saldo do extrato registrado.",
+  titulo: "Plano alterado.",
+};
+
 function Sinal({ valor }: { valor: number }) {
   return (
     <span className={`tabular-nums ${valor > 0 ? "text-pos" : valor < 0 ? "text-neg" : ""}`}>
@@ -61,15 +72,29 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const supabase = await createClient();
   const { data: titulo } = await supabase
     .from("titulos_renda_fixa")
-    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao")
+    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao, plano, tabela_ir")
     .eq("id", id)
     .maybeSingle();
   if (!titulo) notFound();
-  const [movimentosR, contas] = await Promise.all([
-    supabase.from("movimentos_renda_fixa").select("id, tipo, data, valor, investido, resgate_total, observacao, criado_em").eq("titulo_id", id),
+  const previdencia = titulo.tipo === TIPO_PREVIDENCIA;
+  const [movimentosR, contas, categoriasDespesa] = await Promise.all([
+    supabase
+      .from("movimentos_renda_fixa")
+      .select("id, tipo, data, valor, investido, resgate_total, observacao, criado_em, lancamento_id")
+      .eq("titulo_id", id),
     carregarContas(supabase),
+    previdencia ? carregarCategoriasDeDespesa(supabase) : Promise.resolve(null),
   ]);
-  const movimentos = (movimentosR.data ?? []) as (Movimento & { id: string; observacao: string | null })[];
+  const movimentos = (movimentosR.data ?? []) as (Movimento & { id: string; observacao: string | null; lancamento_id: string | null })[];
+  // A conta e a categoria da última contribuição lançada viram a sugestão da próxima.
+  const ultimaDespesa = previdencia
+    ? ordenarMovimentos(movimentos.filter((m) => m.lancamento_id)).at(-1)?.lancamento_id
+    : undefined;
+  const { data: lancamentoAnterior } = ultimaDespesa
+    ? await supabase.from("lancamentos").select("conta_id, categoria_id").eq("id", ultimaDespesa).maybeSingle()
+    : { data: null };
+  const rotulos = previdencia ? AVISOS_PREVIDENCIA : AVISOS;
+  const nomeMov = (tipo: string) => (previdencia && tipo === "aplicacao" ? "Contribuição" : nomeDoMovimento(tipo));
   const indices = await carregarIndices(new Set([titulo.indexador]), primeiraData(movimentos), hoje);
   const s = situacaoNaData(titulo, movimentos, indices, hoje);
   const historico = ordenarMovimentos(movimentos).reverse();
@@ -80,7 +105,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const aviso = contaNova
     ? "Conta cadastrada. Ela já está escolhida em \"Editar título\": salve para ligar ao título." +
       (aplicado ? " O valor que você informou está pronto em \"Registrar\", abaixo: confira e registre." : "")
-    : busca.erro ? null : busca.novo ? "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial." : busca.apagado ? "Registro apagado." : busca.salvo ? AVISOS[busca.salvo] : null;
+    : busca.erro ? null : busca.novo ? (previdencia ? "Plano cadastrado. Registre o saldo do último extrato ou a primeira contribuição." : "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial.") : busca.apagado ? "Registro apagado." : busca.salvo ? rotulos[busca.salvo] : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,19 +125,30 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         </Link>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{titulo.nome}</h1>
         <p className="text-sm text-muted">
-          {nomeDoTipoRendaFixa(titulo.tipo)} · {descreverTaxa(titulo.indexador, titulo.taxa)}
+          {previdencia
+            ? <>Previdência {PLANOS.find((p) => p.valor === titulo.plano)?.rotulo ?? ""}{titulo.tabela_ir && <> · tabela {TABELAS_IR.find((t) => t.valor === titulo.tabela_ir)?.rotulo.toLowerCase()}</>}</>
+            : nomeDoTipoRendaFixa(titulo.tipo)}{" "}
+          · {previdencia && titulo.indexador !== "informado" ? `estimativa por ${descreverTaxa(titulo.indexador, titulo.taxa)}` : descreverTaxa(titulo.indexador, titulo.taxa)}
           {titulo.vencimento && <> · vence em {formatarData(titulo.vencimento)}</>}
         </p>
       </div>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Valor">
         <p className="flex items-center gap-2 text-sm font-semibold text-muted">
-          Valor estimado hoje
+          {previdencia ? (titulo.indexador === "informado" ? "Saldo pelo extrato" : "Saldo estimado hoje") : "Valor estimado hoje"}
+          {previdencia ? (
+            <Ajuda titulo="Saldo do plano">
+              É o saldo do último extrato que você registrou, mais as contribuições e menos os resgates depois dele
+              {titulo.indexador === "informado" ? "" : ", com o rendimento aproximado que você escolheu"}. Valor bruto, antes do
+              imposto de renda e das taxas do plano. O saldo de verdade é o do extrato da seguradora ou do banco.
+            </Ajuda>
+          ) : (
           <Ajuda titulo="Valor estimado">
             Calculado pelo rendimento contratado, dia útil a dia útil, com o CDI, a Selic ou o IPCA publicados pelo Banco
             Central. É o valor bruto, antes do imposto de renda e de outras taxas. No Tesouro e em títulos vendidos antes
             do vencimento, o valor de venda pode ser diferente. Para acertar, registre o valor do extrato.
           </Ajuda>
+          )}
         </p>
         <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(s.valor)}</p>
         {s.valorInformadoEm && (
@@ -135,7 +171,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         )}
         <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-3 sm:gap-2">
           <div className="flex items-baseline justify-between sm:block">
-            <dt className="text-xs text-muted">Aplicado (ainda no título)</dt>
+            <dt className="text-xs text-muted">{previdencia ? "Contribuído (ainda no plano)" : "Aplicado (ainda no título)"}</dt>
             <dd className="font-semibold">{formatarMoeda(s.investido)}</dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
@@ -153,13 +189,25 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Registrar">
-        <h2 className="font-display text-lg font-bold">Registrar aplicação, resgate ou valor do extrato</h2>
+        <h2 className="font-display text-lg font-bold">
+          {previdencia ? "Registrar contribuição, resgate ou saldo do extrato" : "Registrar aplicação, resgate ou valor do extrato"}
+        </h2>
         <FormMovimento
           key={`mov-${busca.n ?? ""}-${aplicado ?? ""}`}
           tituloId={titulo.id}
           hoje={hoje}
           temSaldoInicial={movimentos.some((m) => m.tipo === "saldo_inicial")}
           semMovimentos={movimentos.length === 0}
+          previdencia={
+            categoriasDespesa
+              ? {
+                  contas,
+                  categorias: categoriasDespesa.categorias,
+                  contaSugerida: lancamentoAnterior?.conta_id ?? undefined,
+                  categoriaSugerida: lancamentoAnterior?.categoria_id ?? categoriasDespesa.sugerida,
+                }
+              : undefined
+          }
           inicial={
             aplicado
               ? {
@@ -184,12 +232,13 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
                 <span className="w-24 shrink-0 tabular-nums text-muted">{formatarData(m.data)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">
-                    {nomeDoMovimento(m.tipo)}
+                    {nomeMov(m.tipo)}
                     {m.tipo === "resgate" && m.resgate_total && " (tudo)"}
                   </span>
                   {m.tipo === "saldo_inicial" && Number(m.investido) > 0 && (
                     <span className="block text-xs text-muted tabular-nums">aplicado no começo: {formatarMoeda(Number(m.investido))}</span>
                   )}
+                  {m.lancamento_id && <span className="block text-xs text-muted">lançada também como despesa</span>}
                   {m.observacao && <span className="block truncate text-xs text-muted" title={m.observacao}>{m.observacao}</span>}
                 </span>
                 <span className={`shrink-0 font-semibold tabular-nums ${m.tipo === "resgate" ? "text-pos" : ""}`}>
@@ -198,7 +247,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
                 <form action={apagarMovimento.bind(null, titulo.id, m.id)}>
                   <button
                     type="submit"
-                    aria-label={`Apagar ${nomeDoMovimento(m.tipo).toLowerCase()} de ${formatarData(m.data)}`}
+                    aria-label={`Apagar ${nomeMov(m.tipo).toLowerCase()} de ${formatarData(m.data)}${m.lancamento_id ? " e a despesa dela" : ""}`}
                     className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted hover:text-neg"
                   >
                     ✕
@@ -211,7 +260,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
       </section>
 
       <details className="rounded-xl border border-line p-4" open={Boolean(contaNova) || !titulo.conta_id}>
-        <summary className="cursor-pointer font-semibold">Editar título</summary>
+        <summary className="cursor-pointer font-semibold">{previdencia ? "Editar plano" : "Editar título"}</summary>
         {!titulo.conta_id && !contaNova && (
           <p className="mt-2 text-sm text-muted">Informe o banco ou a corretora onde a aplicação está.</p>
         )}
@@ -227,11 +276,13 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
               vencimento: titulo.vencimento,
               contaId: contaNova ?? titulo.conta_id,
               observacao: titulo.observacao,
+              plano: titulo.plano,
+              tabelaIr: titulo.tabela_ir,
             }}
             contas={contas}
           />
           <div>
-            <ExcluirTitulo id={titulo.id} nome={titulo.nome} />
+            <ExcluirTitulo id={titulo.id} nome={titulo.nome} previdencia={previdencia} />
           </div>
         </div>
       </details>

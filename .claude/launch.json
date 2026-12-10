@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "homolog",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev-homolog.mjs"],
+      "port": 3001
+    }
+  ]
+}

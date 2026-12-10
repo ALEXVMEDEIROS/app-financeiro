@@ -15,6 +15,8 @@ export type TituloCarregado = {
   taxa: number;
   vencimento: string | null;
   conta_id: string | null;
+  /** Previdência: pgbl ou vgbl. */
+  plano: string | null;
   /** Situação em cada data pedida. */
   situacao: Map<string, SituacaoTitulo>;
 };
@@ -31,7 +33,7 @@ export type RendaFixa = {
 /** Títulos com a situação nas datas pedidas (hoje sempre entra). */
 export async function carregarRendaFixa(supabase: Cliente, datas: string[], hoje: string): Promise<RendaFixa> {
   const [titulosR, movimentosR] = await Promise.all([
-    supabase.from("titulos_renda_fixa").select("id, tipo, nome, indexador, taxa, vencimento, conta_id").order("nome"),
+    supabase.from("titulos_renda_fixa").select("id, tipo, nome, indexador, taxa, vencimento, conta_id, plano").order("nome"),
     supabase.from("movimentos_renda_fixa").select("titulo_id, tipo, data, valor, investido, resgate_total, criado_em"),
   ]);
   if (titulosR.error || movimentosR.error) return { titulos: [], total: () => 0, semIndice: false, erro: true };

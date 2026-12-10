@@ -3,14 +3,22 @@
 import { redirect } from "next/navigation";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { mensagemDeErro } from "@/lib/erros-banco";
-import { validarMovimento, validarTitulo, type ErrosMovimento, type ErrosTitulo } from "@/lib/renda-fixa";
+import { TIPO_PREVIDENCIA, validarMovimento, validarTitulo, type ErrosMovimento, type ErrosTitulo } from "@/lib/renda-fixa";
 import { createClient } from "@/lib/supabase/server";
 
 // Ações da renda fixa (R14, etapa 3). Tudo passa pela proteção por usuário do banco (RLS).
 
 export type EstadoRendaFixa = {
   mensagem?: string;
-  erros?: ErrosTitulo & ErrosMovimento & { conta_id?: string; saldo_valor?: string; saldo_data?: string; saldo_investido?: string };
+  erros?: ErrosTitulo &
+    ErrosMovimento & {
+      conta_id?: string;
+      saldo_valor?: string;
+      saldo_data?: string;
+      saldo_investido?: string;
+      despesa_conta_id?: string;
+      despesa_categoria_id?: string;
+    };
   valores?: Record<string, string>;
 };
 
@@ -21,7 +29,7 @@ const BASE = "/patrimonio/investimentos/renda-fixa";
 export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormData): Promise<EstadoRendaFixa> {
   const id = texto(formData, "id");
   const valores = Object.fromEntries(
-    ["tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "observacao", "saldo_valor", "saldo_data", "saldo_investido"].map((c) => [
+    ["tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "observacao", "saldo_valor", "saldo_data", "saldo_investido", "plano", "tabela_ir"].map((c) => [
       c,
       texto(formData, c),
     ]),
@@ -33,10 +41,16 @@ export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormDat
     taxa: valores.taxa,
     vencimento: valores.vencimento,
     observacao: valores.observacao,
+    plano: valores.plano,
+    tabelaIr: valores.tabela_ir,
   });
+  const previdencia = valores.tipo === TIPO_PREVIDENCIA;
   // Toda aplicação fica numa instituição (banco ou corretora), cadastrada como conta.
   const todos: EstadoRendaFixa["erros"] = { ...erros };
-  if (!valores.conta_id) todos.conta_id = "Escolha o banco ou a corretora onde a aplicação está (ou cadastre uma conta nova).";
+  if (!valores.conta_id)
+    todos.conta_id = previdencia
+      ? "Escolha o banco ou a seguradora onde o plano está (ou cadastre uma conta nova)."
+      : "Escolha o banco ou a corretora onde a aplicação está (ou cadastre uma conta nova).";
   // Título que a pessoa já tem: o valor de hoje entra junto, como saldo inicial.
   let saldo: ReturnType<typeof validarMovimento>["movimento"];
   if (!id && valores.saldo_valor.trim()) {
@@ -87,14 +101,18 @@ export async function excluirTitulo(_anterior: EstadoRendaFixa, formData: FormDa
   const supabase = await createClient();
   const { error } = await supabase.from("titulos_renda_fixa").delete().eq("id", id);
   if (error) return { mensagem: mensagemDeErro(error) };
-  redirect("/patrimonio/investimentos?excluido=renda-fixa");
+  // A despesa das contribuições fica em Lançamentos (só perde a ligação com o plano).
+  redirect(`/patrimonio/investimentos?excluido=${texto(formData, "previdencia") ? "previdencia" : "renda-fixa"}`);
 }
 
 /** Saldo inicial, aplicação, resgate ou valor do extrato. */
 export async function salvarMovimento(_anterior: EstadoRendaFixa, formData: FormData): Promise<EstadoRendaFixa> {
   const tituloId = texto(formData, "titulo_id");
   const valores = Object.fromEntries(
-    ["tipo", "data", "valor", "investido", "resgate_total", "observacao"].map((c) => [c, texto(formData, c)]),
+    ["tipo", "data", "valor", "investido", "resgate_total", "observacao", "lancar_despesa", "despesa_conta_id", "despesa_categoria_id"].map((c) => [
+      c,
+      texto(formData, c),
+    ]),
   );
   const { erros, movimento } = validarMovimento(
     {
@@ -107,9 +125,36 @@ export async function salvarMovimento(_anterior: EstadoRendaFixa, formData: Form
     },
     hojeEmSaoPaulo(),
   );
-  if (!movimento) return { erros, valores };
+  // Previdência: a contribuição também vira uma despesa paga em Lançamentos (decisão do dono, 10/12/2026).
+  const comDespesa = valores.tipo === "aplicacao" && valores.lancar_despesa === "sim";
+  const todos: EstadoRendaFixa["erros"] = { ...erros };
+  if (comDespesa && !valores.despesa_conta_id) todos.despesa_conta_id = "Escolha a conta de onde saiu o dinheiro.";
+  if (comDespesa && !valores.despesa_categoria_id) todos.despesa_categoria_id = "Escolha a categoria da despesa.";
+  if (!movimento || Object.keys(todos).length) return { erros: todos, valores };
   const supabase = await createClient();
+  let lancamentoId: string | null = null;
+  if (comDespesa) {
+    const { data: titulo } = await supabase.from("titulos_renda_fixa").select("nome, tipo").eq("id", tituloId).maybeSingle();
+    if (!titulo || titulo.tipo !== TIPO_PREVIDENCIA) return { mensagem: "Plano de previdência não encontrado.", valores };
+    const { data: lancamento, error: erroLancamento } = await supabase
+      .from("lancamentos")
+      .insert({
+        tipo: "despesa",
+        data_lancamento: hojeEmSaoPaulo(),
+        data_vencimento: movimento.data,
+        data_pagamento: movimento.data,
+        valor: movimento.valor,
+        conta_id: valores.despesa_conta_id,
+        categoria_id: valores.despesa_categoria_id,
+        observacao: `Contribuição à previdência: ${titulo.nome}`.slice(0, 500),
+      })
+      .select("id")
+      .single();
+    if (erroLancamento || !lancamento) return { mensagem: mensagemDeErro(erroLancamento), valores };
+    lancamentoId = lancamento.id;
+  }
   const { error } = await supabase.from("movimentos_renda_fixa").insert({
+    lancamento_id: lancamentoId,
     titulo_id: tituloId,
     tipo: movimento.tipo,
     data: movimento.data,
@@ -119,6 +164,8 @@ export async function salvarMovimento(_anterior: EstadoRendaFixa, formData: Form
     observacao: movimento.observacao,
   });
   if (error) {
+    // Sem o registro no plano, a despesa ficaria solta: desfaz.
+    if (lancamentoId) await supabase.from("lancamentos").delete().eq("id", lancamentoId);
     if (error.code === "23505" && (error.message ?? "").includes("saldo_inicial"))
       return { mensagem: "Este título já tem saldo inicial. Para mudar, apague o atual no histórico e registre de novo.", valores };
     return { mensagem: mensagemDeErro(error), valores };
@@ -128,7 +175,10 @@ export async function salvarMovimento(_anterior: EstadoRendaFixa, formData: Form
 
 export async function apagarMovimento(tituloId: string, movimentoId: string) {
   const supabase = await createClient();
+  const { data: movimento } = await supabase.from("movimentos_renda_fixa").select("lancamento_id").eq("id", movimentoId).maybeSingle();
   const { error } = await supabase.from("movimentos_renda_fixa").delete().eq("id", movimentoId);
+  // A contribuição da previdência leva junto a despesa que ela criou em Lançamentos.
+  if (!error && movimento?.lancamento_id) await supabase.from("lancamentos").delete().eq("id", movimento.lancamento_id);
   if (error) redirect(`${BASE}/${tituloId}?erro=${encodeURIComponent(mensagemDeErro(error))}`);
   redirect(`${BASE}/${tituloId}?apagado=1`);
 }

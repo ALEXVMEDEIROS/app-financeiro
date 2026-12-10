@@ -20,6 +20,8 @@ type Busca = Promise<{
   aplicado?: string;
   data?: string;
   investido?: string;
+  plano?: string;
+  tabela_ir?: string;
 }>;
 
 async function Formulario({ searchParams }: { searchParams: Busca }) {
@@ -34,7 +36,7 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
       {conta && (
         <p className="rounded-lg bg-pos/10 px-3 py-2 text-sm font-semibold text-pos" role="status">
           Conta cadastrada e já escolhida abaixo.{" "}
-          {lerValor(b.aplicado ?? "") ? "O valor aplicado está em \"Já tenho este título\". " : ""}Confira os dados e salve.
+          {lerValor(b.aplicado ?? "") && b.tipo !== "previdencia" ? "O valor aplicado está em \"Já tenho este título\". " : ""}Confira os dados e salve.
         </p>
       )}
       <FormTitulo
@@ -49,6 +51,8 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
           saldoValor: lerValor(b.aplicado ?? "") ?? undefined,
           saldoData: dataValida(b.data ?? "") ? b.data : undefined,
           saldoInvestido: lerValor(b.investido ?? "") ?? undefined,
+          plano: curto(b.plano) || undefined,
+          tabelaIr: curto(b.tabela_ir) || undefined,
         }}
         contas={contas}
         hoje={hojeEmSaoPaulo()}
@@ -57,15 +61,36 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
   );
 }
 
-export default function PaginaNovaRendaFixa({ searchParams }: { searchParams: Busca }) {
+async function Cabecalho({ searchParams }: { searchParams: Busca }) {
+  const { tipo } = await searchParams;
+  if (tipo === "previdencia")
+    return (
+      <>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">Nova previdência</h1>
+        <p className="text-sm text-muted">
+          Plano de previdência privada (PGBL ou VGBL). Cadastre onde está e o saldo do último extrato; depois registre as
+          contribuições e, de vez em quando, o saldo de um extrato novo.
+        </p>
+      </>
+    );
   return (
-    <div className="flex max-w-xl flex-col gap-4">
+    <>
       <h1 className="font-display text-3xl font-extrabold tracking-tight">Nova renda fixa</h1>
       <p className="text-sm text-muted">
         CDB, LCI, LCA, Tesouro Direto, debêntures e outros títulos. Cadastre onde está e como o título rende; depois
         registre a aplicação (ou o saldo de hoje, se você já tem o título). O app calcula o valor sozinho pelo CDI, pela
         Selic, pelo IPCA ou pela taxa prefixada.
       </p>
+    </>
+  );
+}
+
+export default function PaginaNovaRendaFixa({ searchParams }: { searchParams: Busca }) {
+  return (
+    <div className="flex max-w-xl flex-col gap-4">
+      <Suspense fallback={<h1 className="font-display text-3xl font-extrabold tracking-tight">Novo investimento</h1>}>
+        <Cabecalho searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<p className="text-muted">Carregando…</p>}>
         <Formulario searchParams={searchParams} />
       </Suspense>

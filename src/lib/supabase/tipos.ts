@@ -733,6 +733,7 @@ export type Database = {
           data: string
           id: string
           investido: number | null
+          lancamento_id: string | null
           observacao: string | null
           resgate_total: boolean
           tipo: string
@@ -746,6 +747,7 @@ export type Database = {
           data: string
           id?: string
           investido?: number | null
+          lancamento_id?: string | null
           observacao?: string | null
           resgate_total?: boolean
           tipo: string
@@ -758,6 +760,7 @@ export type Database = {
           data?: string
           id?: string
           investido?: number | null
+          lancamento_id?: string | null
           observacao?: string | null
           resgate_total?: boolean
           tipo?: string
@@ -766,6 +769,13 @@ export type Database = {
           valor?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "movimentos_renda_fixa_usuario_id_lancamento_id_fkey"
+            columns: ["usuario_id", "lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "lancamentos"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "movimentos_renda_fixa_usuario_id_titulo_id_fkey"
             columns: ["usuario_id", "titulo_id"]
@@ -985,6 +995,8 @@ export type Database = {
           indexador: string
           nome: string
           observacao: string | null
+          plano: string | null
+          tabela_ir: string | null
           taxa: number
           tipo: string
           usuario_id: string
@@ -998,6 +1010,8 @@ export type Database = {
           indexador: string
           nome: string
           observacao?: string | null
+          plano?: string | null
+          tabela_ir?: string | null
           taxa: number
           tipo: string
           usuario_id?: string
@@ -1010,6 +1024,8 @@ export type Database = {
           indexador?: string
           nome?: string
           observacao?: string | null
+          plano?: string | null
+          tabela_ir?: string | null
           taxa?: number
           tipo?: string
           usuario_id?: string

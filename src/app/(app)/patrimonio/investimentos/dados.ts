@@ -29,3 +29,19 @@ export async function carregarCategoriasDeReceita(supabase: Cliente): Promise<{ 
   const sugerida = lista.flatMap((g) => g.opcoes).find((o) => /invest|dividend|rendimento|provento/i.test(o.rotulo))?.valor;
   return { categorias: lista, sugerida };
 }
+
+/** Categorias de despesa, por grupo; sugere a primeira com "previd" no nome (contribuição à previdência). */
+export async function carregarCategoriasDeDespesa(supabase: Cliente): Promise<{ categorias: GrupoDeOpcoes[]; sugerida?: string }> {
+  const [grupos, categorias] = await Promise.all([
+    supabase.from("grupos").select("id, nome, ordem").eq("ativo", true).eq("natureza", "despesa").order("ordem"),
+    supabase.from("categorias").select("id, nome, grupo_id").eq("ativa", true).order("nome"),
+  ]);
+  const lista = (grupos.data ?? [])
+    .map((g) => ({
+      grupo: g.nome,
+      opcoes: (categorias.data ?? []).filter((c) => c.grupo_id === g.id).map((c) => ({ valor: c.id, rotulo: c.nome })),
+    }))
+    .filter((g) => g.opcoes.length > 0);
+  const sugerida = lista.flatMap((g) => g.opcoes).find((o) => /previd/i.test(o.rotulo))?.valor;
+  return { categorias: lista, sugerida };
+}

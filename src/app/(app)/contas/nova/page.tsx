@@ -21,6 +21,8 @@ type Parametros = Promise<{
   aplicado?: string;
   data?: string;
   investido?: string;
+  plano?: string;
+  tabela_ir?: string;
 }>;
 
 async function Formulario({ searchParams }: { searchParams: Parametros }) {
@@ -52,15 +54,16 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
   if (busca.de === "renda-fixa") {
     // Vindo do cadastro de um título de renda fixa (R14): depois de salvar, volta ao título.
     const dados = new URLSearchParams();
-    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "titulo", "investido"] as const) {
+    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "titulo", "investido", "plano", "tabela_ir"] as const) {
       const v = (busca[c] ?? "").slice(0, 120);
       if (v) dados.set(c, v);
     }
     return (
       <>
         <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
-          Conta do banco ou da corretora onde a aplicação está. Depois de salvar, você volta ao cadastro da renda fixa com
-          esta conta já escolhida e o valor aplicado como saldo inicial do título.
+          {busca.tipo === "previdencia"
+            ? "Conta do banco ou da seguradora onde o plano de previdência está. Depois de salvar, você volta ao cadastro do plano com esta conta já escolhida."
+            : "Conta do banco ou da corretora onde a aplicação está. Depois de salvar, você volta ao cadastro da renda fixa com esta conta já escolhida e o valor aplicado como saldo inicial do título."}
         </p>
         <FormConta
           inicial={{

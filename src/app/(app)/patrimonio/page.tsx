@@ -280,6 +280,9 @@ async function Conteudo() {
             <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Nova renda fixa
             </Link>
+            <Link href="/patrimonio/investimentos/previdencia/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Nova previdência
+            </Link>
             <Link href="/patrimonio/investimentos/importar-proventos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               Importar proventos da B3
             </Link>
@@ -314,7 +317,7 @@ async function Conteudo() {
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
                     <span className="font-semibold tabular-nums">{formatarMoeda(t.situacao.get(hoje)!.valor)}</span>
-                    <span className="text-xs text-muted">estimado hoje</span>
+                    <span className="text-xs text-muted">{t.indexador === "informado" ? "pelo extrato" : "estimado hoje"}</span>
                   </div>
                 </Link>
               </li>

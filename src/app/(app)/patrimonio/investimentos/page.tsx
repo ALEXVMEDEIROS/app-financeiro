@@ -6,7 +6,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo, somarMeses } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
-import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
+import { descreverTaxa, nomeDoTipoRendaFixa, TIPO_PREVIDENCIA } from "@/lib/renda-fixa";
 import { carregarRendaFixa, type TituloCarregado } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 
@@ -67,9 +67,12 @@ function CartaoTitulo({ titulo, hoje }: { titulo: TituloCarregado; hoje: string 
       >
         <div className="min-w-0">
           <p className="truncate font-semibold" title={titulo.nome}>{titulo.nome}</p>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipoRendaFixa(titulo.tipo)}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            {nomeDoTipoRendaFixa(titulo.tipo)}
+            {titulo.plano && ` ${titulo.plano.toUpperCase()}`}
+          </p>
           <p className="text-xs text-muted">
-            {descreverTaxa(titulo.indexador, titulo.taxa)}
+            {titulo.tipo === TIPO_PREVIDENCIA && titulo.indexador !== "informado" ? `estimativa por ${descreverTaxa(titulo.indexador, titulo.taxa)}` : descreverTaxa(titulo.indexador, titulo.taxa)}
             {titulo.vencimento && <> · vence {formatarData(titulo.vencimento)}</>}
           </p>
         </div>
@@ -114,9 +117,18 @@ async function Conteudo() {
   const emCarteira = itens.filter((i) => i.posicao.quantidade > 0);
   const zerados = itens.filter((i) => i.posicao.quantidade === 0);
   const t = totaisDaCarteira(itens.map((i) => i.posicao));
-  const titulosAtivos = rendaFixa.titulos.filter((x) => { const s = x.situacao.get(hoje)!; return !s.comecou || !s.encerrado; });
-  const titulosEncerrados = rendaFixa.titulos.filter((x) => { const s = x.situacao.get(hoje)!; return s.comecou && s.encerrado; });
-  const totalRendaFixa = rendaFixa.total(hoje);
+  // Previdência (PGBL/VGBL) fica num bloco à parte, fora da soma da renda fixa.
+  const ehPrevidencia = (x: { tipo: string }) => x.tipo === TIPO_PREVIDENCIA;
+  const aberto = (x: TituloCarregado) => { const s = x.situacao.get(hoje)!; return !s.comecou || !s.encerrado; };
+  const valorHoje = (lista: TituloCarregado[]) => Math.round(lista.reduce((soma, x) => soma + (x.situacao.get(hoje)?.valor ?? 0), 0) * 100) / 100;
+  const titulos = rendaFixa.titulos.filter((x) => !ehPrevidencia(x));
+  const planos = rendaFixa.titulos.filter(ehPrevidencia);
+  const titulosAtivos = titulos.filter(aberto);
+  const titulosEncerrados = titulos.filter((x) => !aberto(x));
+  const planosAtivos = planos.filter(aberto);
+  const planosEncerrados = planos.filter((x) => !aberto(x));
+  const totalRendaFixa = valorHoje(titulos);
+  const totalPrevidencia = valorHoje(planos);
   const rendimentoRendaFixa = Math.round(titulosAtivos.reduce((soma, x) => soma + (x.situacao.get(hoje)?.rendimento ?? 0), 0) * 100) / 100;
   const antigos = emCarteira.filter((i) => i.posicao.ultimoPreco).sort((a, b) => a.posicao.ultimoPreco!.data.localeCompare(b.posicao.ultimoPreco!.data));
 
@@ -124,10 +136,11 @@ async function Conteudo() {
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5" aria-label="Total dos investimentos">
         <p className="text-sm font-semibold text-muted">Total dos investimentos</p>
-        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa)}</p>
+        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa + totalPrevidencia)}</p>
         <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
           <span>Bolsa <strong className="text-fg">{formatarMoeda(t.valorAtual)}</strong></span>
           <span>Renda fixa <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
+          {planos.length > 0 && <span>Previdência <strong className="text-fg">{formatarMoeda(totalPrevidencia)}</strong></span>}
         </p>
       </section>
 
@@ -235,7 +248,7 @@ async function Conteudo() {
         )}
         {titulosAtivos.length === 0 ? (
           <p className="text-sm text-muted">
-            {rendaFixa.titulos.length === 0 ? "Nenhum título de renda fixa cadastrado ainda." : "Nenhum título com saldo."}
+            {titulos.length === 0 ? "Nenhum título de renda fixa cadastrado ainda." : "Nenhum título com saldo."}
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -249,6 +262,41 @@ async function Conteudo() {
             <summary className="cursor-pointer font-semibold text-muted">Resgatados ({titulosEncerrados.length})</summary>
             <ul className="mt-3 grid gap-3 opacity-70 sm:grid-cols-2">
               {titulosEncerrados.map((x) => (
+                <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-label="Previdência">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
+            Previdência
+            <Ajuda titulo="Previdência">
+              Planos de previdência privada (PGBL e VGBL). O saldo é o do último extrato que você registrar, mais as
+              contribuições depois dele; se quiser, o app estima o rendimento entre um extrato e outro. Cada contribuição pode
+              virar também uma despesa paga em Lançamentos.
+            </Ajuda>
+          </h2>
+          <Link href="/patrimonio/investimentos/previdencia/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+            + Nova previdência
+          </Link>
+        </div>
+        {planosAtivos.length === 0 ? (
+          <p className="text-sm text-muted">{planos.length === 0 ? "Nenhum plano de previdência cadastrado ainda." : "Nenhum plano com saldo."}</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {planosAtivos.map((x) => (
+              <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
+            ))}
+          </ul>
+        )}
+        {planosEncerrados.length > 0 && (
+          <details className="rounded-xl border border-line p-4">
+            <summary className="cursor-pointer font-semibold text-muted">Resgatados ({planosEncerrados.length})</summary>
+            <ul className="mt-3 grid gap-3 opacity-70 sm:grid-cols-2">
+              {planosEncerrados.map((x) => (
                 <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
               ))}
             </ul>
@@ -272,7 +320,7 @@ async function Aviso({ searchParams }: { searchParams: Busca }) {
   if (!excluido) return null;
   return (
     <p className="rounded-lg bg-pos/10 px-4 py-3 font-semibold text-pos" role="status">
-      {excluido === "renda-fixa" ? "Título de renda fixa excluído." : "Ativo excluído."}
+      {excluido === "renda-fixa" ? "Título de renda fixa excluído." : excluido === "previdencia" ? "Plano de previdência excluído." : "Ativo excluído."}
     </p>
   );
 }

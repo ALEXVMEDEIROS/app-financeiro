@@ -25,8 +25,8 @@ export const TABELAS = {
   ativos: ["id", "tipo", "codigo", "nome", "conta_id", "observacao", "criado_em"],
   operacoes_de_ativos: ["id", "ativo_id", "tipo", "data", "quantidade", "preco", "custos", "valor", "tipo_provento", "lancamento_id", "observacao", "criado_em"],
   cotacoes_de_ativos: ["id", "ativo_id", "data", "preco", "origem", "criado_em"],
-  titulos_de_renda_fixa: ["id", "tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "observacao", "criado_em"],
-  movimentos_de_renda_fixa: ["id", "titulo_id", "tipo", "data", "valor", "investido", "resgate_total", "observacao", "criado_em"],
+  titulos_de_renda_fixa: ["id", "tipo", "nome", "indexador", "taxa", "vencimento", "plano", "tabela_ir", "conta_id", "observacao", "criado_em"],
+  movimentos_de_renda_fixa: ["id", "titulo_id", "tipo", "data", "valor", "investido", "resgate_total", "lancamento_id", "observacao", "criado_em"],
 } as const;
 
 export type NomeTabela = keyof typeof TABELAS;
