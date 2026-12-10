@@ -36,6 +36,7 @@ async function Historico({ searchParams }: { searchParams: Promise<{ desfeita?: 
   const { data, error } = await supabase
     .from("importacoes")
     .select("id, arquivo, quantidade, criado_em, desfeita_em")
+    .eq("origem", "lancamentos")
     .order("criado_em", { ascending: false })
     .limit(30);
 

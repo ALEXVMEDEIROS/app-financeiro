@@ -171,9 +171,14 @@ async function Conteudo() {
       <section className="flex flex-col gap-3" aria-label="Ativos">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
           <h2 className="font-display text-lg font-bold">Ativos na bolsa</h2>
-          <Link href="/patrimonio/investimentos/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
-            + Novo ativo
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/patrimonio/investimentos/importar-proventos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              Importar proventos da B3
+            </Link>
+            <Link href="/patrimonio/investimentos/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Novo ativo
+            </Link>
+          </div>
         </div>
         {emCarteira.length === 0 ? (
           <p className="text-sm text-muted">

@@ -500,9 +500,11 @@ export type Database = {
         Row: {
           arquivo: string
           assinatura: string
+          ativos_criados: string[]
           criado_em: string
           desfeita_em: string | null
           id: string
+          origem: string
           pessoas_criadas: string[]
           quantidade: number
           usuario_id: string
@@ -511,9 +513,11 @@ export type Database = {
         Insert: {
           arquivo: string
           assinatura: string
+          ativos_criados?: string[]
           criado_em?: string
           desfeita_em?: string | null
           id?: string
+          origem?: string
           pessoas_criadas?: string[]
           quantidade: number
           usuario_id?: string
@@ -521,9 +525,11 @@ export type Database = {
         Update: {
           arquivo?: string
           assinatura?: string
+          ativos_criados?: string[]
           criado_em?: string
           desfeita_em?: string | null
           id?: string
+          origem?: string
           pessoas_criadas?: string[]
           quantidade?: number
           usuario_id?: string
@@ -776,6 +782,7 @@ export type Database = {
           custos: number
           data: string
           id: string
+          importacao_id: string | null
           lancamento_id: string | null
           observacao: string | null
           preco: number | null
@@ -792,6 +799,7 @@ export type Database = {
           custos?: number
           data: string
           id?: string
+          importacao_id?: string | null
           lancamento_id?: string | null
           observacao?: string | null
           preco?: number | null
@@ -807,6 +815,7 @@ export type Database = {
           custos?: number
           data?: string
           id?: string
+          importacao_id?: string | null
           lancamento_id?: string | null
           observacao?: string | null
           preco?: number | null
@@ -822,6 +831,13 @@ export type Database = {
             columns: ["usuario_id", "ativo_id"]
             isOneToOne: false
             referencedRelation: "ativos"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "operacoes_ativos_usuario_id_importacao_id_fkey"
+            columns: ["usuario_id", "importacao_id"]
+            isOneToOne: false
+            referencedRelation: "importacoes"
             referencedColumns: ["usuario_id", "id"]
           },
           {
@@ -1081,6 +1097,17 @@ export type Database = {
           p_pessoas: Json
         }
         Returns: string
+      }
+      importar_proventos: {
+        Args: {
+          p_arquivo: string
+          p_assinatura: string
+          p_ativos: Json
+          p_categoria: string
+          p_conta: string
+          p_linhas: Json
+        }
+        Returns: number
       }
       juros_da_prestacao: {
         Args: {
