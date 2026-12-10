@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 // Menu da área logada. No computador fica no cabeçalho; no celular vira uma
 // barra fixa no rodapé, com o botão "+" (novo lançamento) no meio.
@@ -104,45 +104,92 @@ function MenuVisual({ caminho }: { caminho: string }) {
   );
 }
 
-/** Atalho de Crédito consciente no cabeçalho do celular (a barra de baixo não tem espaço). */
-export function CreditoCelular() {
+/**
+ * Menu do celular: um botão "Menu" no cabeçalho abre a lista do que não cabe na barra
+ * de baixo (Patrimônio, Investimentos, Crédito, Futuro, Configurações). Fecha ao
+ * escolher um item, ao tocar fora ou com Esc.
+ */
+export function MenuCelular() {
   return (
-    <Suspense fallback={<CreditoCelularVisual caminho="" />}>
-      <CreditoCelularComEndereco />
+    <Suspense fallback={<MenuCelularVisual caminho="" />}>
+      <MenuCelularComEndereco />
     </Suspense>
   );
 }
 
-function CreditoCelularComEndereco() {
-  return <CreditoCelularVisual caminho={usePathname()} />;
+function MenuCelularComEndereco() {
+  return <MenuCelularVisual caminho={usePathname()} />;
 }
 
-function CreditoCelularVisual({ caminho }: { caminho: string }) {
-  const credito = item("/credito-consciente");
-  const aqui = ativo(caminho, credito.href);
-  return (
-    <Link
-      href={credito.href}
-      aria-label="Crédito consciente"
-      aria-current={aqui ? "page" : undefined}
-      className={`flex h-10 w-10 items-center justify-center rounded-lg border lg:hidden ${aqui ? "border-accent text-accent" : "border-line text-muted hover:text-fg"}`}
-    >
-      {credito.icone}
-    </Link>
-  );
-}
+// Moedas empilhadas: só o item Investimentos usa (o Futuro tem a seta para cima).
+const MOEDAS = <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><ellipse {...traco} cx="12" cy="6.5" rx="7" ry="2.5" /><path {...traco} d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5M5 11.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5" /></svg>;
 
-/** Atalho de Configurações no cabeçalho do celular (a barra de baixo não tem espaço). */
-export function AjustesCelular() {
-  const ajustes = item("/configuracoes");
+const DO_MENU_CELULAR: { href: string; rotulo: string; descricao: string; icone: string }[] = [
+  { href: "/patrimonio", rotulo: "Patrimônio", descricao: "Bens, contas, investimentos e dívidas", icone: "/patrimonio" },
+  { href: "/patrimonio/investimentos", rotulo: "Investimentos", descricao: "Ações, FII, ETF e renda fixa", icone: "" },
+  { href: "/credito-consciente", rotulo: "Crédito consciente", descricao: "Meus juros estão justos? Cabe no meu bolso?", icone: "/credito-consciente" },
+  { href: "/futuro", rotulo: "Pensando no futuro", descricao: "Quanto preciso para viver de renda", icone: "/futuro" },
+  { href: "/relatorios", rotulo: "Relatórios", descricao: "Resultado do mês e do ano", icone: "/relatorios" },
+  { href: "/configuracoes", rotulo: "Configurações", descricao: "Categorias, pessoas, conta e privacidade", icone: "/configuracoes" },
+];
+
+function MenuCelularVisual({ caminho }: { caminho: string }) {
+  const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: PointerEvent) => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+  // O item mais específico fica destacado (Investimentos, e não Patrimônio, em /patrimonio/investimentos).
+  const atual = DO_MENU_CELULAR.filter((i) => ativo(caminho, i.href)).sort((x, y) => y.href.length - x.href.length)[0]?.href;
   return (
-    <Link
-      href={ajustes.href}
-      aria-label="Configurações"
-      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-muted hover:text-fg lg:hidden"
-    >
-      {ajustes.icone}
-    </Link>
+    <div ref={caixa} className="lg:hidden">
+      <button
+        type="button"
+        onClick={() => setAberto(!aberto)}
+        aria-expanded={aberto}
+        aria-controls="menu-celular"
+        className={`flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold ${atual || aberto ? "border-accent text-accent" : "border-line text-muted hover:text-fg"}`}
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path {...traco} d="M4 7h16M4 12h16M4 17h16" /></svg>
+        Menu
+      </button>
+      {aberto && (
+        <nav
+          id="menu-celular"
+          aria-label="Mais opções"
+          className="fixed inset-x-0 top-16 z-30 border-b border-line bg-surface px-4 pb-4 pt-2 shadow-lg"
+        >
+          <ul className="flex flex-col">
+            {DO_MENU_CELULAR.map((i) => (
+              <li key={i.href}>
+                <Link
+                  href={i.href}
+                  onClick={() => setAberto(false)}
+                  aria-current={atual === i.href ? "page" : undefined}
+                  className={`flex min-h-14 items-center gap-3 rounded-lg px-3 ${atual === i.href ? "bg-accent/10 text-accent" : "text-fg"}`}
+                >
+                  <span className="text-muted">{i.icone ? item(i.icone).icone : MOEDAS}</span>
+                  <span className="flex flex-col">
+                    <span className="font-semibold">{i.rotulo}</span>
+                    <span className="text-xs text-muted">{i.descricao}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </div>
   );
 }
 
@@ -176,7 +223,7 @@ function BarraComEndereco() {
 
 function BarraVisual({ caminho }: { caminho: string }) {
   // No celular: Painel, Lançamentos, +, Contas, Relatórios. Configurações fica no cabeçalho;
-  // Patrimônio, num atalho da tela de Contas (a barra não tem espaço).
+  // o resto (Patrimônio, Investimentos, Crédito, Futuro) fica no botão "Menu" do cabeçalho.
   const [a, b, c, d] = ["/painel", "/lancamentos", "/contas", "/relatorios"].map(item);
   const link = (i: Item) => (
     <Link
