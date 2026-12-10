@@ -27,6 +27,7 @@ const ORIGEM: Record<NomeTabela, string> = {
   cotacoes_de_ativos: "cotacoes_ativos",
   titulos_de_renda_fixa: "titulos_renda_fixa",
   movimentos_de_renda_fixa: "movimentos_renda_fixa",
+  plano_para_o_futuro: "planos_futuro",
 };
 
 const POR_PAGINA = 1000; // limite de linhas por consulta da API do Supabase
@@ -44,7 +45,7 @@ export async function GET() {
       const { data, error } = await supabase
         .from(ORIGEM[nome] as "pessoas")
         .select(TABELAS[nome].join(", "))
-        .order("id")
+        .order(TABELAS[nome][0])
         .range(inicio, inicio + POR_PAGINA - 1);
       if (error) {
         console.error("meus-dados", nome, error.code, error.message);

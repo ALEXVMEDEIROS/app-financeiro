@@ -19,6 +19,7 @@ import { AlertaJurosContrato } from "./alerta-juros-contrato";
 import { JurosDasDividas } from "./juros-dividas";
 import { OrigemDosJuros } from "./origem-juros";
 import { CartaoPatrimonio } from "./patrimonio";
+import { CartaoFuturo } from "./futuro";
 import { Vencimentos } from "./vencimentos";
 
 export const metadata: Metadata = {
@@ -349,6 +350,9 @@ async function Painel() {
             <CartaoPatrimonio hoje={hoje} />
           </Suspense>
           {metas.length > 0 && <Metas metas={metas} />}
+          <Suspense fallback={null}>
+            <CartaoFuturo hoje={hoje} />
+          </Suspense>
           <FaltaLancamento />
         </>
       )}
@@ -365,6 +369,9 @@ async function Painel() {
             <Vencimentos hoje={hoje} />
           </Suspense>
           {metas.length > 0 && <Metas metas={metas} />}
+          <Suspense fallback={null}>
+            <CartaoFuturo hoje={hoje} />
+          </Suspense>
           {limites.length > 0 && <LimitesDoMes limites={limites} mes={nomeDoMes(inicio).split(" ")[0]} />}
           <ResultadoDoMes mes={inicio} caixa={resumir(caixa.data ?? [], mes)} previsto={resumir(previsto.data ?? [], mes)} />
           <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4" aria-label="Últimos 6 meses">

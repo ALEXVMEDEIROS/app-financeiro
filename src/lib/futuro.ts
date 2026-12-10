@@ -150,3 +150,55 @@ export function descreverIdade(idade: number): string {
   if (meses === 0 || meses === 12) return `${meses === 12 ? anos + 1 : anos} anos`;
   return `${anos} anos e ${meses} ${meses === 1 ? "mês" : "meses"}`;
 }
+
+// ---------------------------------------------------------------- etapa 2: o plano salvo
+
+/** Plano salvo (um por pessoa): as premissas do cenário escolhido, com a data e o "já tem" do app no dia. */
+export type PlanoSalvo = Premissas & { cenario: string; salvoEm: string; jaTemApp: number };
+
+/** Meses completos de `de` até `ate` (datas aaaa-mm-dd); 0 se `ate` for antes. */
+export function mesesCompletos(de: string, ate: string): number {
+  const [a1, m1, d1] = de.split("-").map(Number);
+  const [a2, m2, d2] = ate.split("-").map(Number);
+  return Math.max(0, (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+}
+
+export type ProgressoDoPlano = {
+  /** Idade de hoje, contada a partir da idade informada no dia do plano. */
+  idadeHoje: number;
+  /** Quanto precisa ter na idade de parar (null: impossível com taxa 0 "para sempre"). */
+  capitalNecessario: number | null;
+  /** O "já tem" de hoje (o do app hoje + o ajuste feito à mão no dia do plano). */
+  temHoje: number;
+  /** Quanto o plano previa ter hoje, guardando o combinado desde o dia em que foi salvo. */
+  esperadoHoje: number;
+  /** temHoje − esperadoHoje (positivo: à frente do plano). */
+  diferenca: number;
+  /** Quanto guardar por mês, daqui em diante, para chegar à meta na idade de parar. */
+  aporteNecessarioHoje: number | null;
+  mesesDecorridos: number;
+  /** Já passou da idade de parar. */
+  passouDaIdade: boolean;
+};
+
+/** Progresso do plano salvo, com o que a pessoa tem hoje (temApp = o "já tem" do app hoje). */
+export function progressoDoPlano(plano: PlanoSalvo, temApp: number, hoje: string): ProgressoDoPlano {
+  const i = taxaMensal(plano.taxaRealAa);
+  const decorridos = mesesCompletos(plano.salvoEm, hoje);
+  const ate = (plano.idadeParar - plano.idadeAtual) * 12;
+  const r = calcularFuturo(plano);
+  const temHoje = centavos(Math.max(0, temApp + (plano.jaTem - plano.jaTemApp)));
+  const esperado = centavos(valorFuturo(plano.jaTem, plano.aporteMensal, i, Math.min(decorridos, ate)));
+  const restantes = ate - decorridos;
+  const aporte = r.capitalNecessario === null ? null : aporteParaChegar(r.capitalNecessario, temHoje, i, restantes);
+  return {
+    idadeHoje: plano.idadeAtual + Math.floor(decorridos / 12),
+    capitalNecessario: r.capitalNecessario,
+    temHoje,
+    esperadoHoje: esperado,
+    diferenca: centavos(temHoje - esperado),
+    aporteNecessarioHoje: aporte === null ? null : centavos(aporte),
+    mesesDecorridos: decorridos,
+    passouDaIdade: restantes <= 0,
+  };
+}

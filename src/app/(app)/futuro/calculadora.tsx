@@ -1,23 +1,20 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Botao } from "@/components/ui/botao";
 import { Ajuda } from "@/components/ui/ajuda";
 import { CampoValor } from "@/components/ui/campos";
 import { Radio } from "@/components/ui/radio";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { calcularFuturo, descreverIdade, validarPremissas, type Premissas, type ResultadoFuturo } from "@/lib/futuro";
+import { calcularFuturo, descreverIdade, validarPremissas, type PlanoSalvo, type Premissas, type ResultadoFuturo } from "@/lib/futuro";
+import type { DadosDoApp } from "@/lib/futuro-servidor";
+import { apagarPlano, salvarPlano } from "./acoes";
 import { escalaComZero } from "@/lib/relatorios";
 
 // "Pensando no futuro" (R18): tudo é calculado no navegador, a cada mudança.
 // O que o app já sabe (investimentos, contas de investimento, sobra média) vem do servidor.
 
-export type DadosDoApp = {
-  investimentos: number;
-  contasInvestimento: number;
-  reservas: number;
-  sobraMedia: number;
-  mesesDaSobra: number;
-};
 
 const campo =
   "min-h-11 w-full rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -29,19 +26,26 @@ const lerNumero = (t: string) => {
 const lerInteiro = (t: string) => (/^\d{1,3}$/.test(t.trim()) ? Number(t.trim()) : NaN);
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
-export function Calculadora({ dados }: { dados: DadosDoApp }) {
-  const jaTemSugerido = Math.round((dados.investimentos + dados.contasInvestimento) * 100) / 100;
-  const sobraSugerida = Math.max(0, Math.round(dados.sobraMedia));
-  const [idadeAtual, setIdadeAtual] = useState("");
-  const [idadeParar, setIdadeParar] = useState("65");
-  const [renda, setRenda] = useState<number | null>(null);
-  const [outra, setOutra] = useState<number | null>(null);
-  const [paraSempre, setParaSempre] = useState(true);
-  const [idadeFim, setIdadeFim] = useState("90");
+/** Com plano salvo, a calculadora abre com ele (a idade e o "já tem" já vêm atualizados para hoje). */
+export function Calculadora({ dados, plano }: { dados: DadosDoApp; plano?: PlanoSalvo | null }) {
+  const jaTemApp = Math.round((dados.investimentos + dados.contasInvestimento) * 100) / 100;
+  const jaTemSugerido = plano ? plano.jaTem : jaTemApp;
+  const sobraSugerida = plano ? plano.aporteMensal : Math.max(0, Math.round(dados.sobraMedia));
+  const indicePlano = plano ? Math.max(0, CENARIOS.indexOf(plano.cenario)) : 1;
+  const [idadeAtual, setIdadeAtual] = useState(plano ? String(plano.idadeAtual) : "");
+  const [idadeParar, setIdadeParar] = useState(plano ? String(plano.idadeParar) : "65");
+  const [renda, setRenda] = useState<number | null>(plano ? plano.rendaDesejada : null);
+  const [outra, setOutra] = useState<number | null>(plano ? plano.outraRenda : null);
+  const [paraSempre, setParaSempre] = useState(plano ? plano.idadeFim === null : true);
+  const [idadeFim, setIdadeFim] = useState(plano?.idadeFim ? String(plano.idadeFim) : "90");
   const [jaTem, setJaTem] = useState<number | null>(jaTemSugerido);
   const [aporte, setAporte] = useState<number | null>(sobraSugerida || null);
-  const [taxas, setTaxas] = useState(["3", "4", "5"]);
-  const [escolhido, setEscolhido] = useState(1);
+  const [taxas, setTaxas] = useState(() => {
+    const t = ["3", "4", "5"];
+    if (plano) t[indicePlano] = String(plano.taxaRealAa).replace(".", ",");
+    return t;
+  });
+  const [escolhido, setEscolhido] = useState(indicePlano);
 
   const base: Omit<Premissas, "taxaRealAa"> = {
     idadeAtual: lerInteiro(idadeAtual),
@@ -78,12 +82,14 @@ export function Calculadora({ dados }: { dados: DadosDoApp }) {
           <CampoValor
             id="renda"
             rotulo="Renda por mês que deseja"
+            valorInicial={plano?.rendaDesejada}
             aoMudar={setRenda}
             dica="Em valores de hoje: quanto você quer gastar por mês."
           />
           <CampoValor
             id="outra_renda"
             rotulo="Outra renda na época (opcional)"
+            valorInicial={plano?.outraRenda || undefined}
             aoMudar={setOutra}
             dica="INSS, previdência, aluguel. Desconta da renda desejada."
           />
@@ -125,7 +131,9 @@ export function Calculadora({ dados }: { dados: DadosDoApp }) {
             valorInicial={jaTemSugerido || undefined}
             aoMudar={setJaTem}
             dica={
-              jaTemSugerido
+              plano
+                ? `Do seu plano, atualizado para hoje (investimentos e contas de investimento: ${formatarMoeda(jaTemApp)}). Pode mudar.`
+                : jaTemSugerido
                 ? `Preenchido com os seus investimentos (${formatarMoeda(dados.investimentos)}) e o saldo das contas de investimento (${formatarMoeda(dados.contasInvestimento)}).${dados.reservas ? ` As reservas (${formatarMoeda(dados.reservas)}) ficaram de fora; some se forem para isso.` : ""} Pode mudar.`
                 : "Investimentos e o que mais estiver guardado para esse fim."
             }
@@ -136,7 +144,9 @@ export function Calculadora({ dados }: { dados: DadosDoApp }) {
             valorInicial={sobraSugerida || undefined}
             aoMudar={setAporte}
             dica={
-              dados.mesesDaSobra
+              plano
+                ? `O que está no seu plano.${dados.mesesDaSobra ? ` Sua sobra média nos últimos ${dados.mesesDaSobra} ${dados.mesesDaSobra === 1 ? "mês" : "meses"} foi ${formatarMoeda(dados.sobraMedia)}.` : ""} Pode mudar.`
+                : dados.mesesDaSobra
                 ? `Sua sobra média nos últimos ${dados.mesesDaSobra} ${dados.mesesDaSobra === 1 ? "mês" : "meses"} foi ${formatarMoeda(dados.sobraMedia)}. Pode mudar.`
                 : "Quanto você consegue separar por mês até parar."
             }
@@ -197,6 +207,7 @@ export function Calculadora({ dados }: { dados: DadosDoApp }) {
             ))}
           </section>
           <Ponte r={resultados[escolhido]} p={cenarios[escolhido]} nome={CENARIOS[escolhido]} dados={dados} />
+          <SalvarPlano premissas={cenarios[escolhido]} cenario={CENARIOS[escolhido]} temPlano={Boolean(plano)} />
           <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Evolução">
             <h2 className="font-display text-lg font-bold">
               Como o dinheiro evolui · {CENARIOS[escolhido].toLowerCase()} ({pct(lerNumero(taxas[escolhido]))} ao ano)
@@ -403,5 +414,72 @@ function Grafico({ r, p }: { r: ResultadoFuturo; p: Premissas }) {
         <circle cx={x(p.idadeParar)} cy={y(r.teraAoParar)} r={4} fill="var(--accent)" />
       </svg>
     </div>
+  );
+}
+
+/** Salva o cenário escolhido como o plano (um por pessoa) e, se houver, permite apagar. */
+function SalvarPlano({ premissas, cenario, temPlano }: { premissas: Premissas; cenario: string; temPlano: boolean }) {
+  const router = useRouter();
+  // Sem transição: o botão volta logo; a página atualiza em seguida com o plano novo.
+  const [pendente, setPendente] = useState(false);
+  const iniciar = async (f: () => Promise<boolean>) => {
+    setPendente(true);
+    const ok = await f().catch(() => {
+      setMensagem({ ok: false, texto: "Não foi possível falar com o servidor. Tente de novo." });
+      return false;
+    });
+    setPendente(false);
+    if (ok) router.refresh();
+  };
+  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const salvar = () =>
+    iniciar(async () => {
+      const r = await salvarPlano(premissas, cenario);
+      setMensagem(r.ok ? { ok: true, texto: "Plano salvo. O progresso aparece no Painel." } : { ok: false, texto: r.mensagem ?? "Não foi possível salvar." });
+      return Boolean(r.ok);
+    });
+  const apagar = () =>
+    iniciar(async () => {
+      const r = await apagarPlano();
+      setConfirmando(false);
+      setMensagem(r.ok ? { ok: true, texto: "Plano apagado." } : { ok: false, texto: r.mensagem ?? "Não foi possível apagar." });
+      return Boolean(r.ok);
+    });
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Salvar o plano">
+      <p className="text-sm text-muted">
+        Salve o cenário {cenario.toLowerCase()} como o seu plano: o Painel passa a mostrar quanto você já tem, quanto precisa ter e se está
+        no caminho, atualizado com os seus investimentos.{temPlano ? " Salvar de novo substitui o plano atual." : ""}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Botao type="button" onClick={salvar} disabled={pendente}>
+          {pendente ? "Salvando…" : temPlano ? `Atualizar meu plano (${cenario.toLowerCase()})` : `Salvar como meu plano (${cenario.toLowerCase()})`}
+        </Botao>
+        {temPlano && !confirmando && (
+          <Botao type="button" variante="secundario" onClick={() => setConfirmando(true)} disabled={pendente}>
+            Apagar meu plano
+          </Botao>
+        )}
+      </div>
+      {confirmando && (
+        <div className="flex flex-col gap-3 rounded-lg border border-neg/40 bg-neg/5 p-4">
+          <p className="text-sm font-semibold">Apagar o plano? O cartão sai do Painel. A calculadora continua aqui.</p>
+          <div className="flex flex-wrap gap-3">
+            <Botao type="button" variante="perigo" onClick={apagar} disabled={pendente}>
+              Sim, apagar
+            </Botao>
+            <Botao type="button" variante="secundario" onClick={() => setConfirmando(false)}>
+              Não apagar
+            </Botao>
+          </div>
+        </div>
+      )}
+      {mensagem && (
+        <p className={`rounded-lg px-3 py-2 text-sm font-semibold ${mensagem.ok ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`} role={mensagem.ok ? "status" : "alert"}>
+          {mensagem.texto}
+        </p>
+      )}
+    </section>
   );
 }

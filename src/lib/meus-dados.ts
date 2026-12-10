@@ -27,12 +27,14 @@ export const TABELAS = {
   cotacoes_de_ativos: ["id", "ativo_id", "data", "preco", "origem", "criado_em"],
   titulos_de_renda_fixa: ["id", "tipo", "nome", "indexador", "taxa", "vencimento", "plano", "tabela_ir", "conta_id", "observacao", "criado_em"],
   movimentos_de_renda_fixa: ["id", "titulo_id", "tipo", "data", "valor", "investido", "resgate_total", "lancamento_id", "observacao", "criado_em"],
+  // Um por pessoa, sem coluna id: a primeira coluna é a da ordem.
+  plano_para_o_futuro: ["salvo_em", "idade_atual", "idade_parar", "idade_fim", "renda_desejada", "outra_renda", "ja_tem", "ja_tem_app", "aporte_mensal", "taxa_real", "cenario", "criado_em"],
 } as const;
 
 export type NomeTabela = keyof typeof TABELAS;
 export type Linha = Record<string, unknown>;
 
-const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "saldo", "valor_prestacao", "valor_divida", "juros_embutidos", "custos", "investido"]);
+const DINHEIRO = new Set(["saldo_inicial", "meta", "valor", "juros", "multa", "desconto", "saldo", "valor_prestacao", "valor_divida", "juros_embutidos", "custos", "investido", "renda_desejada", "outra_renda", "ja_tem", "ja_tem_app", "aporte_mensal"]);
 /** Números com até 8 casas (quantidade de cotas, preço por cota): vírgula, sem arredondar a centavos. */
 const DECIMAL = new Set(["quantidade", "preco"]);
 

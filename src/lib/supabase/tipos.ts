@@ -951,6 +951,55 @@ export type Database = {
         }
         Relationships: []
       }
+      planos_futuro: {
+        Row: {
+          aporte_mensal: number
+          cenario: string
+          criado_em: string
+          idade_atual: number
+          idade_fim: number | null
+          idade_parar: number
+          ja_tem: number
+          ja_tem_app: number
+          outra_renda: number
+          renda_desejada: number
+          salvo_em: string
+          taxa_real: number
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aporte_mensal: number
+          cenario: string
+          criado_em?: string
+          idade_atual: number
+          idade_fim?: number | null
+          idade_parar: number
+          ja_tem: number
+          ja_tem_app: number
+          outra_renda?: number
+          renda_desejada: number
+          salvo_em: string
+          taxa_real: number
+          usuario_id?: string
+        }
+        Update: {
+          aporte_mensal?: number
+          cenario?: string
+          criado_em?: string
+          idade_atual?: number
+          idade_fim?: number | null
+          idade_parar?: number
+          ja_tem?: number
+          ja_tem_app?: number
+          outra_renda?: number
+          renda_desejada?: number
+          salvo_em?: string
+          taxa_real?: number
+          usuario_id?: string
+        }
+        Relationships: []
+      }
       saldos_dividas: {
         Row: {
           criado_em: string
