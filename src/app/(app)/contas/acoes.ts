@@ -36,7 +36,7 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   const tipo = String(formData.get("tipo") ?? "");
   const textoSaldo = String(formData.get("saldo") ?? "").trim();
   const data = String(formData.get("data") ?? "");
-  const proposito = String(formData.get("proposito") ?? "").trim().replace(/s+/g, " ");
+  const proposito = String(formData.get("proposito") ?? "").trim().replace(/\s+/g, " ");
   const textoMeta = String(formData.get("meta") ?? "").trim();
 
   const erros: EstadoConta["erros"] = {};
