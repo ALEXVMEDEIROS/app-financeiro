@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeEmSaoPaulo } from "@/lib/datas";
-import { validarEmpresa, type ErrosEmpresa } from "@/lib/empresas";
+import { acertosPossiveis, ladosDaMistura, validarEmpresa, type ErrosEmpresa } from "@/lib/empresas";
 import { mensagemDeErro } from "@/lib/erros-banco";
 import { validarValor } from "@/lib/patrimonio";
 import { createClient } from "@/lib/supabase/server";
@@ -139,4 +139,30 @@ export async function excluirEmpresa(_anterior: EstadoEmpresa, formData: FormDat
   if (error) return { mensagem: mensagemDeErro(error) };
   revalidar();
   redirect("/empresas?excluida=1");
+}
+
+/**
+ * Mistura (R24, etapa 3): grava o acerto de um lançamento misturado (pró-labore, lucros,
+ * empréstimo ou aporte), conferindo se combina com o sentido do dinheiro.
+ */
+export async function acertarMistura(_anterior: EstadoEmpresa, formData: FormData): Promise<EstadoEmpresa> {
+  const empresaId = texto(formData, "empresa");
+  const id = texto(formData, "id");
+  const escolhido = texto(formData, "acerto");
+  const supabase = await createClient();
+  const { data: l } = await supabase
+    .from("lancamentos")
+    .select("id, tipo, misturado, dono_empresa_id, contas_financeiras!lancamentos_usuario_id_conta_id_fkey(empresa_id)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!l || !l.misturado) return { mensagem: "Lançamento não encontrado. Atualize a página." };
+  const lados = ladosDaMistura(l.tipo === "receita" ? "receita" : "despesa", l.contas_financeiras?.empresa_id ?? null, l.dono_empresa_id);
+  const acerto = acertosPossiveis(lados.de, lados.para).find((a) => a.valor === escolhido)?.valor ?? null;
+  if (escolhido && !acerto) return { mensagem: "Esse acerto não combina com este lançamento." };
+  const { error } = await supabase.from("lancamentos").update({ tipo_retirada: acerto }).eq("id", id);
+  if (error) return { mensagem: mensagemDeErro(error) };
+  revalidar();
+  revalidatePath("/lancamentos");
+  revalidatePath("/relatorios", "layout");
+  redirect(`/empresas/${empresaId}?acerto=1#mistura`);
 }

@@ -8,7 +8,7 @@ import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor } from "@/components/ui/campos";
 import { lerValor } from "@/lib/dinheiro";
 import { REGIMES, formatarCnpj } from "@/lib/empresas";
-import { excluirEmpresa, informarParticipacao, ligarContas, salvarEmpresa, type EstadoEmpresa } from "./acoes";
+import { acertarMistura, excluirEmpresa, informarParticipacao, ligarContas, salvarEmpresa, type EstadoEmpresa } from "./acoes";
 
 export type DadosEmpresa = {
   id?: string;
@@ -261,6 +261,47 @@ export function ExcluirEmpresa({ empresaId, temParticipacao }: { empresaId: stri
           {excluindo ? "Apagando…" : "Apagar empresa"}
         </Botao>
       </div>
+    </form>
+  );
+}
+
+/** Acerto de um lançamento misturado (R24, etapa 3), na tela da empresa. */
+export function AcertarMistura({
+  empresaId,
+  id,
+  acerto,
+  acertos,
+}: {
+  empresaId: string;
+  id: string;
+  acerto: string | null;
+  acertos: { valor: string; rotulo: string }[];
+}) {
+  const [estado, acao, salvando] = useActionState(acertarMistura, {} as EstadoEmpresa);
+  return (
+    <form action={acao} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="empresa" value={empresaId} />
+      <input type="hidden" name="id" value={id} />
+      <label htmlFor={`acerto-${id}`} className="sr-only">
+        Como acertar
+      </label>
+      <select
+        id={`acerto-${id}`}
+        name="acerto"
+        defaultValue={acerto ?? ""}
+        className="min-h-10 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <option value="">Decidir depois</option>
+        {acertos.map((a) => (
+          <option key={a.valor} value={a.valor}>
+            {a.rotulo}
+          </option>
+        ))}
+      </select>
+      <Botao type="submit" variante="secundario" disabled={salvando}>
+        {salvando ? "Salvando…" : "Salvar acerto"}
+      </Botao>
+      <AvisoErro mensagem={estado.mensagem} />
     </form>
   );
 }

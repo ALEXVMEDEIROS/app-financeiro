@@ -20,7 +20,7 @@ async function Edicao({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, data_vencimento, data_pagamento, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao, parcela_num, parcela_total, tipo_retirada",
+      "id, tipo, valor, data_vencimento, data_pagamento, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao, parcela_num, parcela_total, tipo_retirada, misturado, dono_empresa_id",
     )
     .eq("id", id)
     .maybeSingle();
@@ -33,6 +33,7 @@ async function Edicao({ params, searchParams }: Props) {
     opcoesDoFormulario({
       contas: [l.conta_id, l.conta_destino_id ?? ""],
       categoria: l.categoria_id ?? undefined,
+      dono: l.dono_empresa_id,
     }),
     l.pessoa_id
       ? supabase.from("pessoas").select("nome").eq("id", l.pessoa_id).maybeSingle()
@@ -56,6 +57,7 @@ async function Edicao({ params, searchParams }: Props) {
         conta: l.conta_id,
         destino: l.conta_destino_id ?? undefined,
         tipoRetirada: l.tipo_retirada,
+        deQuem: l.misturado ? (l.dono_empresa_id ?? "pessoal") : undefined,
         centro: l.centro_custo_id ?? undefined,
         forma: l.forma_pagamento_id ?? undefined,
         pessoa: pessoa.data?.nome,

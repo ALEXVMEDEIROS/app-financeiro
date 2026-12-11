@@ -107,3 +107,46 @@ export function validarEmpresa(
     },
   };
 }
+
+/**
+ * Mistura (R24, etapa 3): acertos possíveis para o dinheiro que passou de um dono para outro
+ * (null = a pessoa). Despesa paga pela conta de um para o outro: de quem pagou para o dono;
+ * receita recebida na conta de um sendo do outro: do dono para quem recebeu.
+ */
+export type Acerto = "pro_labore" | "lucros" | "emprestimo" | "aporte";
+export function acertosPossiveis(de: string | null, para: string | null): { valor: Acerto; rotulo: string }[] {
+  if (de === para) return [];
+  if (de && !para)
+    return [
+      { valor: "pro_labore", rotulo: "Pró-labore (retirada)" },
+      { valor: "lucros", rotulo: "Distribuição de lucros (retirada)" },
+      { valor: "emprestimo", rotulo: "Empréstimo da empresa para você (você devolve)" },
+    ];
+  if (!de && para)
+    return [
+      { valor: "aporte", rotulo: "Aporte: dinheiro seu posto na empresa" },
+      { valor: "emprestimo", rotulo: "Empréstimo seu para a empresa (ela devolve)" },
+    ];
+  return [{ valor: "emprestimo", rotulo: "Empréstimo entre as empresas" }];
+}
+
+/** Quem está de cada lado do dinheiro, conforme o tipo do lançamento misturado. */
+export function ladosDaMistura(tipo: "receita" | "despesa", donoDaConta: string | null, dono: string | null) {
+  return tipo === "despesa" ? { de: donoDaConta, para: dono } : { de: dono, para: donoDaConta };
+}
+
+/** Nome do acerto como aparece nos relatórios (igual ao SQL de resultado_mensal). */
+export function nomeDoAcerto(acerto: string | null | undefined, mistura: boolean): string {
+  switch (acerto) {
+    case "pro_labore":
+      return "Pró-labore";
+    case "lucros":
+      return "Distribuição de lucros";
+    case "emprestimo":
+      return "Empréstimo";
+    case "aporte":
+      return "Aporte";
+    default:
+      return mistura ? "Mistura a acertar" : "Outras retiradas";
+  }
+}

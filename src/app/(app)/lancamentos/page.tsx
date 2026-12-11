@@ -60,7 +60,7 @@ const SELO: Record<Situacao, { texto: string; classe: string }> = {
 };
 
 const COLUNAS =
-  "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao";
+  "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, misturado, dono_empresa_id";
 
 /** "2026-11-01" → "2026-11", para o endereço. */
 const mesNoEndereco = (iso: string) => iso.slice(0, 7);
@@ -282,15 +282,19 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
   // De quem (R24): todos (padrão), pessoal ou uma empresa, pelas contas do lançamento.
   const visao = await lerVisao(supabase, filtros.empresa === "pessoal" ? undefined : filtros.empresa);
   const idsVisao = filtros.empresa ? await contasDaVisao(supabase, visao) : null;
+  // Mistura (etapa 3): entram também os lançamentos do dono pagos ou recebidos na conta de outro.
+  const filtroDono = idsVisao
+    ? `${tocaAsContas(idsVisao)},${visao.empresa ? `dono_empresa_id.eq.${visao.empresa.id}` : "and(misturado.eq.true,dono_empresa_id.is.null)"}`
+    : null;
   const doMes = supabase.from("lancamentos").select(COLUNAS).gte("data_vencimento", inicio).lte("data_vencimento", fim);
   const deAntes = supabase.from("lancamentos").select(COLUNAS).is("data_pagamento", null).lt("data_vencimento", inicio);
   const [lancamentos, atrasados, categorias, contas, pessoas] = await Promise.all([
-    (idsVisao ? doMes.or(tocaAsContas(idsVisao)) : doMes)
+    (filtroDono ? doMes.or(filtroDono) : doMes)
       .order("data_vencimento", { ascending: false })
       .order("criado_em", { ascending: false }),
     // Só no mês atual: o que venceu antes dele e continua sem pagamento.
     noMesDeHoje
-      ? (idsVisao ? deAntes.or(tocaAsContas(idsVisao)) : deAntes).order("data_vencimento").limit(100)
+      ? (filtroDono ? deAntes.or(filtroDono) : deAntes).order("data_vencimento").limit(100)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("categorias").select("id, nome"),
     supabase.from("contas_financeiras").select("id, instituicao, nome, empresa_id"),
@@ -333,7 +337,15 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
     const detalhe =
       tipo === "transferencia"
         ? [`${conta}${empresaOrigem ? ` (${empresaOrigem})` : ""} → ${destino ?? "Conta"}${empresaDestino ? ` (${empresaDestino})` : ""}`, l.observacao].filter(Boolean).join(" · ")
-        : [empresaOrigem, pessoa, conta, l.observacao].filter(Boolean).join(" · ");
+        : [
+            l.misturado ? `mistura: ${l.dono_empresa_id ? `da ${nomeEmpresa.get(l.dono_empresa_id) ?? "empresa"}` : "sua"}` : "",
+            empresaOrigem,
+            pessoa,
+            conta,
+            l.observacao,
+          ]
+            .filter(Boolean)
+            .join(" · ");
     return {
       id: l.id,
       tipo,

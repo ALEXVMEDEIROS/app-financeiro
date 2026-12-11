@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { desfazerPagamento } from "../quitar";
 import { ExcluirLancamento, type ResumoParcelas } from "./excluir";
 import { FormQuitar } from "./form-quitar";
+import { nomeDoAcerto } from "@/lib/empresas";
 
 export const metadata: Metadata = { title: "Lançamento · Sobra Vida", robots: { index: false } };
 
@@ -38,7 +39,7 @@ async function Detalhe({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos, tipo_retirada",
+      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos, tipo_retirada, misturado, dono_empresa_id",
     )
     .eq("id", id)
     .maybeSingle();
@@ -55,7 +56,7 @@ async function Detalhe({ params, searchParams }: Props) {
     l.categoria_id
       ? supabase.from("categorias").select("nome").eq("id", l.categoria_id).maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.from("contas_financeiras").select("id, instituicao, nome").in("id", idsContas),
+    supabase.from("contas_financeiras").select("id, instituicao, nome, empresa_id, empresas(nome)").in("id", idsContas),
     l.pessoa_id
       ? supabase.from("pessoas").select("nome").eq("id", l.pessoa_id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -63,6 +64,12 @@ async function Detalhe({ params, searchParams }: Props) {
       ? supabase.from("lancamentos").select("parcela_num, data_pagamento").eq("grupo_parcelas_id", l.grupo_parcelas_id)
       : Promise.resolve({ data: null }),
   ]);
+
+  // Mistura (R24): nomes da empresa da conta e da empresa dona do lançamento.
+  const contaDaEmpresa = contas.data?.find((c) => c.id === l.conta_id)?.empresas?.nome ?? null;
+  const donoNome = l.dono_empresa_id
+    ? ((await supabase.from("empresas").select("nome").eq("id", l.dono_empresa_id).maybeSingle()).data?.nome ?? null)
+    : null;
 
   // Para a exclusão perguntar o alcance e avisar das parcelas já pagas.
   let resumoParcelas: ResumoParcelas | undefined;
@@ -131,6 +138,15 @@ async function Detalhe({ params, searchParams }: Props) {
               <Linha rotulo={tipo === "receita" ? "Entrou na conta" : "Saiu da conta"}>
                 {nomeConta.get(l.conta_id) ?? "—"}
               </Linha>
+              {l.misturado && (
+                <Linha rotulo="De quem é">
+                  {/* Mistura (R24, etapa 3): o dono é outro que não o da conta. */}
+                  {l.dono_empresa_id ? `Empresa ${donoNome ?? "—"}` : "Sua (pessoa física)"}
+                  <span className="block text-sm text-warn">
+                    Mistura: a conta é {contaDaEmpresa ? `da ${contaDaEmpresa}` : "sua"} · acerto: {nomeDoAcerto(l.tipo_retirada, true).toLowerCase()}
+                  </span>
+                </Linha>
+              )}
               {pessoa.data && (
                 <Linha rotulo={tipo === "receita" ? "Recebido de" : "Pago a"}>
                   <Link

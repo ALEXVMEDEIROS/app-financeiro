@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { AvisoLimite } from "@/components/aviso-limite";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
+import { donosDoFormulario } from "../opcoes";
 import { FormLancamento, type CategoriaOpcao, type Modelo, type Sugestoes, type Tipo } from "./form-lancamento";
 
 export const metadata: Metadata = { title: "Novo lançamento · Sobra Vida", robots: { index: false } };
@@ -33,8 +34,8 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
       .limit(1)
       .maybeSingle();
 
-  const [contas, grupos, categorias, centros, formas, pessoas, ultDespesa, ultReceita, ultTransf] = await Promise.all([
-    supabase.from("contas_financeiras").select("id, instituicao, nome, empresas(nome)").eq("ativa", true),
+  const [contas, grupos, categorias, centros, formas, pessoas, ultDespesa, ultReceita, ultTransf, donos] = await Promise.all([
+    supabase.from("contas_financeiras").select("id, instituicao, nome, empresa_id, empresas(nome)").eq("ativa", true),
     supabase.from("grupos").select("id, nome, natureza, ordem").eq("ativo", true),
     supabase.from("categorias").select("id, nome, grupo_id").eq("ativa", true),
     supabase.from("centros_custo").select("id, nome").eq("ativo", true),
@@ -43,11 +44,12 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
     ultimo("despesa"),
     ultimo("receita"),
     ultimo("transferencia"),
+    donosDoFormulario(supabase),
   ]);
 
   const listaContas = (contas.data ?? [])
     // empresa: nome da empresa dona da conta (R24), para separar as contas no formulário.
-    .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome, empresa: c.empresas?.nome ?? null }))
+    .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome, empresa: c.empresas?.nome ?? null, empresaId: c.empresa_id }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 
   if (listaContas.length === 0) {
@@ -137,6 +139,7 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
         formas={(formas.data ?? []).map((f) => ({ id: f.id, rotulo: f.nome }))}
         pessoas={[...new Set((pessoas.data ?? []).map((p) => p.nome))]}
         sugestoes={sugestoes}
+        donos={donos}
         modelo={modelo}
         volta={params.de === "boas-vindas" ? "boas-vindas" : undefined}
       />

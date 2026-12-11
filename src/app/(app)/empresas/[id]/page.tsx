@@ -3,16 +3,19 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
-import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
+import { formatarData, hojeEmSaoPaulo, nomeDoMes } from "@/lib/datas";
+import { formatarMoeda } from "@/lib/dinheiro";
+import { carregarMistura, type ItemMistura } from "@/lib/mistura";
 import { formatarCnpj, nomeDoRegime } from "@/lib/empresas";
 import { carregarEmpresas } from "@/lib/empresas-servidor";
 import { createClient } from "@/lib/supabase/server";
-import { ExcluirEmpresa, InformarParticipacao, LigarContas, type ContaParaLigar } from "../formularios";
+import { AcertarMistura, ExcluirEmpresa, InformarParticipacao, LigarContas, type ContaParaLigar } from "../formularios";
 
 export const metadata: Metadata = { title: "Empresa · Sobra Vida", robots: { index: false } };
 
-type Busca = Promise<{ criada?: string; contas?: string }>;
+type Busca = Promise<{ criada?: string; contas?: string; acerto?: string }>;
 
 async function Detalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Busca }) {
   await connection();
@@ -25,6 +28,22 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
     supabase.from("empresas").select("id, nome"),
   ]);
   if (!e) notFound();
+  const mistura = await carregarMistura(supabase, id, hoje);
+  const r = mistura.resumo;
+  const linhasResumo = (
+    [
+      [`A ${e.nome} pagou despesas suas`, r.empresaPagouSuas],
+      [`Você pagou despesas da ${e.nome}`, r.vocePagouDela],
+      [`Receitas da ${e.nome} que entraram nas suas contas`, r.receitasDelaComVoce],
+      [`Receitas suas que entraram nas contas da ${e.nome}`, r.receitasSuasNaEmpresa],
+      ["Entre a empresa e outras empresas suas", r.entreEmpresas],
+    ] as [string, number][]
+  ).filter(([, v]) => v !== 0);
+  const nomeDe = (dono: string | null) => (dono ? (dono === id ? e.nome : (empresasR.data?.find((x) => x.id === dono)?.nome ?? "outra empresa")) : "você");
+  const descreverMistura = (i: ItemMistura) =>
+    i.tipo === "despesa"
+      ? `${i.dono ? `despesa da ${nomeDe(i.dono)}` : "despesa sua"} paga na conta ${i.conta}`
+      : `${i.dono ? `receita da ${nomeDe(i.dono)}` : "receita sua"} recebida na conta ${i.conta}`;
   const nomeEmpresa = new Map((empresasR.data ?? []).map((x) => [x.id, x.nome]));
   const paraLigar: ContaParaLigar[] = (todasR.data ?? [])
     .filter((c) => !c.exclusiva_investimento && (c.ativa || c.empresa_id === id))
@@ -129,6 +148,63 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
         <Link href={`/contas/nova?empresa=${id}`} className="text-sm font-semibold text-accent">
           + Cadastrar uma conta nova da empresa
         </Link>
+      </section>
+
+      <section id="mistura" className="flex scroll-mt-20 flex-col gap-3 rounded-xl border border-line bg-surface p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          Mistura entre você e a empresa
+          <Ajuda titulo="Mistura">
+            Quando a conta da empresa paga uma despesa sua (ou a sua conta paga uma despesa da empresa), marque no
+            lançamento, em &ldquo;De quem é&rdquo;, o dono certo. Aqui aparece o resumo do mês e o que falta acertar:
+            retirada (pró-labore ou lucros), empréstimo ou aporte. É uma organização dos seus números; na dúvida,
+            combine com o seu contador.
+          </Ajuda>
+        </h2>
+        {busca.acerto && (
+          <p className="rounded-lg bg-pos/10 px-3 py-2 text-sm" role="status">
+            Acerto salvo.
+          </p>
+        )}
+        <p className="text-sm font-semibold first-letter:uppercase">{nomeDoMes(`${hoje.slice(0, 7)}-01`)}</p>
+        {linhasResumo.length ? (
+          <ul className="flex flex-col gap-1 text-sm">
+            {linhasResumo.map(([texto, valor]) => (
+              <li key={texto} className="flex justify-between gap-3">
+                <span>{texto}</span>
+                <span className="font-semibold tabular-nums">{formatarMoeda(valor)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">Nenhuma mistura neste mês.</p>
+        )}
+        {mistura.pendentes.length > 0 ? (
+          <>
+            <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm">
+              <strong>{mistura.pendentes.length === 1 ? "1 lançamento" : `${mistura.pendentes.length} lançamentos`} sem acerto</strong>, somando{" "}
+              {formatarMoeda(mistura.pendentes.reduce((s, i) => s + i.valor, 0))}. Escolha como acertar cada um.
+            </p>
+            <ul className="flex flex-col divide-y divide-line">
+              {mistura.pendentes.slice(0, 30).map((i) => (
+                <li key={i.id} className="flex flex-col gap-2 py-3">
+                  <div className="flex justify-between gap-3">
+                    <Link href={`/lancamentos/${i.id}?voltar=${encodeURIComponent(`/empresas/${id}#mistura`)}`} className="min-w-0">
+                      <span className="block font-semibold">{i.categoria}</span>
+                      <span className="block text-sm text-muted">
+                        {formatarData(i.data)} · {descreverMistura(i)}
+                        {i.observacao ? ` · ${i.observacao}` : ""}
+                      </span>
+                    </Link>
+                    <Valor valor={i.tipo === "despesa" ? -i.valor : i.valor} tipo={i.tipo} className="shrink-0 font-semibold" />
+                  </div>
+                  <AcertarMistura empresaId={id} id={i.id} acerto={i.acerto} acertos={i.acertos} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          mistura.itens.length > 0 && <p className="text-sm text-muted">Tudo acertado.</p>
+        )}
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">

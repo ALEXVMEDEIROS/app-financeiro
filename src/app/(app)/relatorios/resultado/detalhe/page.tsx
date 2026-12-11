@@ -6,7 +6,8 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { formatarData, intervaloDoMes, nomeDoMes } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
-import { contasDaVisao, lerVisao } from "@/lib/visao";
+import { lerVisao } from "@/lib/visao";
+import { ladosDaMistura, nomeDoAcerto } from "@/lib/empresas";
 
 export const metadata: Metadata = { title: "Detalhe do resultado · Sobra Vida", robots: { index: false } };
 
@@ -28,13 +29,24 @@ type Parametros = Promise<{
  * Transferências entre a pessoa e as empresas (R24): mesmo grupo e rótulo da função
  * resultado_mensal. visao = empresa da visão (null = pessoal); de/para = empresa de cada conta.
  */
-function rotuloRetirada(visao: string | null, natureza: "receita" | "despesa", de: string | null, para: string | null, tipo: string | null, nomeEmpresa: (id: string | null) => string) {
-  const tipoRotulo = tipo === "pro_labore" ? "Pró-labore" : tipo === "lucros" ? "Distribuição de lucros" : "Outras retiradas";
+function rotuloRetirada(
+  visao: string | null,
+  natureza: "receita" | "despesa",
+  de: string | null,
+  para: string | null,
+  tipo: string | null,
+  nomeEmpresa: (id: string | null) => string,
+  mistura = false,
+) {
+  const tipoRotulo = nomeDoAcerto(tipo, mistura);
+  const marcado = mistura || Boolean(tipo);
   const outra = nomeEmpresa(natureza === "despesa" ? para : de);
   if (visao === null && natureza === "receita") return { grupo: "Recebido das empresas", categoria: `${tipoRotulo} · ${outra || "empresa"}` };
+  if (visao === null && marcado) return { grupo: "Enviado às empresas", categoria: `${tipoRotulo} · ${outra || "empresa"}` };
   if (visao === null) return { grupo: "Enviado às empresas", categoria: `Dinheiro posto em ${outra || "empresa"}` };
   if (natureza === "despesa" && para === null) return { grupo: "Retiradas do sócio", categoria: tipoRotulo };
-  if (natureza === "receita" && de === null) return { grupo: "Dinheiro posto pelo sócio", categoria: "Aportes e empréstimos do sócio" };
+  if (natureza === "receita" && de === null)
+    return { grupo: "Dinheiro posto pelo sócio", categoria: marcado ? tipoRotulo : "Aportes e empréstimos do sócio" };
   if (natureza === "despesa") return { grupo: "Enviado a outras empresas", categoria: `Para ${outra || "outra empresa"}` };
   return { grupo: "Recebido de outras empresas", categoria: `De ${outra || "outra empresa"}` };
 }
@@ -70,15 +82,13 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
   const supabase = await createClient();
   // De quem são os números (R24): só os lançamentos das contas da visão.
   const dono = await lerVisao(supabase, p.empresa);
-  const idsVisao = await contasDaVisao(supabase, dono);
-  const [cats, grupos, lancs, transf, contasDono, empresasR] = await Promise.all([
+  const [cats, grupos, lancsTodos, transf, contasDono, empresasR, mistos] = await Promise.all([
     supabase.from("categorias").select("id, nome, ativa, criado_em, grupo_id"),
     supabase.from("grupos").select("id, nome, natureza, ativo"),
     supabase
       .from("lancamentos")
-      .select("id, valor, juros, multa, desconto, data_vencimento, data_pagamento, categoria_id, pessoa_id, observacao, parcela_num, parcela_total, juros_embutidos")
+      .select("id, valor, juros, multa, desconto, data_vencimento, data_pagamento, categoria_id, pessoa_id, observacao, parcela_num, parcela_total, juros_embutidos, conta_id, misturado, dono_empresa_id")
       .eq("tipo", natureza)
-      .in("conta_id", idsVisao)
       .gte(campoData, inicio)
       .lte(campoData, fim)
       .order(campoData),
@@ -91,11 +101,25 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
       .order(campoData),
     supabase.from("contas_financeiras").select("id, nome, empresa_id"),
     supabase.from("empresas").select("id, nome"),
+    // Mistura (R24, etapa 3): receitas e despesas de um dono na conta de outro.
+    supabase
+      .from("lancamentos")
+      .select("id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, conta_id, dono_empresa_id, tipo_retirada, observacao")
+      .eq("misturado", true)
+      .gte(campoData, inicio)
+      .lte(campoData, fim)
+      .order(campoData),
   ]);
   const empresaDaConta = new Map((contasDono.data ?? []).map((c) => [c.id, c.empresa_id]));
   const nomeConta = new Map((contasDono.data ?? []).map((c) => [c.id, c.nome]));
   const nomeEmpresa = (id: string | null) => (id && empresasR.data?.find((e) => e.id === id)?.nome) || "";
   const visaoId = dono.empresa?.id ?? null;
+  // De quem são os números (R24): o dono do lançamento é o da conta, ou o informado na mistura.
+  const lancs = {
+    data: (lancsTodos.data ?? []).filter(
+      (l) => (l.misturado ? l.dono_empresa_id : (empresaDaConta.get(l.conta_id) ?? null)) === visaoId,
+    ),
+  };
 
   type Cat = { id: string; nome: string; grupo: string };
   const gruposPorId = new Map((grupos.data ?? []).map((g) => [g.id, g]));
@@ -178,6 +202,25 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
       titulo: r.categoria,
       detalhe: [`${nomeConta.get(l.conta_id) ?? ""} → ${nomeConta.get(l.conta_destino_id ?? "") ?? ""}`, l.observacao].filter(Boolean).join(" · "),
       valor: Number(l.valor),
+    });
+  }
+  // Mistura: o que a conta de um pagou ou recebeu pelo outro vira transferência entre os dois.
+  for (const l of mistos.data ?? []) {
+    const daConta = empresaDaConta.get(l.conta_id) ?? null;
+    const { de, para } = ladosDaMistura(l.tipo === "receita" ? "receita" : "despesa", daConta, l.dono_empresa_id);
+    if (de === para) continue;
+    const nat = de === visaoId ? "despesa" : para === visaoId ? "receita" : null;
+    if (nat !== natureza) continue;
+    const r = rotuloRetirada(visaoId, nat, de, para, l.tipo_retirada, nomeEmpresa, true);
+    if (r.grupo !== grupo || (categoria && r.categoria !== categoria)) continue;
+    const pago = l.data_pagamento !== null;
+    partes.push({
+      chave: `${l.id}-m`,
+      id: l.id,
+      data: (visao === "caixa" ? l.data_pagamento : l.data_vencimento) as string,
+      titulo: r.categoria,
+      detalhe: [`${l.tipo} paga na conta ${nomeConta.get(l.conta_id) ?? ""}`, l.observacao].filter(Boolean).join(" · "),
+      valor: pago ? Number(l.valor) - Number(l.desconto) + Number(l.juros) + Number(l.multa) : Number(l.valor),
     });
   }
   const total = partes.reduce((s, x) => s + Math.round(x.valor * 100), 0) / 100;

@@ -18,6 +18,7 @@ import { contasDaVisao, lerVisao, pEmpresa, type Visao } from "@/lib/visao";
 import { SeletorVisao } from "@/components/seletor-visao";
 import { GraficoResultado } from "./grafico-resultado";
 import { AlertaJurosContrato } from "./alerta-juros-contrato";
+import { AlertaMistura } from "./alerta-mistura";
 import { JurosDasDividas } from "./juros-dividas";
 import { OrigemDosJuros } from "./origem-juros";
 import { CartaoPatrimonio } from "./patrimonio";
@@ -391,6 +392,11 @@ async function Painel({ searchParams }: { searchParams: Promise<{ empresa?: stri
           {!empresa && (
             <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
               <CartaoPatrimonio hoje={hoje} />
+            </Suspense>
+          )}
+          {visao.empresas.length > 0 && (
+            <Suspense fallback={null}>
+              <AlertaMistura empresaId={empresa?.id} empresas={visao.empresas} />
             </Suspense>
           )}
           <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-line" />}>

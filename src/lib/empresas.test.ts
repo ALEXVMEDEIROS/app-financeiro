@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cnpjValido, formatarCnpj, nomeDoRegime, validarEmpresa } from "./empresas";
+import { acertosPossiveis, cnpjValido, formatarCnpj, ladosDaMistura, nomeDoAcerto, nomeDoRegime, validarEmpresa } from "./empresas";
 
 // CNPJs fictícios gerados só para teste (dígitos verificadores corretos).
 const valido = "11.222.333/0001-81";
@@ -34,5 +34,30 @@ describe("validarEmpresa", () => {
     expect(Object.keys(e).sort()).toEqual(["cnpj", "data_saida", "nome", "participacao", "regime"]);
     expect(validarEmpresa({ ...base, participacao: "0" }, "2026-12-11").erros.participacao).toBeTruthy();
     expect(validarEmpresa({ ...base, participacao: "33,33%" }, "2026-12-11").empresa?.participacao).toBe(33.33);
+  });
+});
+
+describe("mistura (R24, etapa 3)", () => {
+  it("despesa paga pela empresa para a pessoa: da empresa para a pessoa, retirada ou empréstimo", () => {
+    const l = ladosDaMistura("despesa", "emp", null);
+    expect(l).toEqual({ de: "emp", para: null });
+    expect(acertosPossiveis(l.de, l.para).map((a) => a.valor)).toEqual(["pro_labore", "lucros", "emprestimo"]);
+  });
+  it("despesa da empresa paga pela pessoa: aporte ou empréstimo", () => {
+    const l = ladosDaMistura("despesa", null, "emp");
+    expect(acertosPossiveis(l.de, l.para).map((a) => a.valor)).toEqual(["aporte", "emprestimo"]);
+  });
+  it("receita da empresa recebida na conta pessoal: da empresa para a pessoa", () => {
+    expect(ladosDaMistura("receita", null, "emp")).toEqual({ de: "emp", para: null });
+  });
+  it("entre empresas só empréstimo; mesmo dono não é mistura", () => {
+    expect(acertosPossiveis("a", "b").map((a) => a.valor)).toEqual(["emprestimo"]);
+    expect(acertosPossiveis("a", "a")).toEqual([]);
+    expect(acertosPossiveis(null, null)).toEqual([]);
+  });
+  it("nome do acerto igual ao do relatório", () => {
+    expect(nomeDoAcerto(null, true)).toBe("Mistura a acertar");
+    expect(nomeDoAcerto(null, false)).toBe("Outras retiradas");
+    expect(nomeDoAcerto("aporte", true)).toBe("Aporte");
   });
 });

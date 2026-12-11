@@ -9,10 +9,19 @@ import { CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/components/ui
 import { dataValida, formatarData } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { dividirParcelas } from "@/lib/parcelas";
+import { acertosPossiveis, ladosDaMistura } from "@/lib/empresas";
 import { criarLancamento, editarLancamento, type EstadoLancamento } from "../acoes";
 import { Radio } from "@/components/ui/radio";
 
-export type Opcao = { id: string; rotulo: string; /** Nome da empresa dona da conta (R24). */ empresa?: string | null };
+export type Opcao = {
+  id: string;
+  rotulo: string;
+  /** Nome e id da empresa dona da conta (R24). */
+  empresa?: string | null;
+  empresaId?: string | null;
+};
+/** Donos possíveis do lançamento (R24, etapa 3): a pessoa (nome do perfil) e as empresas. */
+export type Donos = { pessoal: string; empresas: { id: string; nome: string }[] };
 export type CategoriaOpcao = { id: string; nome: string; grupo: string; natureza: "receita" | "despesa"; ordem: number };
 export type Tipo = "despesa" | "receita" | "transferencia";
 /** Últimas escolhas por tipo, sugeridas ao abrir o formulário. */
@@ -34,8 +43,10 @@ export type Edicao = {
   observacao?: string;
   /** "2/3" quando é uma parcela. */
   parcela?: string;
-  /** Retirada da empresa para a pessoa (R24). */
+  /** Retirada da empresa para a pessoa (R24), ou o acerto da mistura. */
   tipoRetirada?: string | null;
+  /** Mistura (R24): o dono do lançamento quando não é o da conta ("pessoal" ou o id da empresa). */
+  deQuem?: string;
 };
 
 /** Valores de partida para "Duplicar": cria um lançamento novo já preenchido. */
@@ -61,7 +72,10 @@ export function FormLancamento({
   edicao,
   modelo,
   volta,
+  donos,
 }: {
+  /** Com empresas (R24): campo "De quem é" e o aviso de mistura. */
+  donos?: Donos;
   /** "boas-vindas": "Salvar" volta ao roteiro de primeiros passos. */
   volta?: "boas-vindas";
   hoje: string;
@@ -143,6 +157,22 @@ export function FormLancamento({
   // Retirada (pró-labore, lucros): só da conta de uma empresa para uma conta pessoal.
   const ehRetirada = transferencia && Boolean(origemEmpresa) && !empresaDe(destinoEscolhido ?? inicial.destino) && Boolean(destinoEscolhido ?? inicial.destino);
   const retiradaInicial = (voltouComErro ? estado.valores?.tipo_retirada : edicao?.tipoRetirada) ?? "";
+
+  // Mistura (R24, etapa 3): por padrão o lançamento é do dono da conta; a pessoa pode dizer que é de outro.
+  const contaAtual = contaEscolhida ?? inicial.conta;
+  const donoDaConta = contas.find((c) => c.id === contaAtual)?.empresaId ?? null;
+  const [deQuemManual, setDeQuemManual] = useState<string | null>(
+    (voltouComErro ? estado.valores?.de_quem : edicao?.deQuem) || null,
+  );
+  const deQuem = deQuemManual ?? donoDaConta ?? "pessoal";
+  const donoEscolhido = deQuem === "pessoal" ? null : deQuem;
+  const temDonos = !transferencia && Boolean(donos?.empresas.length);
+  const misturado = temDonos && Boolean(contaAtual) && donoEscolhido !== donoDaConta;
+  const nomeEmpresa = (id: string) => donos?.empresas.find((e) => e.id === id)?.nome ?? "empresa";
+  const nomeDono = (id: string | null) => (id ? `a ${nomeEmpresa(id)}` : "você");
+  const lados = ladosDaMistura(tipo === "receita" ? "receita" : "despesa", donoDaConta, donoEscolhido);
+  const acertos = misturado ? acertosPossiveis(lados.de, lados.para) : [];
+  const acertoInicial = (voltouComErro ? estado.valores?.tipo_retirada : edicao?.tipoRetirada) ?? "";
   const textoPago = tipo === "despesa" ? "Já paguei" : tipo === "receita" ? "Já recebi" : "Já foi feita";
 
   return (
@@ -232,6 +262,68 @@ export function FormLancamento({
           </Ajuda>
         }
       />
+
+      {temDonos && donos && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="de_quem" className="flex items-center gap-2 text-sm font-semibold">
+            De quem é esta {tipo}
+            <Ajuda titulo="De quem é">
+              Normalmente, de quem é a conta. Se a conta da empresa pagou uma despesa sua (ou a sua conta pagou uma
+              despesa da empresa), escolha o dono certo: o app avisa a mistura e sugere o acerto, e cada um fica com os
+              números certos.
+            </Ajuda>
+          </label>
+          <select
+            id="de_quem"
+            name="de_quem"
+            value={deQuem}
+            onChange={(e) => setDeQuemManual(e.target.value)}
+            className="min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <option value="pessoal">{donos.pessoal ? `${donos.pessoal} (pessoa física)` : "Minha (pessoa física)"}</option>
+            {donos.empresas.map((e) => (
+              <option key={e.id} value={e.id}>
+                Empresa {e.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {misturado && (
+        <div role="note" className="flex flex-col gap-2 rounded-lg border border-warn/50 bg-warn/10 p-3 text-sm">
+          <p>
+            <strong>Mistura:</strong> a conta é {donoDaConta ? `da ${nomeEmpresa(donoDaConta)}` : "sua"}, mas esta {tipo} é{" "}
+            {donoEscolhido ? `da ${nomeEmpresa(donoEscolhido)}` : "sua"}. Nos números, fica como se {nomeDono(lados.de)} tivesse
+            passado o dinheiro para {nomeDono(lados.para)}.
+          </p>
+          <label htmlFor="acerto" className="font-semibold">
+            Como acertar
+          </label>
+          <select
+            key={`${lados.de}-${lados.para}`}
+            id="acerto"
+            name="tipo_retirada"
+            defaultValue={acertos.some((a) => a.valor === acertoInicial) ? acertoInicial : ""}
+            className="min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <option value="">Decidir depois</option>
+            {acertos.map((a) => (
+              <option key={a.valor} value={a.valor}>
+                {a.rotulo}
+              </option>
+            ))}
+          </select>
+          <p className="text-muted">
+            {lados.de && !lados.para
+              ? "Sugestão: trate como retirada (pró-labore ou lucros). Se for devolver o dinheiro à empresa, escolha empréstimo."
+              : !lados.de && lados.para
+                ? "Sugestão: se a empresa vai devolver, escolha empréstimo; se não, é aporte seu na empresa."
+                : "Sugestão: registre como empréstimo entre as empresas."}{" "}
+            Na dúvida, combine com o seu contador. O saldo das contas não muda.
+          </p>
+        </div>
+      )}
 
       {transferencia && (
         <SelecaoAgrupada

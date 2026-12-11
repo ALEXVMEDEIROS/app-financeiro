@@ -7,6 +7,7 @@ import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "@/lib/dinheiro";
 import { mensagemDeErro } from "@/lib/erros-banco";
 import { dividirParcelas } from "@/lib/parcelas";
 import { createClient } from "@/lib/supabase/server";
+import { acertosPossiveis, ladosDaMistura, type Acerto } from "@/lib/empresas";
 
 export type EstadoLancamento = {
   mensagem?: string;
@@ -31,6 +32,7 @@ export type EstadoLancamento = {
     pessoa: string;
     observacao: string;
     tipo_retirada?: string;
+    de_quem?: string;
   };
 };
 
@@ -99,6 +101,7 @@ function lerFormulario(formData: FormData) {
     pessoa: campo("pessoa").replace(/\s+/g, " ").trim(),
     observacao,
     tipo_retirada: campo("tipo_retirada"),
+    de_quem: campo("de_quem"),
   };
 
   const transferencia = tipo === "transferencia";
@@ -138,6 +141,30 @@ async function tipoDaRetirada(supabase: Cliente, f: ReturnType<typeof lerFormula
   const origem = data?.find((c) => c.id === f.valores.conta);
   const destino = data?.find((c) => c.id === f.valores.destino);
   return origem?.empresa_id && destino && !destino.empresa_id ? t : null;
+}
+
+/**
+ * Mistura (R24, etapa 3): de quem é a receita ou despesa e o acerto escolhido. Só é mistura se
+ * o dono informado (a pessoa ou uma empresa dela) for diferente do dono da conta; o acerto só vale
+ * se combinar com o sentido do dinheiro. Na transferência, vale a regra da retirada.
+ */
+async function donoEAcerto(supabase: Cliente, f: ReturnType<typeof lerFormulario>) {
+  const nada = { misturado: false, dono_empresa_id: null as string | null, tipo_retirada: null as Acerto | null };
+  if (f.transferencia) return { ...nada, tipo_retirada: await tipoDaRetirada(supabase, f) };
+  const deQuem = f.valores.de_quem;
+  if (!deQuem || (deQuem !== "pessoal" && !UUID.test(deQuem))) return nada;
+  const [{ data: conta }, { data: empresa }] = await Promise.all([
+    supabase.from("contas_financeiras").select("empresa_id").eq("id", f.valores.conta).maybeSingle(),
+    deQuem === "pessoal"
+      ? Promise.resolve({ data: null })
+      : supabase.from("empresas").select("id").eq("id", deQuem).maybeSingle(),
+  ]);
+  if (!conta || (deQuem !== "pessoal" && !empresa)) return nada;
+  const dono = empresa?.id ?? null;
+  if (dono === conta.empresa_id) return nada;
+  const lados = ladosDaMistura(f.tipo === "receita" ? "receita" : "despesa", conta.empresa_id, dono);
+  const acerto = acertosPossiveis(lados.de, lados.para).find((a) => a.valor === f.valores.tipo_retirada)?.valor ?? null;
+  return { misturado: true, dono_empresa_id: dono, tipo_retirada: acerto };
 }
 
 /** Campos do lançamento que vêm do formulário (iguais ao criar e ao editar). */
@@ -188,7 +215,7 @@ export async function criarLancamento(
   const pessoa = await idDaPessoa(supabase, valores.pessoa, tipo);
   if ("erro" in pessoa) return { valores, mensagem: pessoa.erro };
 
-  const base = { tipo, data_lancamento: hojeEmSaoPaulo(), ...camposDoFormulario(f, pessoa.id), tipo_retirada: await tipoDaRetirada(supabase, f) };
+  const base = { tipo, data_lancamento: hojeEmSaoPaulo(), ...camposDoFormulario(f, pessoa.id), ...(await donoEAcerto(supabase, f)) };
 
   // R11: valor total dividido em centavos, última parcela com a diferença,
   // vencimentos mensais; só a primeira pode nascer paga.
@@ -252,7 +279,7 @@ export async function editarLancamento(
   const pessoa = await idDaPessoa(supabase, f.valores.pessoa, atual.tipo);
   if ("erro" in pessoa) return { valores: f.valores, mensagem: pessoa.erro };
 
-  const campos = { ...camposDoFormulario(f, pessoa.id), valor: f.valor as number, tipo_retirada: await tipoDaRetirada(supabase, f) };
+  const campos = { ...camposDoFormulario(f, pessoa.id), valor: f.valor as number, ...(await donoEAcerto(supabase, f)) };
   const agora = new Date().toISOString();
   // Nasceu pago (pagamento = vencimento): a data do pagamento acompanha, mas nunca vai para o futuro.
   const pagamentoJunto =

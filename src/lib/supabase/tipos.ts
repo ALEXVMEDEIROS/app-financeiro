@@ -615,12 +615,14 @@ export type Database = {
           data_vencimento: string
           desconto: number
           divida_id: string | null
+          dono_empresa_id: string | null
           forma_pagamento_id: string | null
           grupo_parcelas_id: string | null
           id: string
           importacao_id: string | null
           juros: number
           juros_embutidos: number
+          misturado: boolean
           multa: number
           observacao: string | null
           parcela_num: number | null
@@ -645,12 +647,14 @@ export type Database = {
           data_vencimento: string
           desconto?: number
           divida_id?: string | null
+          dono_empresa_id?: string | null
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
           importacao_id?: string | null
           juros?: number
           juros_embutidos?: number
+          misturado?: boolean
           multa?: number
           observacao?: string | null
           parcela_num?: number | null
@@ -674,12 +678,14 @@ export type Database = {
           data_vencimento?: string
           desconto?: number
           divida_id?: string | null
+          dono_empresa_id?: string | null
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
           importacao_id?: string | null
           juros?: number
           juros_embutidos?: number
+          misturado?: boolean
           multa?: number
           observacao?: string | null
           parcela_num?: number | null
@@ -731,6 +737,13 @@ export type Database = {
             columns: ["usuario_id", "conta_id"]
             isOneToOne: false
             referencedRelation: "contas_financeiras"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "lancamentos_usuario_id_dono_empresa_id_fkey"
+            columns: ["usuario_id", "dono_empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
             referencedColumns: ["usuario_id", "id"]
           },
           {
