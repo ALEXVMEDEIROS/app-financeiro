@@ -1,4 +1,4 @@
-// Patrimônio (R10): bens + saldos das contas + investimentos (R14) − dívidas.
+// Patrimônio (R10): bens materiais + saldos das contas + investimentos (R14) + empresas − dívidas.
 // Funções puras usadas pela tela /patrimonio e pelas ações (validação).
 
 import { dataValida, somarMeses } from "./datas";
@@ -11,7 +11,7 @@ export const TIPOS_BEM = [
   { valor: "veiculo", rotulo: "Veículo (carro, moto)" },
   { valor: "participacao", rotulo: "Participação em empresa (cotas, ações fora da corretora)" },
   { valor: "outro", rotulo: "Outro (equipamentos, joias, obras de arte…)" },
-] as const;
+] as const satisfies readonly { valor: string; rotulo: string }[];
 
 export const TIPOS_DIVIDA = [
   { valor: "financiamento", rotulo: "Financiamento (imóvel, veículo)" },
@@ -223,6 +223,8 @@ export type MesPatrimonio = {
   contas: number;
   /** Carteira de investimentos (R14): quantidade × último preço conhecido. */
   investimentos: number;
+  /** Empresas: capital social × participação, ou o valor da participação informado. */
+  empresas: number;
   dividas: number;
   liquido: number;
 };
@@ -243,6 +245,7 @@ export function serieDoPatrimonio(linhas: Record<string, unknown>[]): MesPatrimo
     bens: Number(l.bens),
     contas: Number(l.contas),
     investimentos: Number(l.investimentos ?? 0),
+    empresas: Number(l.empresas ?? 0),
     dividas: Number(l.dividas),
     liquido: Number(l.liquido),
   }));
@@ -261,15 +264,15 @@ export function comRendaFixa(serie: MesPatrimonio[], rendaFixaNaData: (data: str
   });
 }
 
-export type Camada = { chave: "bens" | "contas" | "investimentos" | "dividas"; de: number; ate: number };
+export type Camada = { chave: "bens" | "contas" | "investimentos" | "empresas" | "dividas"; de: number; ate: number };
 
 /**
  * Pedaços da coluna empilhada de um mês, a partir do zero: para cima, contas (se
- * positivas), investimentos e bens; para baixo, contas (se negativas) e dívidas.
+ * positivas), investimentos, empresas e bens; para baixo, contas (se negativas) e dívidas.
  * Pedaços vazios saem.
  */
 export function camadasDoMes(
-  m: Pick<MesPatrimonio, "bens" | "contas" | "dividas"> & { investimentos?: number },
+  m: Pick<MesPatrimonio, "bens" | "contas" | "dividas"> & { investimentos?: number; empresas?: number },
 ): Camada[] {
   const camadas: Camada[] = [];
   let cima = 0;
@@ -280,6 +283,7 @@ export function camadasDoMes(
   };
   empilhar("contas", m.contas);
   empilhar("investimentos", m.investimentos ?? 0);
+  empilhar("empresas", m.empresas ?? 0);
   empilhar("bens", m.bens);
   empilhar("dividas", -m.dividas);
   return camadas;

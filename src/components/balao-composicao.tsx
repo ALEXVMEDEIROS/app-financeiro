@@ -7,7 +7,7 @@ import type { ItemComposicao } from "@/lib/composicao-patrimonio";
 const MAXIMO = 12;
 
 /**
- * Valor de um grupo do patrimônio (Bens, Contas, Investimentos, Dívidas) que abre um
+ * Valor de um grupo do patrimônio (Bens materiais, Contas, Investimentos, Empresas, Dívidas) que abre um
  * balão com os itens que o compõem: ao passar o mouse, no computador; ao tocar, no
  * celular; com Enter ou espaço, no teclado. Fecha ao sair, com Esc ou tocando fora.
  */

@@ -223,7 +223,7 @@ function MenuCelularComEndereco() {
 const MOEDAS = <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><ellipse {...traco} cx="12" cy="6.5" rx="7" ry="2.5" /><path {...traco} d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5M5 11.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5" /></svg>;
 
 const DO_MENU_CELULAR: { href: string; rotulo: string; descricao: string; icone: string }[] = [
-  { href: "/patrimonio", rotulo: "Patrimônio", descricao: "Bens, contas, investimentos e dívidas", icone: "/patrimonio" },
+  { href: "/patrimonio", rotulo: "Patrimônio", descricao: "Bens materiais, contas, investimentos, empresas e dívidas", icone: "/patrimonio" },
   { href: "/patrimonio/investimentos", rotulo: "Investimentos", descricao: "Ações, FII, ETF e renda fixa", icone: "" },
   { href: "/empresas", rotulo: "Minhas empresas", descricao: "Separar o que é seu do que é da empresa", icone: "/empresas" },
   { href: "/credito-consciente", rotulo: "Crédito consciente", descricao: "Meus juros estão justos? Cabe no meu bolso?", icone: "/credito-consciente" },

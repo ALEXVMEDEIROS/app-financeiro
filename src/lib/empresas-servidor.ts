@@ -1,6 +1,7 @@
 // Minhas empresas (R24): leitura das empresas com as contas e a participação no patrimônio.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { valorDaParte } from "./empresas";
 import { valorNaData } from "./patrimonio";
 import type { Database } from "./supabase/tipos";
 
@@ -12,6 +13,8 @@ export type EmpresaResumo = {
   cnpj: string | null;
   regime: string;
   participacao: number;
+  /** Capital social da empresa (total), se informado. */
+  capital_social: number | null;
   atividade: string | null;
   observacao: string | null;
   data_saida: string | null;
@@ -20,12 +23,14 @@ export type EmpresaResumo = {
   saldoContas: number;
   /** Participação no patrimônio (bem ligado à empresa), se houver. */
   bem: { id: string; valor: number | null; data: string | null } | null;
+  /** O que entra no patrimônio: capital social × participação; sem capital, o valor informado da participação. */
+  valorParte: number | null;
 };
 
 export async function carregarEmpresas(supabase: SupabaseClient<Database>, hoje: string, id?: string): Promise<EmpresaResumo[]> {
   let consulta = supabase
     .from("empresas")
-    .select("id, nome, razao_social, cnpj, regime, participacao, atividade, observacao, data_saida")
+    .select("id, nome, razao_social, cnpj, regime, participacao, capital_social, atividade, observacao, data_saida")
     .order("nome");
   if (id) consulta = consulta.eq("id", id);
   const [empresasR, contasR, saldosR, bensR] = await Promise.all([
@@ -59,9 +64,12 @@ export async function carregarEmpresas(supabase: SupabaseClient<Database>, hoje:
           hoje,
         )
       : null;
+    const capital = e.capital_social === null ? null : Number(e.capital_social);
     return {
       ...e,
       participacao: Number(e.participacao),
+      capital_social: capital,
+      valorParte: capital !== null ? valorDaParte(capital, Number(e.participacao)) : (v?.valor ?? null),
       contas,
       saldoContas: Math.round(contas.filter((c) => c.ativa).reduce((s, c) => s + c.saldo * 100, 0)) / 100,
       bem: b ? { id: b.id, valor: v?.valor ?? null, data: v?.data ?? null } : null,

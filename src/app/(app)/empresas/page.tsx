@@ -32,7 +32,7 @@ async function Lista({ searchParams }: { searchParams: Promise<{ excluida?: stri
           <ul className="flex list-disc flex-col gap-1 pl-5 text-muted">
             <li>Cadastre a empresa (ou o consultório, o escritório) e diga qual é a sua parte.</li>
             <li>Marque quais contas são da empresa: o dinheiro delas sai do seu saldo pessoal.</li>
-            <li>A sua parte na empresa entra no seu patrimônio pelo valor que você informar.</li>
+            <li>A sua parte na empresa (capital social × a sua participação) entra no seu patrimônio, na linha Empresas.</li>
           </ul>
           <div>
             <Link href="/empresas/nova" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-semibold text-bg">
@@ -65,7 +65,7 @@ async function Lista({ searchParams }: { searchParams: Promise<{ excluida?: stri
                   </span>
                   <span>
                     Sua parte:{" "}
-                    {e.bem?.valor != null ? <Valor valor={e.bem.valor} className="text-sm" /> : <span className="text-muted">não informada</span>}
+                    {e.valorParte != null ? <Valor valor={e.valorParte} className="text-sm" /> : <span className="text-muted">sem capital social</span>}
                   </span>
                 </span>
               </Link>

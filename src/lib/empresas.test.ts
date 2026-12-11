@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acertosPossiveis, cnpjValido, formatarCnpj, ladosDaMistura, nomeDoAcerto, nomeDoRegime, validarEmpresa } from "./empresas";
+import { acertosPossiveis, cnpjValido, formatarCnpj, formatarPercentual, ladosDaMistura, nomeDoAcerto, nomeDoRegime, validarEmpresa, valorDaParte } from "./empresas";
 
 // CNPJs fictícios gerados só para teste (dígitos verificadores corretos).
 const valido = "11.222.333/0001-81";
@@ -22,7 +22,7 @@ describe("validarEmpresa", () => {
   const base = { nome: " Clínica  Teste ", razaoSocial: "", cnpj: "", regime: "simples", participacao: "100", atividade: "", observacao: "", dataSaida: "" };
   it("aceita só com nome, regime e participação", () => {
     expect(validarEmpresa(base, "2026-12-11").empresa).toEqual({
-      nome: "Clínica Teste", razao_social: null, cnpj: null, regime: "simples", participacao: 100, atividade: null, observacao: null, data_saida: null,
+      nome: "Clínica Teste", razao_social: null, cnpj: null, regime: "simples", participacao: 100, capital_social: null, atividade: null, observacao: null, data_saida: null,
     });
     expect(nomeDoRegime("presumido")).toBe("Lucro Presumido");
   });
@@ -34,6 +34,16 @@ describe("validarEmpresa", () => {
     expect(Object.keys(e).sort()).toEqual(["cnpj", "data_saida", "nome", "participacao", "regime"]);
     expect(validarEmpresa({ ...base, participacao: "0" }, "2026-12-11").erros.participacao).toBeTruthy();
     expect(validarEmpresa({ ...base, participacao: "33,33%" }, "2026-12-11").empresa?.participacao).toBe(33.33);
+  });
+  it("capital social é opcional e entra no patrimônio pela participação", () => {
+    expect(validarEmpresa(base, "2026-12-11").empresa?.capital_social).toBeNull();
+    expect(validarEmpresa({ ...base, capitalSocial: "100.000,00" }, "2026-12-11").empresa?.capital_social).toBe(100000);
+    expect(validarEmpresa({ ...base, capitalSocial: "abc" }, "2026-12-11").erros.capital_social).toBeTruthy();
+    expect(validarEmpresa({ ...base, capitalSocial: "-10" }, "2026-12-11").erros.capital_social).toBeTruthy();
+    expect(valorDaParte(100000, 50)).toBe(50000);
+    expect(valorDaParte(10000, 33.33)).toBe(3333);
+    expect(valorDaParte(1234.57, 33.33)).toBe(411.48);
+    expect(formatarPercentual(33.33)).toBe("33,33%");
   });
 });
 

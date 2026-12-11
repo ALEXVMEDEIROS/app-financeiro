@@ -8,7 +8,7 @@ import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor } from "@/components/ui/campos";
 import { lerValor } from "@/lib/dinheiro";
 import { REGIMES, formatarCnpj } from "@/lib/empresas";
-import { acertarMistura, excluirEmpresa, informarParticipacao, ligarContas, salvarEmpresa, type EstadoEmpresa } from "./acoes";
+import { acertarMistura, excluirEmpresa, ligarContas, salvarEmpresa, type EstadoEmpresa } from "./acoes";
 
 export type DadosEmpresa = {
   id?: string;
@@ -17,6 +17,7 @@ export type DadosEmpresa = {
   cnpj?: string | null;
   regime?: string;
   participacao?: number;
+  capital_social?: number | null;
   atividade?: string | null;
   observacao?: string | null;
   data_saida?: string | null;
@@ -136,23 +137,22 @@ export function FormEmpresa({ inicial, hoje }: { inicial: DadosEmpresa; hoje: st
         erro={e.participacao}
         dica="100 se a empresa é só sua; 50 se você tem metade das cotas."
       />
+      <CampoValor
+        id="capital_social"
+        rotulo="Capital social (opcional)"
+        valorInicial={v?.capital_social ? (lerValor(v.capital_social) ?? undefined) : (inicial.capital_social ?? undefined)}
+        erro={e.capital_social}
+        dica="O capital social total da empresa, como está no contrato social. A sua parte (capital × participação) entra no seu patrimônio."
+        ajuda={
+          <Ajuda titulo="Capital social">
+            O valor que os sócios colocaram na empresa, escrito no contrato social. O Sobra Vida multiplica pela sua
+            participação: capital de R$ 100.000,00 com 50% dá R$ 50.000,00 no seu patrimônio, na linha Empresas. O dinheiro
+            nas contas da empresa não entra no seu patrimônio pessoal, para não contar duas vezes.
+          </Ajuda>
+        }
+      />
       <CampoTexto id="atividade" rotulo="Atividade" valorInicial={v?.atividade ?? inicial.atividade ?? ""} erro={e.atividade} dica="Ex.: consultório odontológico, escritório de advocacia." />
       <CampoTexto id="observacao" rotulo="Observação" valorInicial={v?.observacao ?? inicial.observacao ?? ""} erro={e.observacao} />
-
-      {!editando && (
-        <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-4">
-          <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
-            Quanto vale a sua parte (opcional)
-            <Ajuda titulo="Quanto vale a sua parte">
-              Entra no seu patrimônio como &ldquo;Participação em&rdquo; esta empresa. Pode ser o capital social da sua parte,
-              uma avaliação ou uma estimativa sua; dá para atualizar quando quiser. O dinheiro nas contas da empresa não
-              entra no seu patrimônio pessoal, para não contar duas vezes.
-            </Ajuda>
-          </legend>
-          <CampoValor id="valor" rotulo="Valor da sua parte" valorInicial={v?.valor ? (lerValor(v.valor) ?? undefined) : undefined} erro={e.valor} dica="Ex.: 50.000,00. Em branco, você informa depois." />
-          <CampoData id="data" rotulo="Data do valor" valorInicial={v?.data || hoje} erro={e.data} />
-        </fieldset>
-      )}
 
       {editando && (
         <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-4">
@@ -211,24 +211,6 @@ export function LigarContas({ empresaId, contas }: { empresaId: string; contas: 
       <div>
         <Botao type="submit" variante="secundario" disabled={salvando}>
           {salvando ? "Salvando…" : "Salvar contas da empresa"}
-        </Botao>
-      </div>
-    </form>
-  );
-}
-
-/** Informa o valor da parte quando a empresa ainda não está no patrimônio. */
-export function InformarParticipacao({ empresaId, hoje }: { empresaId: string; hoje: string }) {
-  const [estado, acao, salvando] = useActionState(informarParticipacao, {} as EstadoEmpresa);
-  return (
-    <form action={acao} className="flex flex-col gap-3">
-      <input type="hidden" name="id" value={empresaId} />
-      <CampoValor id="valor" rotulo="Valor da sua parte" valorInicial={estado.valores?.valor ? (lerValor(estado.valores.valor) ?? undefined) : undefined} erro={estado.erros?.valor} dica="Capital social da sua parte, uma avaliação ou uma estimativa sua." />
-      <CampoData id="data" rotulo="Data do valor" valorInicial={estado.valores?.data || hoje} erro={estado.erros?.data} />
-      <AvisoErro mensagem={estado.mensagem} />
-      <div>
-        <Botao type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : "Colocar no patrimônio"}
         </Botao>
       </div>
     </form>

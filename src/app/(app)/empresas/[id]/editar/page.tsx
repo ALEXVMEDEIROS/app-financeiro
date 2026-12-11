@@ -14,11 +14,11 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: e } = await supabase
     .from("empresas")
-    .select("id, nome, razao_social, cnpj, regime, participacao, atividade, observacao, data_saida")
+    .select("id, nome, razao_social, cnpj, regime, participacao, capital_social, atividade, observacao, data_saida")
     .eq("id", id)
     .maybeSingle();
   if (!e) notFound();
-  return <FormEmpresa inicial={{ ...e, participacao: Number(e.participacao) }} hoje={hojeEmSaoPaulo()} />;
+  return <FormEmpresa inicial={{ ...e, participacao: Number(e.participacao), capital_social: e.capital_social === null ? null : Number(e.capital_social) }} hoje={hojeEmSaoPaulo()} />;
 }
 
 export default function PaginaEditarEmpresa({ params }: { params: Promise<{ id: string }> }) {

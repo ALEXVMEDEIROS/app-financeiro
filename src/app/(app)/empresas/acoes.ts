@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { acertosPossiveis, ladosDaMistura, validarEmpresa, type ErrosEmpresa } from "@/lib/empresas";
 import { mensagemDeErro } from "@/lib/erros-banco";
-import { validarValor } from "@/lib/patrimonio";
 import { createClient } from "@/lib/supabase/server";
 
 // Minhas empresas (R24). Cada consulta passa pela proteção por usuário do banco (RLS).
@@ -16,14 +15,14 @@ export type EstadoEmpresa = {
   valores?: Record<string, string>;
 };
 
-const CAMPOS = ["nome", "razao_social", "cnpj", "regime", "participacao", "atividade", "observacao", "data_saida", "valor", "data"];
+const CAMPOS = ["nome", "razao_social", "cnpj", "regime", "participacao", "capital_social", "atividade", "observacao", "data_saida"];
 const texto = (f: FormData, c: string) => String(f.get(c) ?? "");
 
 function revalidar() {
   for (const p of ["/empresas", "/contas", "/patrimonio", "/painel", "/futuro"]) revalidatePath(p);
 }
 
-/** Cria (sem id) ou altera (com id) uma empresa. No cadastro, o valor da parte é opcional. */
+/** Cria (sem id) ou altera (com id) uma empresa. A parte no patrimônio vem do capital social. */
 export async function salvarEmpresa(_anterior: EstadoEmpresa, formData: FormData): Promise<EstadoEmpresa> {
   const id = texto(formData, "id");
   const hoje = hojeEmSaoPaulo();
@@ -35,17 +34,14 @@ export async function salvarEmpresa(_anterior: EstadoEmpresa, formData: FormData
       cnpj: valores.cnpj,
       regime: valores.regime,
       participacao: valores.participacao,
+      capitalSocial: valores.capital_social,
       atividade: valores.atividade,
       observacao: valores.observacao,
       dataSaida: valores.data_saida,
     },
     hoje,
   );
-  // Valor da parte (só no cadastro): vira um bem do tipo "participação" no patrimônio.
-  const comValor = !id && valores.valor.trim() !== "";
-  const parte = comValor ? validarValor("bem", { valor: valores.valor, data: valores.data || hoje }, hoje) : null;
-  const todos = { ...erros, ...(parte?.erros ?? {}) };
-  if (!empresa || Object.keys(todos).length > 0) return { erros: todos, valores };
+  if (!empresa) return { erros, valores };
 
   const supabase = await createClient();
   const { data, error } = id
@@ -62,46 +58,9 @@ export async function salvarEmpresa(_anterior: EstadoEmpresa, formData: FormData
       .from("bens")
       .update({ nome: `Participação em ${empresa.nome}`, data_saida: empresa.data_saida, ativo: !empresa.data_saida })
       .eq("empresa_id", id);
-  } else if (parte?.valor !== undefined) {
-    const r = await criarParticipacao(supabase, data.id, empresa.nome, parte.valor, parte.data!);
-    if (r) {
-      await supabase.from("empresas").delete().eq("id", data.id);
-      return { mensagem: r, valores };
-    }
   }
   revalidar();
   redirect(`/empresas/${data.id}${id ? "" : "?criada=1"}`);
-}
-
-async function criarParticipacao(supabase: Awaited<ReturnType<typeof createClient>>, empresaId: string, nome: string, valor: number, data: string) {
-  const { data: bem, error } = await supabase
-    .from("bens")
-    .insert({ nome: `Participação em ${nome}`.slice(0, 120), tipo: "participacao", empresa_id: empresaId, observacao: "Criado em Minhas empresas." })
-    .select("id")
-    .single();
-  if (error || !bem) return mensagemDeErro(error);
-  const r = await supabase.from("avaliacoes_bens").insert({ bem_id: bem.id, data, valor });
-  if (r.error) {
-    await supabase.from("bens").delete().eq("id", bem.id);
-    return mensagemDeErro(r.error);
-  }
-  return null;
-}
-
-/** Informa o valor da parte de uma empresa que ainda não tem a participação no patrimônio. */
-export async function informarParticipacao(_anterior: EstadoEmpresa, formData: FormData): Promise<EstadoEmpresa> {
-  const id = texto(formData, "id");
-  const hoje = hojeEmSaoPaulo();
-  const valores = { valor: texto(formData, "valor"), data: texto(formData, "data") || hoje };
-  const parte = validarValor("bem", valores, hoje);
-  if (parte.valor === undefined) return { erros: parte.erros, valores };
-  const supabase = await createClient();
-  const { data: empresa } = await supabase.from("empresas").select("id, nome").eq("id", id).maybeSingle();
-  if (!empresa) return { mensagem: "Empresa não encontrada." };
-  const r = await criarParticipacao(supabase, empresa.id, empresa.nome, parte.valor, parte.data!);
-  if (r) return { mensagem: r, valores };
-  revalidar();
-  redirect(`/empresas/${id}`);
 }
 
 /** Liga (ou desliga) as contas marcadas a esta empresa. */

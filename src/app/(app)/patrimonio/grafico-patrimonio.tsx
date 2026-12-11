@@ -18,6 +18,7 @@ const COR = {
   bens: "var(--grafico-pos)",
   contas: "var(--accent)",
   investimentos: "var(--grafico-inv)",
+  empresas: "var(--grafico-emp)",
   dividas: "var(--grafico-neg)",
 } as const;
 
@@ -48,6 +49,11 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
 
   const camadas = meses.map(camadasDoMes);
   const temInvestimentos = meses.some((mes) => mes.investimentos !== 0);
+  const temEmpresas = meses.some((mes) => mes.empresas !== 0);
+  // Colunas do resumo do mês: bens, contas, dívidas e líquido, mais investimentos e empresas se houver.
+  const colunas = 4 + (temInvestimentos ? 1 : 0) + (temEmpresas ? 1 : 0);
+  const gradeSm = colunas === 6 ? "sm:grid-cols-6" : colunas === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4";
+  const linhaSm = colunas === 6 ? "sm:col-span-6" : colunas === 5 ? "sm:col-span-5" : "sm:col-span-4";
   // A escala cobre o topo e o fundo das colunas (não só o líquido).
   const escala = escalaComZero(camadas.flat().map((c) => c.ate));
   const areaW = LARGURA - MARGEM.esquerda - MARGEM.direita;
@@ -163,7 +169,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
               {formatarMoeda(m.liquido)}
             </p>
             <p className="flex items-center justify-between gap-4">
-              <Legenda cor={COR.bens}>Bens</Legenda>
+              <Legenda cor={COR.bens}>Bens materiais</Legenda>
               <span className="font-semibold">{formatarMoeda(m.bens)}</span>
             </p>
             <p className="flex items-center justify-between gap-4">
@@ -176,6 +182,12 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
                 <span className="font-semibold">{formatarMoeda(m.investimentos)}</span>
               </p>
             )}
+            {temEmpresas && (
+              <p className="flex items-center justify-between gap-4">
+                <Legenda cor={COR.empresas}>Empresas</Legenda>
+                <span className="font-semibold">{formatarMoeda(m.empresas)}</span>
+              </p>
+            )}
             <p className="flex items-center justify-between gap-4">
               <Legenda cor={COR.dividas}>Dívidas</Legenda>
               <span className="font-semibold text-neg">{m.dividas > 0 ? "− " : ""}{formatarMoeda(m.dividas)}</span>
@@ -185,16 +197,16 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
       </div>
 
       <div
-        className={`grid grid-cols-2 gap-2 rounded-lg bg-bg p-3 text-sm tabular-nums ${temInvestimentos ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+        className={`grid grid-cols-2 gap-2 rounded-lg bg-bg p-3 text-sm tabular-nums ${gradeSm}`}
         aria-live="polite"
       >
-        <p className={`col-span-2 text-xs font-semibold text-muted ${temInvestimentos ? "sm:col-span-5" : "sm:col-span-4"}`}>
+        <p className={`col-span-2 text-xs font-semibold text-muted ${linhaSm}`}>
           {rotuloDoMes(m.mes)} {m.mes.slice(0, 4)}
           {mostrado === atual && " (mês atual, até hoje)"}
         </p>
         <p className="flex flex-col">
           <span className="font-semibold text-fg">{formatarMoeda(m.bens)}</span>
-          <Legenda cor={COR.bens}>bens</Legenda>
+          <Legenda cor={COR.bens}>bens materiais</Legenda>
         </p>
         <p className="flex flex-col">
           <span className="font-semibold text-fg">{formatarMoeda(m.contas)}</span>
@@ -204,6 +216,12 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
           <p className="flex flex-col">
             <span className="font-semibold text-fg">{formatarMoeda(m.investimentos)}</span>
             <Legenda cor={COR.investimentos}>investimentos</Legenda>
+          </p>
+        )}
+        {temEmpresas && (
+          <p className="flex flex-col">
+            <span className="font-semibold text-fg">{formatarMoeda(m.empresas)}</span>
+            <Legenda cor={COR.empresas}>empresas</Legenda>
           </p>
         )}
         <p className="flex flex-col">
@@ -223,9 +241,10 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
             <thead>
               <tr className="text-xs text-muted">
                 <th scope="col" className="py-1 text-left font-semibold">Mês</th>
-                <th scope="col" className="py-1 text-right font-semibold">Bens</th>
+                <th scope="col" className="py-1 text-right font-semibold">Bens materiais</th>
                 <th scope="col" className="py-1 text-right font-semibold">Contas</th>
                 {temInvestimentos && <th scope="col" className="py-1 text-right font-semibold">Investimentos</th>}
+                {temEmpresas && <th scope="col" className="py-1 text-right font-semibold">Empresas</th>}
                 <th scope="col" className="py-1 text-right font-semibold">Dívidas</th>
                 <th scope="col" className="py-1 text-right font-semibold">Líquido</th>
               </tr>
@@ -239,6 +258,7 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
                   <td className="py-1 text-right">{formatarMoeda(mes.bens)}</td>
                   <td className="py-1 text-right">{formatarMoeda(mes.contas)}</td>
                   {temInvestimentos && <td className="py-1 text-right">{formatarMoeda(mes.investimentos)}</td>}
+                  {temEmpresas && <td className="py-1 text-right">{formatarMoeda(mes.empresas)}</td>}
                   <td className="py-1 text-right">{formatarMoeda(mes.dividas)}</td>
                   <td className="py-1 text-right font-semibold">{formatarMoeda(mes.liquido)}</td>
                 </tr>
@@ -248,8 +268,8 @@ export function GraficoPatrimonio({ meses }: { meses: MesPatrimonio[] }) {
         </div>
       </details>
       <figcaption className="text-xs text-muted">
-        Acima do zero, contas{temInvestimentos ? ", investimentos" : ""} e bens; abaixo, as dívidas; o traço escuro é o patrimônio líquido.
-        Cada mês usa o último valor de cada bem e dívida até o fim do mês, e o saldo das contas pelo
+        Acima do zero, contas{temInvestimentos ? ", investimentos" : ""}{temEmpresas ? ", empresas" : ""} e bens materiais; abaixo, as dívidas; o traço escuro é o patrimônio líquido.
+        Cada mês usa o último valor de cada bem e dívida até o fim do mês, as empresas desde o cadastro, e o saldo das contas pelo
         que já foi pago. Toque numa coluna para ver o mês.
       </figcaption>
     </figure>

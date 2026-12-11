@@ -337,7 +337,14 @@ export function FormItem({
       <SelecaoAgrupada
         id="tipo"
         rotulo="Tipo"
-        grupos={[{ grupo: "", opcoes: [...(especie === "bem" ? TIPOS_BEM : TIPOS_DIVIDA)] }]}
+        grupos={[
+          {
+            grupo: "",
+            // Bens materiais: participação em empresa agora fica em Minhas empresas; a opção só
+            // aparece para quem já tem um bem desse tipo.
+            opcoes: especie === "bem" ? TIPOS_BEM.filter((x) => x.valor !== "participacao" || inicial.tipo === "participacao") : [...TIPOS_DIVIDA],
+          },
+        ]}
         valorInicial={inicial.tipo}
         erro={estado.erros?.tipo}
       />

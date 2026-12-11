@@ -17,7 +17,8 @@ import { GraficoPatrimonio } from "./grafico-patrimonio";
 
 export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: { index: false } };
 
-// Patrimônio (R10): bens + saldos das contas + investimentos (R14) − dívidas, com a evolução mês a mês.
+// Patrimônio (R10): bens materiais + saldos das contas + investimentos (R14) + empresas − dívidas,
+// com a evolução mês a mês.
 
 const MESES_GRAFICO = 12;
 
@@ -185,9 +186,11 @@ async function Conteudo() {
       ),
     }))
     .filter((a) => a.posicao.quantidade > 0);
-  const bensAtuais = bens.filter((b) => contaNaData(b.fim, hoje));
+  // Participação em empresa conta na linha Empresas, não nos bens materiais.
+  const materiais = bens.filter((b) => b.tipo !== "participacao");
+  const bensAtuais = materiais.filter((b) => contaNaData(b.fim, hoje));
   const dividasAtuais = dividas.filter((d) => contaNaData(d.fim, hoje));
-  const mudou = variacao(serie.filter((m) => m.bens !== 0 || m.contas !== 0 || m.investimentos !== 0 || m.dividas !== 0));
+  const mudou = variacao(serie.filter((m) => m.bens !== 0 || m.contas !== 0 || m.investimentos !== 0 || m.empresas !== 0 || m.dividas !== 0));
 
   return (
     <div className="flex flex-col gap-6">
@@ -195,9 +198,9 @@ async function Conteudo() {
         <p className="flex items-center gap-2 text-sm font-semibold text-muted">
           Patrimônio líquido hoje
           <Ajuda titulo="Patrimônio líquido">
-            Tudo o que você tem menos o que deve: o valor dos seus bens, mais o saldo de hoje das
-            contas (o que já foi pago ou recebido), mais a carteira de investimentos, menos o que
-            falta pagar das dívidas. Um
+            Tudo o que você tem menos o que deve: o valor dos seus bens materiais, mais o saldo de
+            hoje das contas (o que já foi pago ou recebido), mais a carteira de investimentos, mais a
+            sua parte nas empresas, menos o que falta pagar das dívidas. Um
             apartamento de R$ 400 mil com R$ 250 mil de financiamento conta R$ 150 mil.
           </Ajuda>
         </p>
@@ -205,13 +208,13 @@ async function Conteudo() {
         {mudou && (
           <p className="text-sm text-muted">
             {mudou.valor >= 0 ? "Subiu" : "Caiu"} {formatarMoeda(Math.abs(mudou.valor))} desde o primeiro mês do gráfico
-            (inclui os bens e dívidas que você foi cadastrando).
+            (inclui os bens, empresas e dívidas que você foi cadastrando).
           </p>
         )}
-        <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-4 sm:gap-2">
+        <dl className="grid grid-cols-1 gap-1 border-t border-line pt-3 text-sm tabular-nums sm:grid-cols-5 sm:gap-2">
           <div className="flex items-baseline justify-between sm:block">
-            <dt className="text-xs text-muted">Bens</dt>
-            <dd className="font-semibold"><BalaoComposicao titulo="Bens" total={agora.bens} itens={itens.bens} /></dd>
+            <dt className="text-xs text-muted">Bens materiais</dt>
+            <dd className="font-semibold"><BalaoComposicao titulo="Bens materiais" total={agora.bens} itens={itens.bens} /></dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">
@@ -225,6 +228,14 @@ async function Conteudo() {
             </dt>
             <dd className="font-semibold">
               <BalaoComposicao titulo="Investimentos" total={agora.investimentos} itens={itens.investimentos} />
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between sm:block">
+            <dt className="text-xs text-muted">
+              <Link href="/empresas" className="underline-offset-4 hover:underline">Empresas</Link>
+            </dt>
+            <dd className="font-semibold">
+              <BalaoComposicao titulo="Empresas" total={agora.empresas} itens={itens.empresas} />
             </dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
@@ -242,24 +253,65 @@ async function Conteudo() {
       </section>
 
       <Secao
-        titulo="Bens"
+        titulo="Bens materiais"
         ajuda={
-          <Ajuda titulo="Bens">
-            Imóveis, veículos, participações em empresas e outros bens de valor. Atualize o valor
-            de vez em quando (o carro desvaloriza, o imóvel valoriza): o histórico fica guardado e
-            aparece no gráfico. O dinheiro em contas entra pelas Contas; ações, FII e ETF, pelos
-            Investimentos.
+          <Ajuda titulo="Bens materiais">
+            O que você tem e dá para ver e tocar: imóveis, veículos, joias, equipamentos e outros
+            bens de valor. Atualize o valor de vez em quando (o carro desvaloriza, o imóvel
+            valoriza): o histórico fica guardado e aparece no gráfico. O dinheiro em contas entra
+            pelas Contas; ações, FII e ETF, pelos Investimentos; a sua parte nas empresas, por
+            Empresas.
           </Ajuda>
         }
         novo="/patrimonio/bens/novo"
         rotuloNovo="+ Novo bem"
         total={bensAtuais.reduce((s, b) => s + (b.valor ?? 0), 0)}
         itens={bensAtuais}
-        encerrados={bens.filter((b) => !contaNaData(b.fim, hoje))}
+        encerrados={materiais.filter((b) => !contaNaData(b.fim, hoje))}
         rotuloEncerrados="Vendidos ou baixados"
         base="/patrimonio/bens"
         vazio="Nenhum bem cadastrado ainda."
       />
+
+      <section className="flex flex-col gap-3" aria-label="Empresas">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+            Empresas
+            <Ajuda titulo="Empresas">
+              A sua parte nas empresas de que você é sócio: o capital social da empresa vezes a sua
+              participação. Você informa o capital social em Minhas empresas. O dinheiro nas contas
+              da empresa não entra aqui, para não contar duas vezes.
+            </Ajuda>
+          </h2>
+          <div className="flex items-center gap-3">
+            <span className="whitespace-nowrap font-semibold tabular-nums">{formatarMoeda(agora.empresas)}</span>
+            <Link href="/empresas" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              Minhas empresas
+            </Link>
+          </div>
+        </div>
+        {itens.empresas.length === 0 ? (
+          <p className="text-sm text-muted">
+            Nenhuma empresa no patrimônio. Em{" "}
+            <Link href="/empresas" className="font-semibold text-accent underline-offset-4 hover:underline">
+              Minhas empresas
+            </Link>
+            , informe o capital social de cada empresa.
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {itens.empresas.map((e) => (
+              <li key={e.nome} className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold" title={e.nome}>{e.nome}</p>
+                  {e.nota && <p className="text-xs text-muted">{e.nota}</p>}
+                </div>
+                <span className="shrink-0 font-semibold tabular-nums">{formatarMoeda(e.valor)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="flex flex-col gap-3" aria-label="Investimentos">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">

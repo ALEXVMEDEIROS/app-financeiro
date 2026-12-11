@@ -32,18 +32,24 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
       <h2 className="flex items-center gap-2 text-sm font-semibold text-muted">
         Patrimônio líquido
         <Ajuda titulo="Patrimônio líquido">
-          Tudo o que você tem menos o que deve: bens (imóveis, veículos…), mais o saldo de hoje de
-          todas as contas, mais os investimentos, menos o que falta pagar das dívidas.
+          Tudo o que você tem menos o que deve: bens materiais (imóveis, veículos…), mais o saldo de
+          hoje das contas, mais os investimentos, mais a sua parte nas empresas, menos o que falta
+          pagar das dívidas.
         </Ajuda>
       </h2>
       <Valor valor={atual.liquido} className="font-display text-3xl" />
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums text-muted">
-        <span>Bens <BalaoComposicao titulo="Bens" total={atual.bens} itens={itens.bens} className="font-bold text-fg" /></span>
+        <span>Bens materiais <BalaoComposicao titulo="Bens materiais" total={atual.bens} itens={itens.bens} className="font-bold text-fg" /></span>
         <span>Contas <BalaoComposicao titulo="Contas" total={atual.contas} itens={itens.contas} className="font-bold text-fg" /></span>
         {atual.investimentos !== 0 && (
           <span>
             Investimentos{" "}
             <BalaoComposicao titulo="Investimentos" total={atual.investimentos} itens={itens.investimentos} className="font-bold text-fg" />
+          </span>
+        )}
+        {atual.empresas !== 0 && (
+          <span>
+            Empresas <BalaoComposicao titulo="Empresas" total={atual.empresas} itens={itens.empresas} className="font-bold text-fg" />
           </span>
         )}
         <span>
@@ -59,7 +65,7 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
         <p className="text-sm text-muted">
           Por enquanto, só as contas.{" "}
           <Link href="/patrimonio" className="font-semibold text-accent underline-offset-4 hover:underline">
-            Cadastre seus bens e dívidas
+            Cadastre seus bens materiais e dívidas
           </Link>{" "}
           para ver o patrimônio completo.
         </p>

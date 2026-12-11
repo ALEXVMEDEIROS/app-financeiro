@@ -1,7 +1,14 @@
 // Minhas empresas (R24): as empresas de que a pessoa é dona. Funções puras (validação e CNPJ).
 // Visão gerencial: o app não faz a contabilidade da empresa nem apura impostos.
 
+import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "./dinheiro";
 import { lerDecimal } from "./investimentos";
+
+/** A parte da pessoa na empresa: capital social × participação (%), em centavos exatos. */
+export const valorDaParte = (capital: number, participacao: number) => Math.round(capital * participacao) / 100;
+
+/** "50%", "33,33%". */
+export const formatarPercentual = (p: number) => `${p.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
 export const REGIMES = [
   { valor: "mei", rotulo: "MEI" },
@@ -42,6 +49,7 @@ export type ErrosEmpresa = {
   cnpj?: string;
   regime?: string;
   participacao?: string;
+  capital_social?: string;
   atividade?: string;
   observacao?: string;
   data_saida?: string;
@@ -52,6 +60,7 @@ export type EmpresaValidada = {
   cnpj: string | null;
   regime: Regime;
   participacao: number;
+  capital_social: number | null;
   atividade: string | null;
   observacao: string | null;
   data_saida: string | null;
@@ -64,6 +73,8 @@ export function validarEmpresa(
     cnpj: string;
     regime: string;
     participacao: string;
+    /** Opcional: em branco, a empresa fica sem capital social. */
+    capitalSocial?: string;
     atividade: string;
     observacao: string;
     dataSaida: string;
@@ -85,6 +96,10 @@ export function validarEmpresa(
   const participacao = lerDecimal(textoP);
   if (participacao === null || !/^[\d.,]+$/.test(textoP) || participacao <= 0 || participacao > 100 || (textoP.split(",")[1]?.length ?? 0) > 2)
     erros.participacao = "Digite a sua parte na empresa, de 0,01 a 100 (100 se a empresa é só sua).";
+  const textoCapital = (c.capitalSocial ?? "").trim();
+  const capital = textoCapital ? lerValor(textoCapital) : null;
+  if (textoCapital && (capital === null || capital < 0)) erros.capital_social = "Digite o capital social, como 100.000,00, ou deixe em branco.";
+  else if (capital !== null && capital > VALOR_MAXIMO) erros.capital_social = TEXTO_VALOR_MAXIMO;
   const atividade = limpo(c.atividade);
   if (atividade.length > 120) erros.atividade = "Use até 120 caracteres.";
   const observacao = c.observacao.trim();
@@ -101,6 +116,7 @@ export function validarEmpresa(
       cnpj: cnpj || null,
       regime,
       participacao: Math.round(participacao! * 100) / 100,
+      capital_social: capital,
       atividade: atividade || null,
       observacao: observacao || null,
       data_saida: dataSaida || null,

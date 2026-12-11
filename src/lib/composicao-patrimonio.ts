@@ -1,4 +1,5 @@
 import { calcularPosicao, type Operacao } from "@/lib/investimentos";
+import { formatarPercentual, valorDaParte } from "@/lib/empresas";
 import { contaNaData, valorNaData } from "@/lib/patrimonio";
 import type { RendaFixa } from "@/lib/renda-fixa-servidor";
 import type { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ export type Composicao = {
   bens: ItemComposicao[];
   contas: ItemComposicao[];
   investimentos: ItemComposicao[];
+  empresas: ItemComposicao[];
   dividas: ItemComposicao[];
 };
 
@@ -24,9 +26,9 @@ export async function carregarComposicao(
   hoje: string,
   rendaFixa: RendaFixa,
 ): Promise<Composicao> {
-  const [bensR, avaliacoesR, dividasR, saldosDividasR, contasR, saldosContasR, ativosR, operacoesR, cotacoesR] =
+  const [bensR, avaliacoesR, dividasR, saldosDividasR, contasR, saldosContasR, ativosR, operacoesR, cotacoesR, empresasR] =
     await Promise.all([
-      supabase.from("bens").select("id, nome, data_saida"),
+      supabase.from("bens").select("id, nome, tipo, empresa_id, data_saida"),
       supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
       supabase.from("dividas").select("id, nome, data_quitacao"),
       supabase.rpc("saldos_das_dividas", { p_hoje: hoje }),
@@ -35,18 +37,36 @@ export async function carregarComposicao(
       supabase.from("ativos").select("id, codigo, nome"),
       supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
       supabase.from("cotacoes_ativos").select("ativo_id, data, preco"),
+      supabase.from("empresas").select("id, nome, capital_social, participacao, data_saida"),
     ]);
 
-  const bens = (bensR.data ?? [])
-    .filter((b) => contaNaData(b.data_saida, hoje))
-    .map((b) => {
-      const v = valorNaData(
-        (avaliacoesR.data ?? []).filter((a) => a.bem_id === b.id).map((a) => ({ data: a.data, valor: Number(a.valor) })),
-        hoje,
-      );
-      return { nome: b.nome, valor: v?.valor ?? 0 };
-    })
+  const valorDoBem = (id: string) =>
+    valorNaData(
+      (avaliacoesR.data ?? []).filter((a) => a.bem_id === id).map((a) => ({ data: a.data, valor: Number(a.valor) })),
+      hoje,
+    )?.valor ?? 0;
+  const bensAtivos = (bensR.data ?? []).filter((b) => contaNaData(b.data_saida, hoje));
+  // Bens materiais: tudo menos participação em empresa (que vai para Empresas).
+  const bens = bensAtivos
+    .filter((b) => b.tipo !== "participacao")
+    .map((b) => ({ nome: b.nome, valor: valorDoBem(b.id) }))
     .filter((b) => b.valor !== 0);
+
+  // Empresas: capital social × participação; sem capital, o valor da participação informado.
+  const empresasTodas = empresasR.data ?? [];
+  const comCapital = new Set(empresasTodas.filter((e) => e.capital_social !== null).map((e) => e.id));
+  const empresas = [
+    ...empresasTodas
+      .filter((e) => e.capital_social !== null && contaNaData(e.data_saida, hoje))
+      .map((e) => ({
+        nome: e.nome,
+        valor: valorDaParte(Number(e.capital_social), Number(e.participacao)),
+        nota: `${formatarPercentual(Number(e.participacao))} do capital`,
+      })),
+    ...bensAtivos
+      .filter((b) => b.tipo === "participacao" && !(b.empresa_id && comCapital.has(b.empresa_id)))
+      .map((b) => ({ nome: b.nome, valor: valorDoBem(b.id), nota: "valor informado" })),
+  ].filter((e) => e.valor !== 0);
 
   const saldoDivida = new Map((saldosDividasR.data ?? []).map((s) => [s.divida_id, Number(s.saldo)]));
   const dividas = (dividasR.data ?? [])
@@ -85,6 +105,7 @@ export async function carregarComposicao(
     bens: bens.sort(maiorPrimeiro),
     contas: contas.sort(maiorPrimeiro),
     investimentos: [...ativos, ...titulos].sort(maiorPrimeiro),
+    empresas: empresas.sort(maiorPrimeiro),
     dividas: dividas.sort(maiorPrimeiro),
   };
 }

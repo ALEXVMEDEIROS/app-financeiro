@@ -459,6 +459,7 @@ export type Database = {
       empresas: {
         Row: {
           atividade: string | null
+          capital_social: number | null
           cnpj: string | null
           criado_em: string
           data_saida: string | null
@@ -473,6 +474,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           atividade?: string | null
+          capital_social?: number | null
           cnpj?: string | null
           criado_em?: string
           data_saida?: string | null
@@ -486,6 +488,7 @@ export type Database = {
         }
         Update: {
           atividade?: string | null
+          capital_social?: number | null
           cnpj?: string | null
           criado_em?: string
           data_saida?: string | null
@@ -1296,6 +1299,7 @@ export type Database = {
           contas: number
           data: string
           dividas: number
+          empresas: number
           investimentos: number
           liquido: number
           mes: string

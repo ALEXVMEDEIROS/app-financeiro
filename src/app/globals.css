@@ -17,6 +17,7 @@
   --grafico-pos: #17784a;
   --grafico-neg: #bf3d2a;
   --grafico-inv: #b07d2b;
+  --grafico-emp: #6a5acd;
   --grafico-grade: #e8e5df;
 }
 
@@ -36,6 +37,7 @@
     --grafico-pos: #2f9e63;
     --grafico-neg: #e06a52;
     --grafico-inv: #6fa8dc;
+    --grafico-emp: #b39ddb;
     --grafico-grade: #262e40;
     color-scheme: dark;
   }

@@ -8,10 +8,10 @@ import { Valor } from "@/components/ui/valor";
 import { formatarData, hojeEmSaoPaulo, nomeDoMes } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { carregarMistura, type ItemMistura } from "@/lib/mistura";
-import { formatarCnpj, nomeDoRegime } from "@/lib/empresas";
+import { formatarCnpj, formatarPercentual, nomeDoRegime } from "@/lib/empresas";
 import { carregarEmpresas } from "@/lib/empresas-servidor";
 import { createClient } from "@/lib/supabase/server";
-import { AcertarMistura, ExcluirEmpresa, InformarParticipacao, LigarContas, type ContaParaLigar } from "../formularios";
+import { AcertarMistura, ExcluirEmpresa, LigarContas, type ContaParaLigar } from "../formularios";
 
 export const metadata: Metadata = { title: "Empresa · Sobra Vida", robots: { index: false } };
 
@@ -209,23 +209,52 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">
         <h2 className="font-display text-lg font-bold">Sua parte no patrimônio</h2>
-        {e.bem ? (
+        {e.capital_social !== null ? (
+          <>
+            <p>
+              <Valor valor={e.valorParte ?? 0} className="font-display text-2xl" />
+            </p>
+            <p className="text-sm text-muted">
+              Capital social de {formatarMoeda(e.capital_social)} × {formatarPercentual(e.participacao)} (a sua parte). Entra no
+              seu patrimônio na linha Empresas.
+            </p>
+            {e.bem && (
+              <p className="text-sm text-muted">
+                O valor da parte informado antes deixou de contar: agora vale o capital social.
+              </p>
+            )}
+            <Link href={`/empresas/${id}/editar`} className="font-semibold text-accent">
+              Alterar o capital social
+            </Link>
+          </>
+        ) : e.bem ? (
           <>
             <p>
               {e.bem.valor != null ? <Valor valor={e.bem.valor} className="font-display text-2xl" /> : "Sem valor"}
               {e.bem.data && <span className="ml-2 text-sm text-muted">em {formatarData(e.bem.data)}</span>}
             </p>
-            <p className="text-sm text-muted">Entra no patrimônio como &ldquo;Participação em {e.nome}&rdquo;.</p>
-            <Link href={`/patrimonio/bens/${e.bem.id}`} className="font-semibold text-accent">
-              Atualizar o valor ou ver o histórico
-            </Link>
+            <p className="text-sm text-muted">
+              Valor da sua parte informado por você. Prefere usar o capital social × a sua participação? Informe o capital
+              social em Editar.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <Link href={`/empresas/${id}/editar`} className="font-semibold text-accent">
+                Informar o capital social
+              </Link>
+              <Link href={`/patrimonio/bens/${e.bem.id}`} className="font-semibold text-accent">
+                Ver o valor informado
+              </Link>
+            </div>
           </>
         ) : (
           <>
             <p className="text-sm text-muted">
-              Quanto vale a sua parte? Pode ser o capital social da sua parte, uma avaliação ou uma estimativa sua.
+              A empresa ainda não está no seu patrimônio. Informe o capital social: a sua parte (capital × {formatarPercentual(e.participacao)})
+              entra na linha Empresas.
             </p>
-            <InformarParticipacao empresaId={id} hoje={hoje} />
+            <Link href={`/empresas/${id}/editar`} className="font-semibold text-accent">
+              Informar o capital social
+            </Link>
           </>
         )}
       </section>
