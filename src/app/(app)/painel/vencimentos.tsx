@@ -3,6 +3,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { diaDaSemana, formatarData } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
+import { tocaAsContas } from "@/lib/visao";
 
 // A pagar e a receber (R2): o que está em aberto, atrasado ou vencendo nos
 // próximos 7 dias. Transferências agendadas também aparecem, sem cor.
@@ -28,7 +29,7 @@ function somarDias(iso: string, dias: number) {
 const soma = (itens: Item[], tipo: Item["tipo"]) =>
   itens.filter((i) => i.tipo === tipo).reduce((s, i) => s + Math.round(i.valor * 100), 0) / 100;
 
-function Grupo({ titulo, itens, hoje, destaque }: { titulo: string; itens: Item[]; hoje: string; destaque?: boolean }) {
+function Grupo({ titulo, itens, hoje, destaque, empresaId }: { titulo: string; itens: Item[]; hoje: string; destaque?: boolean; empresaId?: string }) {
   if (itens.length === 0) return null;
   const visiveis = itens.slice(0, LIMITE_POR_GRUPO);
   return (
@@ -40,7 +41,7 @@ function Grupo({ titulo, itens, hoje, destaque }: { titulo: string; itens: Item[
         {visiveis.map((i) => (
           <li key={i.id}>
             <Link
-              href={`/lancamentos/${i.id}?voltar=${encodeURIComponent("/painel")}`}
+              href={`/lancamentos/${i.id}?voltar=${encodeURIComponent(empresaId ? `/painel?empresa=${empresaId}` : "/painel")}`}
               className="flex items-start justify-between gap-3 px-3 py-2 hover:bg-bg"
             >
               <span className="min-w-0">
@@ -59,7 +60,7 @@ function Grupo({ titulo, itens, hoje, destaque }: { titulo: string; itens: Item[
         ))}
       </ul>
       {itens.length > visiveis.length && (
-        <Link href="/lancamentos?aberto=1" className="text-xs font-semibold text-accent">
+        <Link href={`/lancamentos?aberto=1${empresaId ? `&empresa=${empresaId}` : ""}`} className="text-xs font-semibold text-accent">
           e mais {itens.length - visiveis.length}…
         </Link>
       )}
@@ -67,16 +68,17 @@ function Grupo({ titulo, itens, hoje, destaque }: { titulo: string; itens: Item[
   );
 }
 
-export async function Vencimentos({ hoje }: { hoje: string }) {
+/** contas: só o que sai de ou entra nessas contas (visão pessoal ou de uma empresa, R24). */
+export async function Vencimentos({ hoje, contas: daVisao, empresaId }: { hoje: string; contas?: string[]; empresaId?: string }) {
   const supabase = await createClient();
   const ate = somarDias(hoje, 7);
-  const { data, error } = await supabase
+  let consulta = supabase
     .from("lancamentos")
     .select("id, tipo, valor, data_vencimento, categoria_id, pessoa_id, conta_id, conta_destino_id, parcela_num, parcela_total")
     .is("data_pagamento", null)
-    .lte("data_vencimento", ate)
-    .order("data_vencimento")
-    .limit(200);
+    .lte("data_vencimento", ate);
+  if (daVisao) consulta = consulta.or(tocaAsContas(daVisao));
+  const { data, error } = await consulta.order("data_vencimento").limit(200);
 
   if (error) {
     return (
@@ -142,9 +144,9 @@ export async function Vencimentos({ hoje }: { hoje: string }) {
         <p className="text-sm text-muted">Nada atrasado nem vencendo nos próximos 7 dias.</p>
       ) : (
         <>
-          <Grupo titulo="Atrasados" itens={atrasados} hoje={hoje} destaque />
-          <Grupo titulo="Vencem hoje" itens={deHoje} hoje={hoje} />
-          <Grupo titulo="Próximos 7 dias" itens={proximos} hoje={hoje} />
+          <Grupo titulo="Atrasados" itens={atrasados} hoje={hoje} empresaId={empresaId} destaque />
+          <Grupo titulo="Vencem hoje" itens={deHoje} hoje={hoje} empresaId={empresaId} />
+          <Grupo titulo="Próximos 7 dias" itens={proximos} hoje={hoje} empresaId={empresaId} />
         </>
       )}
     </section>

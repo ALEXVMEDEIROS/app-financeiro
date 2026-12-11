@@ -34,7 +34,7 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
       .maybeSingle();
 
   const [contas, grupos, categorias, centros, formas, pessoas, ultDespesa, ultReceita, ultTransf] = await Promise.all([
-    supabase.from("contas_financeiras").select("id, instituicao, nome").eq("ativa", true),
+    supabase.from("contas_financeiras").select("id, instituicao, nome, empresas(nome)").eq("ativa", true),
     supabase.from("grupos").select("id, nome, natureza, ordem").eq("ativo", true),
     supabase.from("categorias").select("id, nome, grupo_id").eq("ativa", true),
     supabase.from("centros_custo").select("id, nome").eq("ativo", true),
@@ -46,7 +46,8 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
   ]);
 
   const listaContas = (contas.data ?? [])
-    .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome }))
+    // empresa: nome da empresa dona da conta (R24), para separar as contas no formulário.
+    .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome, empresa: c.empresas?.nome ?? null }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 
   if (listaContas.length === 0) {

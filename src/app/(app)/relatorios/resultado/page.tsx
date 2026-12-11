@@ -6,13 +6,15 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarPercentual, media, mesesParaMedia, montarDre } from "@/lib/relatorios";
 import { createClient } from "@/lib/supabase/server";
+import { lerVisao, pEmpresa } from "@/lib/visao";
+import { SeletorVisao } from "@/components/seletor-visao";
 import { AbasRelatorios } from "../abas";
 import { Celula, LinhaGrupo } from "./linhas";
 import { MesAMes } from "./mes-a-mes";
 
 export const metadata: Metadata = { title: "Resultado do ano · Sobra Vida", robots: { index: false } };
 
-type Parametros = Promise<{ ano?: string; visao?: string; mes?: string }>;
+type Parametros = Promise<{ ano?: string; visao?: string; mes?: string; empresa?: string }>;
 type Visao = "caixa" | "previsto";
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -78,21 +80,25 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
   await connection();
   const hoje = hojeEmSaoPaulo();
   const anoHoje = Number(hoje.slice(0, 4));
-  const { ano: textoAno, visao: textoVisao, mes: textoMes } = await searchParams;
+  const { ano: textoAno, visao: textoVisao, mes: textoMes, empresa: textoEmpresa } = await searchParams;
   const visao: Visao = textoVisao === "previsto" ? "previsto" : "caixa";
+  const supabase = await createClient();
+  // De quem são os números (R24): pessoal (padrão) ou de uma empresa.
+  const dono = await lerVisao(supabase, textoEmpresa);
+  const empresaId = dono.empresa?.id;
   // Endereço mantendo a visão escolhida (caixa é o padrão e não aparece).
   const para = (a?: number, v: Visao = visao) => {
     const p = new URLSearchParams();
     if (a !== undefined) p.set("ano", String(a));
     if (v === "previsto") p.set("visao", "previsto");
+    if (empresaId) p.set("empresa", empresaId);
     const t = p.toString();
     return `/relatorios/resultado${t ? `?${t}` : ""}`;
   };
   const pedido = Number(textoAno);
   const ano = Number.isInteger(pedido) && pedido >= 2000 && pedido <= 2100 ? pedido : anoHoje;
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: visao });
+  const { data, error } = await supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: visao, ...pEmpresa(dono) });
   // No previsto o ano inteiro já tem valores (vencimentos futuros): média por 12.
   const mesesMedia = visao === "previsto" ? 12 : mesesParaMedia(ano, hoje);
   const botao =
@@ -137,7 +143,7 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
   }
 
   const dre = montarDre(data ?? []);
-  const baseDetalhe = `/relatorios/resultado/detalhe?ano=${ano}&visao=${visao}`;
+  const baseDetalhe = `/relatorios/resultado/detalhe?ano=${ano}&visao=${visao}${empresaId ? `&empresa=${empresaId}` : ""}`;
   // Celular: um mês por vez (o atual no ano corrente; dezembro nos passados; janeiro nos futuros).
   const mesPedido = Number(textoMes);
   const mesCelular =
@@ -152,8 +158,16 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
 
   return (
     <>
+      <SeletorVisao visao={dono} base="/relatorios/resultado" params={{ ano: ano === anoHoje ? undefined : String(ano), visao: visao === "previsto" ? "previsto" : undefined }} />
       {navegacao}
       {seletor}
+      {dono.empresas.length > 0 && (
+        <p className="text-sm text-muted">
+          {dono.empresa
+            ? `Só as contas da ${dono.empresa.nome}. Pró-labore e lucros pagos ao sócio aparecem em "Retiradas do sócio".`
+            : "Só as suas contas pessoais. O que veio das empresas (pró-labore, lucros) aparece em \"Recebido das empresas\"."}
+        </p>
+      )}
       <p className="text-sm text-muted">
         {visao === "caixa"
           ? "Realizado: o que de fato entrou e saiu, pela data do pagamento."
@@ -180,7 +194,7 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
       ) : (
         <>
         <a
-          href={`/relatorios/resultado/csv?ano=${ano}&visao=${visao}`}
+          href={`/relatorios/resultado/csv?ano=${ano}&visao=${visao}${empresaId ? `&empresa=${empresaId}` : ""}`}
           download
           className="inline-flex min-h-11 w-fit items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-semibold hover:border-muted"
         >

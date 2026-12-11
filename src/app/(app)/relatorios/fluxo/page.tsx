@@ -7,6 +7,8 @@ import { Valor } from "@/components/ui/valor";
 import { diaDaSemana, formatarData, hojeEmSaoPaulo, intervaloDoMes, mesDoParametro, nomeDoMes, somarMeses } from "@/lib/datas";
 import { formatarNumero } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
+import { lerVisao, pEmpresa } from "@/lib/visao";
+import { SeletorVisao } from "@/components/seletor-visao";
 import { AbasRelatorios } from "../abas";
 
 export const metadata: Metadata = { title: "Fluxo de caixa · Sobra Vida", robots: { index: false } };
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Fluxo de caixa · Sobra Vida", robot
 // Até hoje vale o que aconteceu; de amanhã em diante, o que está em aberto pelo
 // vencimento. Atrasados entram em "hoje". Transferências entre contas não entram.
 
-type Parametros = Promise<{ mes?: string; todos?: string; conta?: string }>;
+type Parametros = Promise<{ mes?: string; todos?: string; conta?: string; empresa?: string }>;
 
 type Dia = {
   dia: string;
@@ -42,11 +44,15 @@ async function Fluxo({ searchParams }: { searchParams: Parametros }) {
   const mesDeHoje = mesDoParametro(undefined, hoje);
 
   const supabase = await createClient();
+  // De quem são os números (R24): contas pessoais (padrão) ou de uma empresa.
+  const dono = await lerVisao(supabase, params.empresa);
+  const empresaId = dono.empresa?.id;
   const [{ data, error }, contas] = await Promise.all([
-    supabase.rpc("fluxo_diario", { p_inicio: inicio, p_fim: fim, p_hoje: hoje, ...(conta ? { p_conta: conta } : {}) }),
-    supabase.from("contas_financeiras").select("id, instituicao, nome").eq("ativa", true),
+    supabase.rpc("fluxo_diario", { p_inicio: inicio, p_fim: fim, p_hoje: hoje, ...(conta ? { p_conta: conta } : {}), ...pEmpresa(dono) }),
+    supabase.from("contas_financeiras").select("id, instituicao, nome, empresa_id").eq("ativa", true),
   ]);
   const listaContas = (contas.data ?? [])
+    .filter((c) => (c.empresa_id ?? undefined) === empresaId)
     .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
   const nomeConta = conta ? listaContas.find((c) => c.id === conta)?.rotulo : undefined;
@@ -56,10 +62,12 @@ async function Fluxo({ searchParams }: { searchParams: Parametros }) {
   // c: undefined mantém a conta atual; null volta para todas as contas.
   const para = (m: string, mostrarTodos = todos, c?: string | null) => {
     const alvo = c === undefined ? conta : c;
-    return `/relatorios/fluxo?mes=${mesNoEndereco(m)}${mostrarTodos ? "&todos=1" : ""}${alvo ? `&conta=${alvo}` : ""}`;
+    return `/relatorios/fluxo?mes=${mesNoEndereco(m)}${mostrarTodos ? "&todos=1" : ""}${alvo ? `&conta=${alvo}` : ""}${empresaId ? `&empresa=${empresaId}` : ""}`;
   };
 
   const navegacao = (
+    <>
+    <SeletorVisao visao={dono} base="/relatorios/fluxo" params={{ mes: mes === mesDeHoje ? undefined : mesNoEndereco(mes) }} />
     <nav className="flex items-center gap-2" aria-label="Mudar de mês">
       <Link href={para(somarMeses(mes, -1))} className={botao} aria-label="Mês anterior">‹</Link>
       <p className="min-w-0 flex-1 text-center font-display text-xl font-bold first-letter:uppercase">{nomeDoMes(mes)}</p>
@@ -68,6 +76,7 @@ async function Fluxo({ searchParams }: { searchParams: Parametros }) {
         <Link href={para(mesDeHoje)} className={`${botao} text-sm`}>Hoje</Link>
       )}
     </nav>
+    </>
   );
 
   if (error) {
@@ -123,7 +132,7 @@ async function Fluxo({ searchParams }: { searchParams: Parametros }) {
       {navegacao}
 
       <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1" aria-label="Escolher a conta">
-        {[{ id: undefined as string | undefined, rotulo: "Todas as contas" }, ...listaContas].map((c) => (
+        {[{ id: undefined as string | undefined, rotulo: dono.empresas.length === 0 ? "Todas as contas" : empresaId ? "Todas as contas da empresa" : "Todas as contas pessoais" }, ...listaContas].map((c) => (
           <Link
             key={c.id ?? "todas"}
             href={para(mes, todos, c.id ?? null)}

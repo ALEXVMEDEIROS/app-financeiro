@@ -9,12 +9,13 @@ import { createClient } from "@/lib/supabase/server";
 
 const LIMITE = 5;
 
-export async function OrigemDosJuros({ inicio, fim }: { inicio: string; fim: string }) {
+export async function OrigemDosJuros({ inicio, fim, contas }: { inicio: string; fim: string; contas: string[] }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("lancamentos")
     .select("id, juros, multa, data_vencimento, data_pagamento, categoria_id, pessoa_id, parcela_num, parcela_total")
     .eq("tipo", "despesa")
+    .in("conta_id", contas)
     .gte("data_pagamento", inicio)
     .lte("data_pagamento", fim)
     .or("juros.gt.0,multa.gt.0")

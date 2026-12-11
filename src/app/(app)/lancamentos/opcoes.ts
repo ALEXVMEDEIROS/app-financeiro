@@ -12,7 +12,7 @@ export async function opcoesDoFormulario(manter: { contas?: string[]; categoria?
   const ativasOu = (ids: string[]) => (ids.length ? `ativa.eq.true,id.in.(${ids.join(",")})` : "ativa.eq.true");
 
   const [contas, grupos, categorias, centros, formas, pessoas] = await Promise.all([
-    supabase.from("contas_financeiras").select("id, instituicao, nome").or(ativasOu(contasMantidas)),
+    supabase.from("contas_financeiras").select("id, instituicao, nome, empresas(nome)").or(ativasOu(contasMantidas)),
     supabase.from("grupos").select("id, nome, natureza, ordem, ativo"),
     supabase
       .from("categorias")
@@ -24,7 +24,7 @@ export async function opcoesDoFormulario(manter: { contas?: string[]; categoria?
   ]);
 
   const listaContas: Opcao[] = (contas.data ?? [])
-    .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome }))
+    .map((c) => ({ id: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome, empresa: c.empresas?.nome ?? null }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 
   const gruposPorId = new Map((grupos.data ?? []).map((g) => [g.id, g]));

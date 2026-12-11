@@ -3,6 +3,7 @@ import { hojeEmSaoPaulo } from "@/lib/datas";
 import { resultadoCsv } from "@/lib/exportar";
 import { mesesParaMedia, montarDre } from "@/lib/relatorios";
 import { createClient } from "@/lib/supabase/server";
+import { lerVisao, pEmpresa } from "@/lib/visao";
 
 // Resultado do ano em CSV, com o mesmo ano e a mesma visão (realizado ou
 // previsto) da tela. Fica na área logada: o proxy exige login, e a função do
@@ -15,7 +16,8 @@ export async function GET(request: NextRequest) {
   const visao = params.get("visao") === "previsto" ? "previsto" : "caixa";
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: visao });
+  const dono = await lerVisao(supabase, params.get("empresa") ?? undefined);
+  const { data, error } = await supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: visao, ...pEmpresa(dono) });
   if (error) {
     return new Response("Não foi possível montar o relatório agora. Tente de novo em alguns instantes.", {
       status: 503,
@@ -24,7 +26,7 @@ export async function GET(request: NextRequest) {
   }
 
   const mesesMedia = visao === "previsto" ? 12 : mesesParaMedia(ano, hoje);
-  const nome = `resultado-${ano}-${visao === "previsto" ? "previsto" : "realizado"}.csv`;
+  const nome = `resultado-${ano}-${visao === "previsto" ? "previsto" : "realizado"}${dono.empresa ? "-empresa" : ""}.csv`;
   return new Response(resultadoCsv(montarDre(data ?? []), mesesMedia), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

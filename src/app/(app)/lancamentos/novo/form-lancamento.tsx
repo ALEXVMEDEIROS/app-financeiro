@@ -12,7 +12,7 @@ import { dividirParcelas } from "@/lib/parcelas";
 import { criarLancamento, editarLancamento, type EstadoLancamento } from "../acoes";
 import { Radio } from "@/components/ui/radio";
 
-export type Opcao = { id: string; rotulo: string };
+export type Opcao = { id: string; rotulo: string; /** Nome da empresa dona da conta (R24). */ empresa?: string | null };
 export type CategoriaOpcao = { id: string; nome: string; grupo: string; natureza: "receita" | "despesa"; ordem: number };
 export type Tipo = "despesa" | "receita" | "transferencia";
 /** Últimas escolhas por tipo, sugeridas ao abrir o formulário. */
@@ -34,6 +34,8 @@ export type Edicao = {
   observacao?: string;
   /** "2/3" quando é uma parcela. */
   parcela?: string;
+  /** Retirada da empresa para a pessoa (R24). */
+  tipoRetirada?: string | null;
 };
 
 /** Valores de partida para "Duplicar": cria um lançamento novo já preenchido. */
@@ -126,7 +128,21 @@ export function FormLancamento({
   const textoInicial = (campo: "pessoa" | "observacao" | "centro" | "forma") =>
     estado.valores ? estado.valores[campo] : preenchido?.[campo];
 
-  const opcoesContas = [{ grupo: "", opcoes: contas.map((c) => ({ valor: c.id, rotulo: c.rotulo })) }];
+  // Com empresas (R24): contas separadas em "Minhas contas" e uma lista por empresa.
+  const nomesEmpresas = [...new Set(contas.map((c) => c.empresa).filter((e): e is string => Boolean(e)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const opcoesContas = nomesEmpresas.length
+    ? [
+        { grupo: "Minhas contas", opcoes: contas.filter((c) => !c.empresa).map((c) => ({ valor: c.id, rotulo: c.rotulo })) },
+        ...nomesEmpresas.map((e) => ({ grupo: `Empresa ${e}`, opcoes: contas.filter((c) => c.empresa === e).map((c) => ({ valor: c.id, rotulo: c.rotulo })) })),
+      ]
+    : [{ grupo: "", opcoes: contas.map((c) => ({ valor: c.id, rotulo: c.rotulo })) }];
+  const [contaEscolhida, setContaEscolhida] = useState<string | undefined>(undefined);
+  const [destinoEscolhido, setDestinoEscolhido] = useState<string | undefined>(undefined);
+  const empresaDe = (id: string | undefined) => contas.find((c) => c.id === id)?.empresa ?? null;
+  const origemEmpresa = empresaDe(contaEscolhida ?? inicial.conta);
+  // Retirada (pró-labore, lucros): só da conta de uma empresa para uma conta pessoal.
+  const ehRetirada = transferencia && Boolean(origemEmpresa) && !empresaDe(destinoEscolhido ?? inicial.destino) && Boolean(destinoEscolhido ?? inicial.destino);
+  const retiradaInicial = (voltouComErro ? estado.valores?.tipo_retirada : edicao?.tipoRetirada) ?? "";
   const textoPago = tipo === "despesa" ? "Já paguei" : tipo === "receita" ? "Já recebi" : "Já foi feita";
 
   return (
@@ -206,6 +222,7 @@ export function FormLancamento({
         rotulo={tipo === "receita" ? "Entrou na conta" : "Saiu da conta"}
         grupos={opcoesContas}
         valorInicial={inicial.conta}
+        aoMudar={setContaEscolhida}
         erro={estado.erros?.conta}
         ajuda={
           <Ajuda titulo="Conta">
@@ -223,14 +240,39 @@ export function FormLancamento({
           rotulo="Entrou na conta"
           grupos={opcoesContas}
           valorInicial={inicial.destino}
+          aoMudar={setDestinoEscolhido}
           erro={estado.erros?.destino}
           ajuda={
             <Ajuda titulo="Transferência">
               Dinheiro que passa de uma conta sua para outra, como da conta corrente para a poupança.
-              Não conta como receita nem como despesa: só muda o saldo das duas contas.
+              Não conta como receita nem como despesa: só muda o saldo das duas contas. Entre você e uma
+              das suas empresas, aparece nos números de cada um (pró-labore, lucros, aportes).
             </Ajuda>
           }
         />
+      )}
+
+      {ehRetirada && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="tipo_retirada" className="flex items-center gap-2 text-sm font-semibold">
+            O que é esta retirada da {origemEmpresa}
+            <Ajuda titulo="Retirada da empresa">
+              Pró-labore é a remuneração do sócio pelo trabalho (tem INSS e pode ter imposto de renda). Distribuição de
+              lucros é a parte do lucro que a empresa paga aos sócios. Na dúvida, pergunte ao seu contador. Serve para
+              organizar os números: o app não calcula impostos.
+            </Ajuda>
+          </label>
+          <select
+            id="tipo_retirada"
+            name="tipo_retirada"
+            defaultValue={retiradaInicial}
+            className="min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <option value="">Outra retirada</option>
+            <option value="pro_labore">Pró-labore</option>
+            <option value="lucros">Distribuição de lucros</option>
+          </select>
+        </div>
       )}
 
       <div className="flex flex-col gap-1.5">

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { BarraInferior, MenuCelular, BotaoNovoCabecalho, MenuPrincipal } from "@/components/navegacao";
+import { BarraInferior, MenuCelular, BotaoNovoCabecalho, MenuLateral, SCRIPT_MENU } from "@/components/navegacao";
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
 import { sair } from "./acoes";
@@ -54,15 +54,14 @@ async function Usuario() {
 export default function LayoutAreaLogada({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
+      {/* Aplica a escolha guardada do menu lateral antes de a página aparecer. */}
+      <script dangerouslySetInnerHTML={{ __html: SCRIPT_MENU }} />
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4">
-          <div className="flex items-center gap-4">
-            {/* No computador o menu (com Empresas, R24) precisa do espaço: fica só o símbolo, com o nome para leitores de tela. */}
-            <Link href="/painel" aria-label="Sobra Vida, ir para o painel" className="font-display text-lg font-extrabold tracking-tight">
-              <Marca nomeClassName="lg:hidden" />
-            </Link>
-            <MenuPrincipal />
-          </div>
+        {/* Cabeçalho: a marca e os botões principais; as áreas do app ficam no menu lateral (computador). */}
+        <div className="flex h-16 w-full items-center justify-between gap-3 px-4">
+          <Link href="/painel" className="font-display text-lg font-extrabold tracking-tight">
+            <Marca />
+          </Link>
           <div className="flex items-center gap-3">
             <BotaoNovoCabecalho />
             <MenuCelular />
@@ -72,7 +71,10 @@ export default function LayoutAreaLogada({ children }: { children: React.ReactNo
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 lg:pb-10">{children}</main>
+      <div className="flex flex-1">
+        <MenuLateral />
+        <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 px-4 pb-28 pt-6 lg:px-6 lg:pb-10">{children}</main>
+      </div>
       <BarraInferior />
     </div>
   );

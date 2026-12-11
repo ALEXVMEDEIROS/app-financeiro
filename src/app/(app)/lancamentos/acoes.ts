@@ -30,6 +30,7 @@ export type EstadoLancamento = {
     forma: string;
     pessoa: string;
     observacao: string;
+    tipo_retirada?: string;
   };
 };
 
@@ -97,6 +98,7 @@ function lerFormulario(formData: FormData) {
     forma: campo("forma_pagamento"),
     pessoa: campo("pessoa").replace(/\s+/g, " ").trim(),
     observacao,
+    tipo_retirada: campo("tipo_retirada"),
   };
 
   const transferencia = tipo === "transferencia";
@@ -123,6 +125,19 @@ async function idDaPessoa(
 ): Promise<{ id: string | null } | { erro: string }> {
   if (tipo === "transferencia" || !nome) return { id: null };
   return pessoaDoLancamento(supabase, nome, tipo === "despesa" ? "fornecedor" : "cliente");
+}
+
+/**
+ * Retirada da empresa para a pessoa (R24): pró-labore ou lucros só valem numa transferência
+ * da conta de uma empresa para uma conta pessoal; nos outros casos, fica vazio.
+ */
+async function tipoDaRetirada(supabase: Cliente, f: ReturnType<typeof lerFormulario>): Promise<"pro_labore" | "lucros" | null> {
+  const t = f.valores.tipo_retirada;
+  if (!f.transferencia || (t !== "pro_labore" && t !== "lucros")) return null;
+  const { data } = await supabase.from("contas_financeiras").select("id, empresa_id").in("id", [f.valores.conta, f.valores.destino]);
+  const origem = data?.find((c) => c.id === f.valores.conta);
+  const destino = data?.find((c) => c.id === f.valores.destino);
+  return origem?.empresa_id && destino && !destino.empresa_id ? t : null;
 }
 
 /** Campos do lançamento que vêm do formulário (iguais ao criar e ao editar). */
@@ -173,7 +188,7 @@ export async function criarLancamento(
   const pessoa = await idDaPessoa(supabase, valores.pessoa, tipo);
   if ("erro" in pessoa) return { valores, mensagem: pessoa.erro };
 
-  const base = { tipo, data_lancamento: hojeEmSaoPaulo(), ...camposDoFormulario(f, pessoa.id) };
+  const base = { tipo, data_lancamento: hojeEmSaoPaulo(), ...camposDoFormulario(f, pessoa.id), tipo_retirada: await tipoDaRetirada(supabase, f) };
 
   // R11: valor total dividido em centavos, última parcela com a diferença,
   // vencimentos mensais; só a primeira pode nascer paga.
@@ -237,7 +252,7 @@ export async function editarLancamento(
   const pessoa = await idDaPessoa(supabase, f.valores.pessoa, atual.tipo);
   if ("erro" in pessoa) return { valores: f.valores, mensagem: pessoa.erro };
 
-  const campos = { ...camposDoFormulario(f, pessoa.id), valor: f.valor as number };
+  const campos = { ...camposDoFormulario(f, pessoa.id), valor: f.valor as number, tipo_retirada: await tipoDaRetirada(supabase, f) };
   const agora = new Date().toISOString();
   // Nasceu pago (pagamento = vencimento): a data do pagamento acompanha, mas nunca vai para o futuro.
   const pagamentoJunto =

@@ -129,10 +129,13 @@ export function SelecaoAgrupada({
   erro,
   dica,
   ajuda,
+  aoMudar,
 }: {
   id: string;
   rotulo: string;
   grupos: GrupoDeOpcoes[];
+  /** Avisa a escolha (para mostrar campos que dependem dela). */
+  aoMudar?: (valor: string) => void;
   valorInicial?: string;
   vazio?: string;
   /** Campo opcional: a opção vazia pode ser escolhida de novo. */
@@ -148,6 +151,7 @@ export function SelecaoAgrupada({
         id={id}
         name={id}
         defaultValue={valorInicial ?? ""}
+        onChange={aoMudar ? (e) => aoMudar(e.target.value) : undefined}
         aria-invalid={Boolean(erro)}
         aria-describedby={erro || dica ? `${id}-ajuda` : undefined}
         className={estiloCampo(erro)}

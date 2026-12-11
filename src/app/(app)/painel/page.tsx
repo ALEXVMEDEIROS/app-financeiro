@@ -14,6 +14,8 @@ import { nomeDaMeta, progressoDaMeta } from "@/lib/metas";
 import { formatarData, hojeEmSaoPaulo, intervaloDoMes, nomeDoMes } from "@/lib/datas";
 import { formatarPercentual, resumir, serieDeMeses, ultimosMeses, type Resumo } from "@/lib/relatorios";
 import { createClient } from "@/lib/supabase/server";
+import { contasDaVisao, lerVisao, pEmpresa, type Visao } from "@/lib/visao";
+import { SeletorVisao } from "@/components/seletor-visao";
 import { GraficoResultado } from "./grafico-resultado";
 import { AlertaJurosContrato } from "./alerta-juros-contrato";
 import { JurosDasDividas } from "./juros-dividas";
@@ -88,14 +90,18 @@ function FaltaLancamento() {
   );
 }
 
-function Saldos({ hoje, previsto, fimDoMes }: { hoje: number; previsto: number; fimDoMes: string }) {
+function Saldos({ hoje, previsto, fimDoMes, empresa }: { hoje: number; previsto: number; fimDoMes: string; empresa?: string }) {
   const cartao = "flex flex-col gap-1 rounded-xl border border-line bg-surface p-4";
   return (
     <section className="grid gap-3 sm:grid-cols-2" aria-label="Saldos">
       <Link href="/contas" className={`${cartao} hover:border-muted`}>
         <span className="flex items-center gap-2 text-sm font-semibold text-muted">Saldo de hoje</span>
         <Valor valor={hoje} className="font-display text-3xl" />
-        <span className="text-xs text-muted">Soma das contas ativas, com o que já foi pago ou recebido. Reservas e investimentos ficam de fora.</span>
+        <span className="text-xs text-muted">
+          {empresa
+            ? `Soma das contas ativas da ${empresa}, com o que já foi pago ou recebido.`
+            : "Soma das contas ativas, com o que já foi pago ou recebido. Reservas, investimentos e contas das empresas ficam de fora."}
+        </span>
       </Link>
       <Link href="/contas" className={`${cartao} hover:border-muted`}>
         <span className="text-sm font-semibold text-muted">Previsto em {formatarData(fimDoMes).slice(0, 5)}</span>
@@ -274,9 +280,13 @@ function JurosDoMes({ mes, doMes, doAno, economia, children }: {
   );
 }
 
-async function Painel() {
+async function Painel({ searchParams }: { searchParams: Promise<{ empresa?: string }> }) {
   await connection();
   const supabase = await createClient();
+  // Visão pessoal (padrão) ou de uma empresa (R24, etapa 2).
+  const visao: Visao = await lerVisao(supabase, (await searchParams).empresa);
+  const empresa = visao.empresa;
+  const pe = pEmpresa(visao);
   const { data } = await supabase.auth.getClaims();
   const usuarioId = data?.claims?.sub;
   if (!usuarioId) redirect("/entrar?proxima=/painel");
@@ -292,19 +302,21 @@ async function Painel() {
     supabase.from("perfis").select("nome, boas_vindas_em").eq("id", usuarioId).single(),
     supabase.from("lancamentos").select("id", { count: "exact", head: true }),
     supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: fim }),
-    supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: "caixa" }),
-    supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: "previsto" }),
-    supabase.rpc("encargos_por_mes", { p_ano: ano }),
+    supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: "caixa", ...pe }),
+    supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: "previsto", ...pe }),
+    supabase.rpc("encargos_por_mes", { p_ano: ano, ...pe }),
     anoAnterior
-      ? supabase.rpc("resultado_mensal", { p_ano: anoAnterior, p_visao: "caixa" })
+      ? supabase.rpc("resultado_mensal", { p_ano: anoAnterior, p_visao: "caixa", ...pe })
       : Promise.resolve({ data: [], error: null }),
     supabase.from("contas_financeiras").select("id, nome, proposito, meta").eq("ativa", true).not("meta", "is", null),
   ]);
-  // Conta exclusiva de um investimento, reserva ou da empresa (R24): fora do saldo do dia a dia.
-  const { data: exclusivas } = await supabase
-    .from("contas_financeiras")
-    .select("id")
-    .or("exclusiva_investimento.eq.true,fora_do_saldo.eq.true,empresa_id.not.is.null");
+  // Fora do saldo do dia a dia: conta exclusiva de um investimento, reserva e conta de fora
+  // da visão (na pessoal, as das empresas; na de uma empresa, as que não são dela) (R24).
+  const [{ data: exclusivas }, contasVisao] = await Promise.all([
+    supabase.from("contas_financeiras").select("id").or("exclusiva_investimento.eq.true,fora_do_saldo.eq.true"),
+    contasDaVisao(supabase, visao),
+  ]);
+  const daVisao = new Set(contasVisao);
   const deInvestimento = new Set((exclusivas ?? []).map((c) => c.id));
   const serie = serieDeMeses(meses6, {
     [ano]: caixa.data ?? [],
@@ -320,23 +332,33 @@ async function Painel() {
   const ativas = (saldos.data ?? []).filter((c) => c.ativa);
   if (
     perfil &&
+    !empresa &&
     !saldos.error &&
     precisaDeBoasVindas({ boasVindasEm: perfil.boas_vindas_em, contas: ativas.length, lancamentos: lancamentos ?? 0 })
   ) {
     redirect("/boas-vindas");
   }
   const soma = (campo: "saldo_atual" | "saldo_previsto") =>
-    ativas.filter((c) => !deInvestimento.has(c.conta_id)).reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
+    ativas.filter((c) => daVisao.has(c.conta_id) && !deInvestimento.has(c.conta_id)).reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
   const saldoPorConta = new Map(ativas.map((c) => [c.conta_id, Number(c.saldo_atual)]));
   const metas: MetaDoPainel[] = (contasComMeta ?? [])
-    .filter((c) => c.meta !== null && saldoPorConta.has(c.id))
+    .filter((c) => c.meta !== null && saldoPorConta.has(c.id) && daVisao.has(c.id))
     .map((c) => ({ conta_id: c.id, nome: nomeDaMeta(c), saldo: saldoPorConta.get(c.id) ?? 0, meta: Number(c.meta) }));
   const erro = saldos.error || caixa.error || previsto.error || encargos.error;
-  const limites = (lancamentos ?? 0) > 0 ? await limitesDoMes(supabase, hoje, (previsto.data ?? []) as LinhaResultado[]) : [];
+  const limites = !empresa && (lancamentos ?? 0) > 0 ? await limitesDoMes(supabase, hoje, (previsto.data ?? []) as LinhaResultado[]) : [];
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">Olá, {primeiroNome}!</h1>
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">{empresa ? empresa.nome : `Olá, ${primeiroNome}!`}</h1>
+      <SeletorVisao visao={visao} base="/painel" />
+      {empresa && (
+        <p className="text-sm text-muted">
+          Os números da empresa, pelas contas dela. Retiradas e aportes aparecem no resultado.{" "}
+          <Link href={`/empresas/${empresa.id}`} className="font-semibold text-accent underline-offset-4 hover:underline">
+            Ver a empresa
+          </Link>
+        </p>
+      )}
       {erro && (
         <p className="rounded-lg bg-neg/10 px-3 py-2 text-neg" role="alert">
           Não foi possível carregar todos os números agora. Atualize a página em alguns instantes.
@@ -345,33 +367,41 @@ async function Painel() {
       {ativas.length === 0 && !erro && <PainelSemContas />}
       {ativas.length > 0 && (lancamentos ?? 0) === 0 && (
         <>
-          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} />
-          <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
-            <CartaoPatrimonio hoje={hoje} />
-          </Suspense>
+          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} empresa={empresa?.nome} />
+          {!empresa && (
+            <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
+              <CartaoPatrimonio hoje={hoje} />
+            </Suspense>
+          )}
           {metas.length > 0 && <Metas metas={metas} />}
-          <Suspense fallback={null}>
-            <CartaoFuturo hoje={hoje} />
-          </Suspense>
+          {!empresa && (
+            <Suspense fallback={null}>
+              <CartaoFuturo hoje={hoje} />
+            </Suspense>
+          )}
           <FaltaLancamento />
         </>
       )}
       {ativas.length > 0 && (lancamentos ?? 0) > 0 && (
         <>
-          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} />
-          <Link href="/relatorios/fluxo" className="-mt-2 self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
+          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} empresa={empresa?.nome} />
+          <Link href={empresa ? `/relatorios/fluxo?empresa=${empresa.id}` : "/relatorios/fluxo"} className="-mt-2 self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
             Ver o saldo dia a dia (fluxo de caixa)
           </Link>
-          <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
-            <CartaoPatrimonio hoje={hoje} />
-          </Suspense>
+          {!empresa && (
+            <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
+              <CartaoPatrimonio hoje={hoje} />
+            </Suspense>
+          )}
           <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-line" />}>
-            <Vencimentos hoje={hoje} />
+            <Vencimentos hoje={hoje} contas={visao.empresas.length ? contasVisao : undefined} empresaId={empresa?.id} />
           </Suspense>
           {metas.length > 0 && <Metas metas={metas} />}
-          <Suspense fallback={null}>
-            <CartaoFuturo hoje={hoje} />
-          </Suspense>
+          {!empresa && (
+            <Suspense fallback={null}>
+              <CartaoFuturo hoje={hoje} />
+            </Suspense>
+          )}
           {limites.length > 0 && <LimitesDoMes limites={limites} mes={nomeDoMes(inicio).split(" ")[0]} />}
           <ResultadoDoMes mes={inicio} caixa={resumir(caixa.data ?? [], mes)} previsto={resumir(previsto.data ?? [], mes)} />
           <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4" aria-label="Últimos 6 meses">
@@ -381,16 +411,20 @@ async function Painel() {
           <JurosDoMes mes={nomeDoMes(inicio).split(" ")[0]} doMes={jurosDoMes} doAno={jurosDoAno} economia={economia}>
             {jurosDoMes > 0 && (
               <Suspense fallback={null}>
-                <OrigemDosJuros inicio={inicio} fim={fim} />
+                <OrigemDosJuros inicio={inicio} fim={fim} contas={contasVisao} />
               </Suspense>
             )}
           </JurosDoMes>
-          <Suspense fallback={null}>
-            <JurosDasDividas hoje={hoje} mes={nomeDoMes(inicio).split(" ")[0]} />
-          </Suspense>
-          <Suspense fallback={null}>
-            <AlertaJurosContrato hoje={hoje} />
-          </Suspense>
+          {!empresa && (
+            <>
+              <Suspense fallback={null}>
+                <JurosDasDividas hoje={hoje} mes={nomeDoMes(inicio).split(" ")[0]} />
+              </Suspense>
+              <Suspense fallback={null}>
+                <AlertaJurosContrato hoje={hoje} />
+              </Suspense>
+            </>
+          )}
         </>
       )}
     </div>
@@ -416,14 +450,14 @@ async function Aviso({ searchParams }: { searchParams: Promise<{ aviso?: string 
   );
 }
 
-export default function PaginaPainel({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+export default function PaginaPainel({ searchParams }: { searchParams: Promise<{ aviso?: string; empresa?: string }> }) {
   return (
     <>
       <Suspense fallback={null}>
         <Aviso searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<p className="text-muted">Carregando…</p>}>
-        <Painel />
+        <Painel searchParams={searchParams} />
       </Suspense>
     </>
   );

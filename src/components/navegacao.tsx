@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
-// Menu da área logada. No computador fica no cabeçalho; no celular vira uma
-// barra fixa no rodapé, com o botão "+" (novo lançamento) no meio.
+// Menu da área logada. No computador fica na lateral (recolhe e expande); no celular
+// vira uma barra fixa no rodapé, com o botão "+" (novo lançamento) no meio, e o botão "Menu".
 
 type Item = { href: string; rotulo: string; icone: React.ReactNode };
 
@@ -72,41 +72,133 @@ function ativo(caminho: string, href: string) {
 // o menu aparece sem item destacado (fallback do Suspense); o Next.js exige isso
 // em páginas com parte variável no endereço, como /contas/[id].
 
-/** Menu do cabeçalho (computador; telas a partir de 1024 px). */
-export function MenuPrincipal() {
+/** Chave da escolha "recolhido/expandido" do menu lateral, guardada no navegador. */
+export const CHAVE_MENU = "sobravida-menu";
+
+/**
+ * Antes de a página aparecer, aplica a escolha guardada (sem "piscar"). Sem escolha,
+ * vale o padrão do CSS: recolhido de 1024 a 1279 px, expandido a partir de 1280 px.
+ */
+export const SCRIPT_MENU = `try{var m=localStorage.getItem("${CHAVE_MENU}");if(m==="aberto"||m==="fechado")document.documentElement.dataset.menu=m}catch(e){}`;
+
+type GrupoLateral = { titulo: string; itens: { href: string; rotulo: string; icone: React.ReactNode }[] };
+
+const GRUPOS_LATERAL = (): GrupoLateral[] => [
+  { titulo: "Dia a dia", itens: ["/painel", "/lancamentos", "/contas", "/relatorios"].map((h) => item(h)) },
+  {
+    titulo: "Patrimônio",
+    itens: [
+      item("/patrimonio"),
+      { href: "/patrimonio/investimentos", rotulo: "Investimentos", icone: MOEDAS },
+      { ...item("/empresas"), rotulo: "Minhas empresas" },
+    ],
+  },
+  {
+    titulo: "Planejamento",
+    itens: [
+      { ...item("/credito-consciente"), rotulo: "Crédito consciente" },
+      { ...item("/futuro"), rotulo: "Pensando no futuro" },
+    ],
+  },
+];
+
+// Textos e larguras: recolhido (só ícones) ou expandido. A escolha guardada
+// (html[data-menu]) vence o padrão por tamanho de tela.
+const SO_ABERTO = "hidden xl:inline [html[data-menu=aberto]_&]:inline [html[data-menu=fechado]_&]:hidden";
+const LARGURA = "w-[4.5rem] xl:w-60 [html[data-menu=aberto]_&]:w-60 [html[data-menu=fechado]_&]:w-[4.5rem]";
+
+/** Menu lateral do computador (a partir de 1024 px), com todas as áreas do app. */
+export function MenuLateral() {
   return (
-    <Suspense fallback={<MenuVisual caminho="" />}>
-      <MenuComEndereco />
+    <Suspense fallback={<MenuLateralVisual caminho="" />}>
+      <MenuLateralComEndereco />
     </Suspense>
   );
 }
 
-function MenuComEndereco() {
-  return <MenuVisual caminho={usePathname()} />;
+function MenuLateralComEndereco() {
+  return <MenuLateralVisual caminho={usePathname()} />;
 }
 
-function MenuVisual({ caminho }: { caminho: string }) {
+function MenuLateralVisual({ caminho }: { caminho: string }) {
+  const grupos = GRUPOS_LATERAL();
+  const config = item("/configuracoes");
+  const todos = [...grupos.flatMap((g) => g.itens), config];
+  // O mais específico fica destacado (Investimentos, e não Patrimônio, em /patrimonio/investimentos).
+  const atual = todos.filter((i) => ativo(caminho, i.href)).sort((x, y) => y.href.length - x.href.length)[0]?.href;
+  const link = (i: GrupoLateral["itens"][number]) => (
+    <Link
+      key={i.href}
+      href={i.href}
+      aria-current={atual === i.href ? "page" : undefined}
+      aria-label={i.rotulo}
+      title={i.rotulo}
+      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold ${
+        atual === i.href ? "bg-accent/10 text-accent" : "text-muted hover:bg-bg hover:text-fg"
+      }`}
+    >
+      <span className="shrink-0 [&>svg]:h-5 [&>svg]:w-5">{i.icone}</span>
+      <span className={`truncate ${SO_ABERTO}`}>{i.rotulo}</span>
+    </Link>
+  );
   return (
-    <nav aria-label="Principal" className="hidden items-center gap-1 lg:flex">
-      {/* Configurações vira só o ícone de engrenagem, para caber o Crédito no cabeçalho. */}
-      {ITENS.map((i) => {
-        const soIcone = i.href === "/configuracoes";
-        return (
-          <Link
-            key={i.href}
-            href={i.href}
-            aria-current={ativo(caminho, i.href) ? "page" : undefined}
-            aria-label={soIcone ? "Configurações" : undefined}
-            title={soIcone ? "Configurações" : undefined}
-            className={`rounded-lg py-2 text-sm font-semibold px-2 ${
-              ativo(caminho, i.href) ? "bg-accent/10 text-accent" : "text-muted hover:text-fg"
-            }`}
-          >
-            {soIcone ? <span className="block [&>svg]:h-5 [&>svg]:w-5">{i.icone}</span> : i.rotulo}
-          </Link>
-        );
-      })}
-    </nav>
+    <aside
+      className={`sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-150 lg:flex ${LARGURA}`}
+    >
+      <nav aria-label="Principal" className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden p-3">
+        {grupos.map((g) => (
+          <div key={g.titulo} className="flex flex-col gap-1">
+            <p className={`px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted ${SO_ABERTO}`}>{g.titulo}</p>
+            <hr className="mx-2 mb-1 border-line [html[data-menu=aberto]_&]:hidden xl:hidden [html[data-menu=fechado]_&]:block" />
+            {g.itens.map(link)}
+          </div>
+        ))}
+      </nav>
+      <div className="flex flex-col gap-1 border-t border-line p-3">
+        {link({ ...config, rotulo: "Configurações" })}
+        <BotaoRecolher />
+      </div>
+    </aside>
+  );
+}
+
+/** Recolhe ou expande o menu lateral e guarda a escolha neste navegador. */
+function BotaoRecolher() {
+  const [aberto, setAberto] = useState<boolean | null>(null);
+  useEffect(() => {
+    // O estado de verdade é o que está na tela (escolha guardada ou padrão da largura).
+    const ler = () => {
+      const m = document.documentElement.dataset.menu;
+      setAberto(m ? m === "aberto" : window.matchMedia("(min-width: 1280px)").matches);
+    };
+    ler();
+    const mq = window.matchMedia("(min-width: 1280px)");
+    mq.addEventListener("change", ler);
+    return () => mq.removeEventListener("change", ler);
+  }, []);
+  const trocar = () => {
+    const novo = aberto ? "fechado" : "aberto";
+    document.documentElement.dataset.menu = novo;
+    try {
+      localStorage.setItem(CHAVE_MENU, novo);
+    } catch {}
+    setAberto(!aberto);
+  };
+  const rotulo = aberto === false ? "Expandir menu" : "Recolher menu";
+  return (
+    <button
+      type="button"
+      onClick={trocar}
+      aria-expanded={aberto ?? undefined}
+      aria-label={rotulo}
+      title={rotulo}
+      className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-bg hover:text-fg"
+    >
+      <svg viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 transition-transform ${aberto === false ? "rotate-180" : ""}`} aria-hidden="true">
+        <path {...traco} d="M15 6l-6 6 6 6M20 4v16" />
+      </svg>
+      <span className={SO_ABERTO}>Recolher</span>
+    </button>
   );
 }
 
@@ -209,7 +301,6 @@ export function BotaoNovoCabecalho() {
       title="Novo lançamento"
       className="hidden min-h-10 items-center whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-semibold text-bg lg:inline-flex"
     >
-      {/* Curto para caber o item Futuro no cabeçalho (o cabeçalho tem no máximo 1024 px). */}
       + Lançar
     </Link>
   );

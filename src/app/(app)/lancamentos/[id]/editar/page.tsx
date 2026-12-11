@@ -20,7 +20,7 @@ async function Edicao({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, data_vencimento, data_pagamento, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao, parcela_num, parcela_total",
+      "id, tipo, valor, data_vencimento, data_pagamento, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao, parcela_num, parcela_total, tipo_retirada",
     )
     .eq("id", id)
     .maybeSingle();
@@ -55,6 +55,7 @@ async function Edicao({ params, searchParams }: Props) {
         categoria: l.categoria_id ?? undefined,
         conta: l.conta_id,
         destino: l.conta_destino_id ?? undefined,
+        tipoRetirada: l.tipo_retirada,
         centro: l.centro_custo_id ?? undefined,
         forma: l.forma_pagamento_id ?? undefined,
         pessoa: pessoa.data?.nome,

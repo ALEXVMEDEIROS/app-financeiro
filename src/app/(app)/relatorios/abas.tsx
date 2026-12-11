@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { AbasComEndereco, AbasVisual } from "./abas-visual";
 
 // Atalhos entre os relatórios, no topo de cada um.
 export const RELATORIOS = [
@@ -21,19 +22,8 @@ export const RELATORIOS = [
 
 export function AbasRelatorios({ atual }: { atual: (typeof RELATORIOS)[number]["href"] }) {
   return (
-    <nav className="-mx-4 flex gap-1 overflow-x-auto px-4" aria-label="Relatórios">
-      {RELATORIOS.map((r) => (
-        <Link
-          key={r.href}
-          href={r.href}
-          aria-current={r.href === atual ? "page" : undefined}
-          className={`flex min-h-10 shrink-0 items-center rounded-full px-3 text-sm font-semibold ${
-            r.href === atual ? "bg-accent/10 text-accent" : "text-muted hover:text-fg"
-          }`}
-        >
-          {r.rotulo}
-        </Link>
-      ))}
-    </nav>
+    <Suspense fallback={<AbasVisual abas={RELATORIOS} atual={atual} empresa={null} />}>
+      <AbasComEndereco abas={RELATORIOS} atual={atual} />
+    </Suspense>
   );
 }

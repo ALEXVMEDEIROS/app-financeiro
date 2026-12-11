@@ -627,6 +627,7 @@ export type Database = {
           parcela_total: number | null
           pessoa_id: string | null
           tipo: string
+          tipo_retirada: string | null
           usuario_id: string
           valor: number
         }
@@ -656,6 +657,7 @@ export type Database = {
           parcela_total?: number | null
           pessoa_id?: string | null
           tipo: string
+          tipo_retirada?: string | null
           usuario_id?: string
           valor: number
         }
@@ -684,6 +686,7 @@ export type Database = {
           parcela_total?: number | null
           pessoa_id?: string | null
           tipo?: string
+          tipo_retirada?: string | null
           usuario_id?: string
           valor?: number
         }
@@ -1169,7 +1172,7 @@ export type Database = {
       }
       desfazer_importacao: { Args: { p_id: string }; Returns: number }
       encargos_por_mes: {
-        Args: { p_ano: number }
+        Args: { p_ano: number; p_empresa?: string }
         Returns: {
           descontos_concedidos: number
           descontos_obtidos: number
@@ -1203,6 +1206,7 @@ export type Database = {
       fluxo_diario: {
         Args: {
           p_conta?: string
+          p_empresa?: string
           p_fim: string
           p_hoje: string
           p_inicio: string
@@ -1298,7 +1302,7 @@ export type Database = {
         Returns: boolean
       }
       resultado_mensal: {
-        Args: { p_ano: number; p_visao?: string }
+        Args: { p_ano: number; p_empresa?: string; p_visao?: string }
         Returns: {
           categoria: string
           categoria_ativa: boolean

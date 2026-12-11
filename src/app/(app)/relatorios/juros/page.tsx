@@ -8,6 +8,8 @@ import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarNumero } from "@/lib/dinheiro";
 import { diasDeAtraso } from "@/lib/encargos";
 import { createClient } from "@/lib/supabase/server";
+import { contasDaVisao, lerVisao, pEmpresa } from "@/lib/visao";
+import { SeletorVisao } from "@/components/seletor-visao";
 import { AbasRelatorios } from "../abas";
 
 export const metadata: Metadata = { title: "Juros e multas · Sobra Vida", robots: { index: false } };
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Juros e multas · Sobra Vida", robot
 // Juros e multas do ano (R12): quanto os atrasos custaram, de onde vieram e
 // quanto foi economizado com descontos. Tudo pela data do pagamento.
 
-type Parametros = Promise<{ ano?: string }>;
+type Parametros = Promise<{ ano?: string; empresa?: string }>;
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const c = (v: number | string | null | undefined) => Math.round(Number(v ?? 0) * 100);
@@ -25,17 +27,22 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
   await connection();
   const hoje = hojeEmSaoPaulo();
   const anoHoje = Number(hoje.slice(0, 4));
-  const { ano: textoAno } = await searchParams;
+  const { ano: textoAno, empresa: textoEmpresa } = await searchParams;
   const pedido = Number(textoAno);
   const ano = Number.isInteger(pedido) && pedido >= 2000 && pedido <= 2100 ? pedido : anoHoje;
 
   const supabase = await createClient();
+  // De quem são os números (R24): pessoal (padrão) ou de uma empresa.
+  const dono = await lerVisao(supabase, textoEmpresa);
+  const ids = await contasDaVisao(supabase, dono);
+  const qe = dono.empresa ? `&empresa=${dono.empresa.id}` : "";
   const [porMes, lancs, cats] = await Promise.all([
-    supabase.rpc("encargos_por_mes", { p_ano: ano }),
+    supabase.rpc("encargos_por_mes", { p_ano: ano, ...pEmpresa(dono) }),
     supabase
       .from("lancamentos")
       .select("id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, categoria_id, parcela_num, parcela_total")
       .eq("tipo", "despesa")
+      .in("conta_id", ids)
       .gte("data_pagamento", `${ano}-01-01`)
       .lte("data_pagamento", `${ano}-12-31`)
       .or("juros.gt.0,multa.gt.0")
@@ -46,12 +53,15 @@ async function Relatorio({ searchParams }: { searchParams: Parametros }) {
   const botao =
     "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line bg-surface px-3 font-semibold hover:border-muted";
   const navegacao = (
+    <>
+    <SeletorVisao visao={dono} base="/relatorios/juros" params={{ ano: ano === anoHoje ? undefined : String(ano) }} />
     <nav className="flex items-center gap-2" aria-label="Mudar de ano">
-      <Link href={`/relatorios/juros?ano=${ano - 1}`} className={botao} aria-label="Ano anterior">‹</Link>
+      <Link href={`/relatorios/juros?ano=${ano - 1}${qe}`} className={botao} aria-label="Ano anterior">‹</Link>
       <p className="min-w-0 flex-1 text-center font-display text-xl font-bold">{ano}</p>
-      <Link href={`/relatorios/juros?ano=${ano + 1}`} className={botao} aria-label="Ano seguinte">›</Link>
-      {ano !== anoHoje && <Link href="/relatorios/juros" className={`${botao} text-sm`}>Este ano</Link>}
+      <Link href={`/relatorios/juros?ano=${ano + 1}${qe}`} className={botao} aria-label="Ano seguinte">›</Link>
+      {ano !== anoHoje && <Link href={`/relatorios/juros${qe ? `?${qe.slice(1)}` : ""}`} className={`${botao} text-sm`}>Este ano</Link>}
     </nav>
+    </>
   );
 
   if (porMes.error || lancs.error) {

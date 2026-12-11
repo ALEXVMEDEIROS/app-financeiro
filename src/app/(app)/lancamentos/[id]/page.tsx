@@ -38,7 +38,7 @@ async function Detalhe({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos",
+      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos, tipo_retirada",
     )
     .eq("id", id)
     .maybeSingle();
@@ -92,7 +92,13 @@ async function Detalhe({ params, searchParams }: Props) {
       <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">{NOME_TIPO[tipo]}</p>
         <p className="font-display text-xl font-bold">
-          {tipo === "transferencia" ? "Transferência" : categoria.data?.nome ?? "Sem categoria"}
+          {tipo === "transferencia"
+            ? l.tipo_retirada === "pro_labore"
+              ? "Transferência · pró-labore"
+              : l.tipo_retirada === "lucros"
+                ? "Transferência · distribuição de lucros"
+                : "Transferência"
+            : categoria.data?.nome ?? "Sem categoria"}
           {l.parcela_num && <span className="font-normal text-muted"> · parcela {l.parcela_num}/{l.parcela_total}</span>}
           {l.divida_id && (
             <span className="font-normal text-muted">

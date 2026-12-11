@@ -6,6 +6,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { formatarData, intervaloDoMes, nomeDoMes } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
+import { contasDaVisao, lerVisao } from "@/lib/visao";
 
 export const metadata: Metadata = { title: "Detalhe do resultado · Sobra Vida", robots: { index: false } };
 
@@ -20,7 +21,23 @@ type Parametros = Promise<{
   natureza?: string;
   grupo?: string;
   categoria?: string;
+  empresa?: string;
 }>;
+
+/**
+ * Transferências entre a pessoa e as empresas (R24): mesmo grupo e rótulo da função
+ * resultado_mensal. visao = empresa da visão (null = pessoal); de/para = empresa de cada conta.
+ */
+function rotuloRetirada(visao: string | null, natureza: "receita" | "despesa", de: string | null, para: string | null, tipo: string | null, nomeEmpresa: (id: string | null) => string) {
+  const tipoRotulo = tipo === "pro_labore" ? "Pró-labore" : tipo === "lucros" ? "Distribuição de lucros" : "Outras retiradas";
+  const outra = nomeEmpresa(natureza === "despesa" ? para : de);
+  if (visao === null && natureza === "receita") return { grupo: "Recebido das empresas", categoria: `${tipoRotulo} · ${outra || "empresa"}` };
+  if (visao === null) return { grupo: "Enviado às empresas", categoria: `Dinheiro posto em ${outra || "empresa"}` };
+  if (natureza === "despesa" && para === null) return { grupo: "Retiradas do sócio", categoria: tipoRotulo };
+  if (natureza === "receita" && de === null) return { grupo: "Dinheiro posto pelo sócio", categoria: "Aportes e empréstimos do sócio" };
+  if (natureza === "despesa") return { grupo: "Enviado a outras empresas", categoria: `Para ${outra || "outra empresa"}` };
+  return { grupo: "Recebido de outras empresas", categoria: `De ${outra || "outra empresa"}` };
+}
 
 const ALVO = { despesa: "juros e multas por atraso", receita: "juros e multas recebidos" } as const;
 const ROTULO_ALVO = { despesa: "Juros e multas por atraso", receita: "Juros e multas recebidos" } as const;
@@ -39,7 +56,8 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
   const natureza = p.natureza === "receita" ? "receita" : "despesa";
   const grupo = p.grupo ?? "";
   const categoria = p.categoria;
-  const voltar = `/relatorios/resultado?ano=${ano}${visao === "previsto" ? "&visao=previsto" : ""}`;
+  const empresaParam = p.empresa ? `&empresa=${encodeURIComponent(p.empresa)}` : "";
+  const voltar = `/relatorios/resultado?ano=${ano}${visao === "previsto" ? "&visao=previsto" : ""}${empresaParam}`;
 
   if (!Number.isInteger(ano) || !Number.isInteger(mes) || mes < 1 || mes > 12 || !grupo) {
     return <p className="text-muted">Endereço incompleto. Volte ao relatório e toque num valor.</p>;
@@ -50,17 +68,34 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
   const campoData = visao === "caixa" ? "data_pagamento" : "data_vencimento";
 
   const supabase = await createClient();
-  const [cats, grupos, lancs] = await Promise.all([
+  // De quem são os números (R24): só os lançamentos das contas da visão.
+  const dono = await lerVisao(supabase, p.empresa);
+  const idsVisao = await contasDaVisao(supabase, dono);
+  const [cats, grupos, lancs, transf, contasDono, empresasR] = await Promise.all([
     supabase.from("categorias").select("id, nome, ativa, criado_em, grupo_id"),
     supabase.from("grupos").select("id, nome, natureza, ativo"),
     supabase
       .from("lancamentos")
       .select("id, valor, juros, multa, desconto, data_vencimento, data_pagamento, categoria_id, pessoa_id, observacao, parcela_num, parcela_total, juros_embutidos")
       .eq("tipo", natureza)
+      .in("conta_id", idsVisao)
       .gte(campoData, inicio)
       .lte(campoData, fim)
       .order(campoData),
+    supabase
+      .from("lancamentos")
+      .select("id, valor, data_vencimento, data_pagamento, conta_id, conta_destino_id, tipo_retirada, observacao")
+      .eq("tipo", "transferencia")
+      .gte(campoData, inicio)
+      .lte(campoData, fim)
+      .order(campoData),
+    supabase.from("contas_financeiras").select("id, nome, empresa_id"),
+    supabase.from("empresas").select("id, nome"),
   ]);
+  const empresaDaConta = new Map((contasDono.data ?? []).map((c) => [c.id, c.empresa_id]));
+  const nomeConta = new Map((contasDono.data ?? []).map((c) => [c.id, c.nome]));
+  const nomeEmpresa = (id: string | null) => (id && empresasR.data?.find((e) => e.id === id)?.nome) || "";
+  const visaoId = dono.empresa?.id ?? null;
 
   type Cat = { id: string; nome: string; grupo: string };
   const gruposPorId = new Map((grupos.data ?? []).map((g) => [g.id, g]));
@@ -128,6 +163,23 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
       });
     }
   }
+  for (const l of transf.data ?? []) {
+    const de = empresaDaConta.get(l.conta_id) ?? null;
+    const para = l.conta_destino_id ? (empresaDaConta.get(l.conta_destino_id) ?? null) : null;
+    if (de === para) continue;
+    const nat = de === visaoId ? "despesa" : para === visaoId ? "receita" : null;
+    if (nat !== natureza) continue;
+    const r = rotuloRetirada(visaoId, nat, de, para, l.tipo_retirada, nomeEmpresa);
+    if (r.grupo !== grupo || (categoria && r.categoria !== categoria)) continue;
+    partes.push({
+      chave: `${l.id}-t`,
+      id: l.id,
+      data: (visao === "caixa" ? l.data_pagamento : l.data_vencimento) as string,
+      titulo: r.categoria,
+      detalhe: [`${nomeConta.get(l.conta_id) ?? ""} → ${nomeConta.get(l.conta_destino_id ?? "") ?? ""}`, l.observacao].filter(Boolean).join(" · "),
+      valor: Number(l.valor),
+    });
+  }
   const total = partes.reduce((s, x) => s + Math.round(x.valor * 100), 0) / 100;
 
   return (
@@ -149,7 +201,7 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
           {partes.map((x) => (
             <li key={x.chave}>
               <Link
-                href={`/lancamentos/${x.id}?voltar=${encodeURIComponent(`/relatorios/resultado/detalhe?ano=${ano}&mes=${mes}&visao=${visao}&natureza=${natureza}&grupo=${encodeURIComponent(grupo)}${categoria ? `&categoria=${encodeURIComponent(categoria)}` : ""}`)}`}
+                href={`/lancamentos/${x.id}?voltar=${encodeURIComponent(`/relatorios/resultado/detalhe?ano=${ano}&mes=${mes}&visao=${visao}&natureza=${natureza}&grupo=${encodeURIComponent(grupo)}${categoria ? `&categoria=${encodeURIComponent(categoria)}` : ""}${empresaParam}`)}`}
                 className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-bg"
               >
                 <span className="min-w-0">

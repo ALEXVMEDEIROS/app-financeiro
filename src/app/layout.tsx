@@ -31,7 +31,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
+    // suppressHydrationWarning: o script do menu lateral marca data-menu no <html> antes de a página aparecer.
+    <html lang="pt-BR" className={`${inter.variable} ${manrope.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

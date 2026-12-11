@@ -18,6 +18,7 @@ import {
 import { combinaBusca, enderecoComFiltros, lerFiltros, temFiltro, type Filtros } from "@/lib/filtros";
 import { valorEfetivo } from "@/lib/parcelas";
 import { createClient } from "@/lib/supabase/server";
+import { contasDaVisao, lerVisao, tocaAsContas } from "@/lib/visao";
 
 export const metadata: Metadata = { title: "Lançamentos · Sobra Vida", robots: { index: false } };
 
@@ -28,6 +29,7 @@ type Parametros = Promise<{
   busca?: string;
   aviso?: string;
   alteradas?: string;
+  empresa?: string;
 }>;
 
 const AVISOS: Record<string, string> = {
@@ -93,7 +95,7 @@ function NavegacaoDoMes({ mes, mesDeHoje, filtros }: { mes: string; mesDeHoje: s
 }
 
 /** Formulário simples (GET): funciona sem JavaScript e o filtro fica no endereço. */
-function BarraDeFiltros({ mes, filtros }: { mes: string; filtros: Filtros }) {
+function BarraDeFiltros({ mes, filtros, empresas }: { mes: string; filtros: Filtros; empresas: { id: string; nome: string }[] }) {
   const campo =
     "min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent";
   return (
@@ -126,6 +128,20 @@ function BarraDeFiltros({ mes, filtros }: { mes: string; filtros: Filtros }) {
               <option value="transferencia">Transferências</option>
             </select>
           </div>
+          {empresas.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="empresa" className="text-sm font-semibold">De quem</label>
+              <select id="empresa" name="empresa" defaultValue={filtros.empresa ?? ""} className={campo}>
+                <option value="">Todos</option>
+                <option value="pessoal">Pessoal</option>
+                {empresas.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line px-3">
             <input
               type="checkbox"
@@ -263,28 +279,29 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
   const noMesDeHoje = mes === mesDeHoje;
 
   const supabase = await createClient();
+  // De quem (R24): todos (padrão), pessoal ou uma empresa, pelas contas do lançamento.
+  const visao = await lerVisao(supabase, filtros.empresa === "pessoal" ? undefined : filtros.empresa);
+  const idsVisao = filtros.empresa ? await contasDaVisao(supabase, visao) : null;
+  const doMes = supabase.from("lancamentos").select(COLUNAS).gte("data_vencimento", inicio).lte("data_vencimento", fim);
+  const deAntes = supabase.from("lancamentos").select(COLUNAS).is("data_pagamento", null).lt("data_vencimento", inicio);
   const [lancamentos, atrasados, categorias, contas, pessoas] = await Promise.all([
-    supabase
-      .from("lancamentos")
-      .select(COLUNAS)
-      .gte("data_vencimento", inicio)
-      .lte("data_vencimento", fim)
+    (idsVisao ? doMes.or(tocaAsContas(idsVisao)) : doMes)
       .order("data_vencimento", { ascending: false })
       .order("criado_em", { ascending: false }),
     // Só no mês atual: o que venceu antes dele e continua sem pagamento.
     noMesDeHoje
-      ? supabase
-          .from("lancamentos")
-          .select(COLUNAS)
-          .is("data_pagamento", null)
-          .lt("data_vencimento", inicio)
-          .order("data_vencimento")
-          .limit(100)
+      ? (idsVisao ? deAntes.or(tocaAsContas(idsVisao)) : deAntes).order("data_vencimento").limit(100)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("categorias").select("id, nome"),
-    supabase.from("contas_financeiras").select("id, instituicao, nome"),
+    supabase.from("contas_financeiras").select("id, instituicao, nome, empresa_id"),
     supabase.from("pessoas").select("id, nome"),
   ]);
+  const empresaDaConta = new Map((contas.data ?? []).map((c) => [c.id, c.empresa_id]));
+  const nomeEmpresa = new Map(visao.empresas.map((e) => [e.id, e.nome]));
+  const daEmpresa = (contaId: string | null | undefined) => {
+    const e = contaId ? empresaDaConta.get(contaId) : null;
+    return e ? nomeEmpresa.get(e) : undefined;
+  };
 
   if (lancamentos.error) {
     return (
@@ -310,10 +327,13 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
     const pessoa = l.pessoa_id ? nomePessoa.get(l.pessoa_id) : undefined;
     const categoria = l.categoria_id ? nomeCategoria.get(l.categoria_id) : undefined;
     const titulo = tipo === "transferencia" ? "Transferência" : categoria || "Sem categoria";
+    // Conta de uma empresa (R24): o nome da empresa aparece junto.
+    const empresaOrigem = daEmpresa(l.conta_id);
+    const empresaDestino = daEmpresa(l.conta_destino_id);
     const detalhe =
       tipo === "transferencia"
-        ? [`${conta} → ${destino ?? "Conta"}`, l.observacao].filter(Boolean).join(" · ")
-        : [pessoa, conta, l.observacao].filter(Boolean).join(" · ");
+        ? [`${conta}${empresaOrigem ? ` (${empresaOrigem})` : ""} → ${destino ?? "Conta"}${empresaDestino ? ` (${empresaDestino})` : ""}`, l.observacao].filter(Boolean).join(" · ")
+        : [empresaOrigem, pessoa, conta, l.observacao].filter(Boolean).join(" · ");
     return {
       id: l.id,
       tipo,
@@ -362,7 +382,7 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
       <NavegacaoDoMes mes={mes} mesDeHoje={mesDeHoje} filtros={filtros} />
       <AtrasadosAnteriores linhas={anteriores} voltar={voltar} />
       <Totais linhas={linhas} filtrado={temFiltro(filtros)} />
-      <BarraDeFiltros mes={mes} filtros={filtros} />
+      <BarraDeFiltros mes={mes} filtros={filtros} empresas={visao.empresas} />
       {linhas.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line bg-surface p-6">
           {todas.length > 0 ? (
