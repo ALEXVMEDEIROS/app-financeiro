@@ -97,6 +97,7 @@ export type Database = {
           ativo: boolean
           criado_em: string
           data_saida: string | null
+          empresa_id: string | null
           id: string
           nome: string
           observacao: string | null
@@ -108,6 +109,7 @@ export type Database = {
           ativo?: boolean
           criado_em?: string
           data_saida?: string | null
+          empresa_id?: string | null
           id?: string
           nome: string
           observacao?: string | null
@@ -118,13 +120,22 @@ export type Database = {
           ativo?: boolean
           criado_em?: string
           data_saida?: string | null
+          empresa_id?: string | null
           id?: string
           nome?: string
           observacao?: string | null
           tipo?: string
           usuario_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bens_usuario_id_empresa_id_fkey"
+            columns: ["usuario_id", "empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
       }
       categorias: {
         Row: {
@@ -194,6 +205,7 @@ export type Database = {
           codigo_banco: string | null
           criado_em: string
           data_saldo_inicial: string
+          empresa_id: string | null
           exclusiva_investimento: boolean
           fora_do_saldo: boolean
           id: string
@@ -213,6 +225,7 @@ export type Database = {
           codigo_banco?: string | null
           criado_em?: string
           data_saldo_inicial?: string
+          empresa_id?: string | null
           exclusiva_investimento?: boolean
           fora_do_saldo?: boolean
           id?: string
@@ -231,6 +244,7 @@ export type Database = {
           codigo_banco?: string | null
           criado_em?: string
           data_saldo_inicial?: string
+          empresa_id?: string | null
           exclusiva_investimento?: boolean
           fora_do_saldo?: boolean
           id?: string
@@ -243,7 +257,15 @@ export type Database = {
           tipo?: string
           usuario_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "contas_financeiras_usuario_id_empresa_id_fkey"
+            columns: ["usuario_id", "empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
       }
       contas_fixas: {
         Row: {
@@ -433,6 +455,49 @@ export type Database = {
             referencedColumns: ["usuario_id", "id"]
           },
         ]
+      }
+      empresas: {
+        Row: {
+          atividade: string | null
+          cnpj: string | null
+          criado_em: string
+          data_saida: string | null
+          id: string
+          nome: string
+          observacao: string | null
+          participacao: number
+          razao_social: string | null
+          regime: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atividade?: string | null
+          cnpj?: string | null
+          criado_em?: string
+          data_saida?: string | null
+          id?: string
+          nome: string
+          observacao?: string | null
+          participacao: number
+          razao_social?: string | null
+          regime: string
+          usuario_id?: string
+        }
+        Update: {
+          atividade?: string | null
+          cnpj?: string | null
+          criado_em?: string
+          data_saida?: string | null
+          id?: string
+          nome?: string
+          observacao?: string | null
+          participacao?: number
+          razao_social?: string | null
+          regime?: string
+          usuario_id?: string
+        }
+        Relationships: []
       }
       formas_pagamento: {
         Row: {

@@ -7,7 +7,7 @@ import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { alternarAtiva } from "../../acoes";
 import { ExcluirConta, FormConta } from "../../form-conta";
-import { instituicoesDoUsuario } from "../../instituicoes";
+import { empresasDoUsuario, instituicoesDoUsuario } from "../../instituicoes";
 
 export const metadata: Metadata = { title: "Editar conta · Sobra Vida", robots: { index: false } };
 
@@ -17,7 +17,7 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: conta } = await supabase
     .from("contas_financeiras")
-    .select("id, instituicao, codigo_banco, agencia, numero_conta, nome, tipo, saldo_inicial, data_saldo_inicial, ativa, proposito, meta, fora_do_saldo, exclusiva_investimento")
+    .select("id, instituicao, codigo_banco, agencia, numero_conta, nome, tipo, saldo_inicial, data_saldo_inicial, ativa, proposito, meta, fora_do_saldo, exclusiva_investimento, empresa_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -25,7 +25,7 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
   if (!conta) notFound();
 
   const alternar = alternarAtiva.bind(null, conta.id, !conta.ativa);
-  const instituicoes = await instituicoesDoUsuario();
+  const [instituicoes, empresas] = await Promise.all([instituicoesDoUsuario(), empresasDoUsuario()]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -37,7 +37,9 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
       <FormConta
         hoje={hojeEmSaoPaulo()}
         instituicoes={instituicoes}
+        empresas={empresas}
         inicial={{
+          empresa_id: conta.empresa_id,
           id: conta.id,
           instituicao: conta.instituicao,
           codigo_banco: conta.codigo_banco,

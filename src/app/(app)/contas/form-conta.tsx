@@ -25,6 +25,8 @@ export type DadosConta = {
   fora_do_saldo?: boolean;
   /** Conta criada pelo cadastro de renda fixa (já fica fora do saldo). */
   exclusiva_investimento?: boolean;
+  /** Minhas empresas (R24): a conta é desta empresa. */
+  empresa_id?: string | null;
 };
 
 const TIPOS = [
@@ -40,6 +42,7 @@ export function FormConta({
   instituicoes = [],
   volta,
   voltaDados,
+  empresas = [],
 }: {
   inicial: DadosConta;
   hoje: string;
@@ -48,6 +51,8 @@ export function FormConta({
   volta?: "boas-vindas" | "investimentos" | "renda-fixa";
   /** Com volta "investimentos": o que já foi digitado no ativo (tipo, código, nome, id). */
   voltaDados?: string;
+  /** Empresas da pessoa (R24): aparece o campo "De quem é a conta". */
+  empresas?: { id: string; nome: string }[];
 }) {
   const [estado, acao, salvando] = useActionState(salvarConta, {} as EstadoConta);
   const editando = Boolean(inicial.id);
@@ -242,6 +247,32 @@ export function FormConta({
             </span>
           </label>
         ))}
+      {volta !== "renda-fixa" && !inicial.exclusiva_investimento && empresas.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="empresa_id" className="flex items-center gap-2 text-sm font-semibold">
+            De quem é a conta
+            <Ajuda titulo="De quem é a conta">
+              Conta de uma das suas empresas: o dinheiro dela é da empresa e fica fora do seu saldo de hoje e do seu
+              patrimônio pessoal (no patrimônio entra a sua parte na empresa). Os lançamentos continuam normais.
+            </Ajuda>
+          </label>
+          <input type="hidden" name="tem_empresa" value="sim" />
+          {!editando && inicial.empresa_id && <input type="hidden" name="volta_empresa" value="sim" />}
+          <select
+            id="empresa_id"
+            name="empresa_id"
+            defaultValue={inicial.empresa_id ?? ""}
+            className="min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <option value="">Minha (pessoa física)</option>
+            {empresas.map((e) => (
+              <option key={e.id} value={e.id}>
+                Da empresa {e.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
         <Botao type="submit" disabled={salvando}>

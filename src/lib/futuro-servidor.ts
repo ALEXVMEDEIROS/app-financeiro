@@ -28,7 +28,7 @@ export async function carregarDadosDoFuturo(supabase: Cliente, hoje: string, com
   const [patrimonioR, saldosR, contasR, ...resultados] = await Promise.all([
     supabase.rpc("patrimonio_mensal", { p_meses: 1, p_hoje: hoje }),
     supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: hoje }),
-    supabase.from("contas_financeiras").select("id, exclusiva_investimento, fora_do_saldo"),
+    supabase.from("contas_financeiras").select("id, exclusiva_investimento, fora_do_saldo, empresa_id"),
     ...anos.map((ano) => supabase.rpc("resultado_mensal", { p_ano: ano, p_visao: "caixa" })),
   ]);
 
@@ -42,7 +42,7 @@ export async function carregarDadosDoFuturo(supabase: Cliente, hoje: string, com
   const soma = (f: (c: { tipo: string; conta_id: string }) => boolean) =>
     Math.round(
       (saldosR.data ?? [])
-        .filter((c) => c.ativa && !marcas.get(c.conta_id)?.exclusiva_investimento && f(c))
+        .filter((c) => c.ativa && !marcas.get(c.conta_id)?.exclusiva_investimento && !marcas.get(c.conta_id)?.empresa_id && f(c))
         .reduce((s, c) => s + Math.round(Number(c.saldo_atual) * 100), 0),
     ) / 100;
   const contasInvestimento = soma((c) => c.tipo === "corretora");

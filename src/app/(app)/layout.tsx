@@ -57,8 +57,9 @@ export default function LayoutAreaLogada({ children }: { children: React.ReactNo
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-4">
-            <Link href="/painel" className="font-display text-lg font-extrabold tracking-tight">
-              <Marca />
+            {/* No computador o menu (com Empresas, R24) precisa do espaço: fica só o símbolo, com o nome para leitores de tela. */}
+            <Link href="/painel" aria-label="Sobra Vida, ir para o painel" className="font-display text-lg font-extrabold tracking-tight">
+              <Marca nomeClassName="lg:hidden" />
             </Link>
             <MenuPrincipal />
           </div>

@@ -28,6 +28,7 @@ const ORDEM = [
   "categorias",
   "centros_custo",
   "formas_pagamento",
+  "empresas", // antes das contas e dos bens, que apontam para a empresa (R24)
   "contas_financeiras",
   "pessoas",
   "bens",

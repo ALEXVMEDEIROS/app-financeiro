@@ -300,11 +300,11 @@ async function Painel() {
       : Promise.resolve({ data: [], error: null }),
     supabase.from("contas_financeiras").select("id, nome, proposito, meta").eq("ativa", true).not("meta", "is", null),
   ]);
-  // Conta exclusiva de um investimento ou marcada como reserva: fora do saldo do dia a dia.
+  // Conta exclusiva de um investimento, reserva ou da empresa (R24): fora do saldo do dia a dia.
   const { data: exclusivas } = await supabase
     .from("contas_financeiras")
     .select("id")
-    .or("exclusiva_investimento.eq.true,fora_do_saldo.eq.true");
+    .or("exclusiva_investimento.eq.true,fora_do_saldo.eq.true,empresa_id.not.is.null");
   const deInvestimento = new Set((exclusivas ?? []).map((c) => c.id));
   const serie = serieDeMeses(meses6, {
     [ano]: caixa.data ?? [],

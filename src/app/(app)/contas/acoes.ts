@@ -70,7 +70,11 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   const marcas: { exclusiva_investimento?: boolean; fora_do_saldo?: boolean } = paraRendaFixa
     ? { exclusiva_investimento: true }
     : { fora_do_saldo: formData.get("fora_do_saldo") === "sim" };
+  // Minhas empresas (R24): só muda quando o campo aparece na tela.
+  const empresa: { empresa_id?: string | null } =
+    formData.get("tem_empresa") === "sim" ? { empresa_id: String(formData.get("empresa_id") ?? "") || null } : {};
   const dados = {
+    ...empresa,
     instituicao: instituicao || null,
     codigo_banco: codigoBanco || null,
     agencia: agencia || null,
@@ -102,6 +106,8 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
   // Editando: volta ao extrato da conta; criando: vai para a lista (ou ao roteiro
   // de primeiros passos, se veio de lá).
   if (!id && formData.get("volta") === "boas-vindas") redirect("/boas-vindas");
+  // Conta nova da empresa (R24): volta para a tela da empresa.
+  if (!id && empresa.empresa_id && formData.get("volta_empresa") === "sim") redirect(`/empresas/${empresa.empresa_id}`);
   // Vindo do cadastro de um ativo (R14): volta para ele com a conta nova escolhida.
   if (!id && formData.get("volta") === "investimentos" && salva) {
     const de = new URLSearchParams(String(formData.get("volta_dados") ?? ""));

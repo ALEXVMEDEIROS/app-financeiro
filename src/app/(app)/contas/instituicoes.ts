@@ -11,3 +11,10 @@ export async function instituicoesDoUsuario(): Promise<string[]> {
   }
   return [...nomes.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
+
+/** Empresas da pessoa ainda ativas (R24), para o campo "De quem é a conta". */
+export async function empresasDoUsuario(): Promise<{ id: string; nome: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("empresas").select("id, nome").is("data_saida", null).order("nome");
+  return data ?? [];
+}

@@ -8,13 +8,14 @@ import type { ArquivoZip } from "./zip";
 /** Tabelas exportadas, com as colunas (sem usuario_id, que é sempre a própria pessoa). */
 export const TABELAS = {
   perfil: ["id", "nome", "plano", "criado_em", "boas_vindas_em"],
-  contas: ["id", "nome", "instituicao", "tipo", "codigo_banco", "agencia", "numero_conta", "saldo_inicial", "data_saldo_inicial", "ativa", "proposito", "meta", "criado_em"],
+  contas: ["id", "nome", "instituicao", "tipo", "codigo_banco", "agencia", "numero_conta", "saldo_inicial", "data_saldo_inicial", "ativa", "proposito", "meta", "empresa_id", "criado_em"],
   grupos: ["id", "nome", "natureza", "ordem", "ativo", "criado_em"],
   categorias: ["id", "nome", "grupo_id", "ativa", "criado_em"],
   centros_de_custo: ["id", "nome", "ativo", "criado_em"],
   formas_de_pagamento: ["id", "nome", "parcelas_max", "dias_recebimento", "ativa", "criado_em"],
   pessoas: ["id", "nome", "tipo", "documento", "contato", "logradouro", "numero", "complemento", "bairro", "cep", "cidade", "uf", "descricao", "ativa", "criado_em"],
-  bens: ["id", "nome", "tipo", "data_saida", "observacao", "ativo", "criado_em"],
+  empresas: ["id", "nome", "razao_social", "cnpj", "regime", "participacao", "atividade", "observacao", "data_saida", "criado_em"],
+  bens: ["id", "nome", "tipo", "data_saida", "observacao", "ativo", "empresa_id", "criado_em"],
   avaliacoes_de_bens: ["id", "bem_id", "data", "valor", "criado_em"],
   dividas: ["id", "nome", "tipo", "bem_id", "data_quitacao", "observacao", "ativo", "valor_divida", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id", "tipo_credito", "data_contrato", "taxa_contrato", "taxa_contrato_periodo", "criado_em"],
   saldos_de_dividas: ["id", "divida_id", "data", "saldo", "criado_em"],

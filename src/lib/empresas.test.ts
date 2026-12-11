@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { cnpjValido, formatarCnpj, nomeDoRegime, validarEmpresa } from "./empresas";
+
+// CNPJs fictícios gerados só para teste (dígitos verificadores corretos).
+const valido = "11.222.333/0001-81";
+
+describe("CNPJ", () => {
+  it("confere os dígitos verificadores", () => {
+    expect(cnpjValido(valido)).toBe(true);
+    expect(cnpjValido("11222333000181")).toBe(true);
+    expect(cnpjValido("11.222.333/0001-82")).toBe(false);
+    expect(cnpjValido("11111111111111")).toBe(false);
+    expect(cnpjValido("123")).toBe(false);
+  });
+  it("formata", () => {
+    expect(formatarCnpj("11222333000181")).toBe(valido);
+    expect(formatarCnpj(null)).toBe("");
+  });
+});
+
+describe("validarEmpresa", () => {
+  const base = { nome: " Clínica  Teste ", razaoSocial: "", cnpj: "", regime: "simples", participacao: "100", atividade: "", observacao: "", dataSaida: "" };
+  it("aceita só com nome, regime e participação", () => {
+    expect(validarEmpresa(base, "2026-12-11").empresa).toEqual({
+      nome: "Clínica Teste", razao_social: null, cnpj: null, regime: "simples", participacao: 100, atividade: null, observacao: null, data_saida: null,
+    });
+    expect(nomeDoRegime("presumido")).toBe("Lucro Presumido");
+  });
+  it("guarda o CNPJ só com os números", () => {
+    expect(validarEmpresa({ ...base, cnpj: valido }, "2026-12-11").empresa?.cnpj).toBe("11222333000181");
+  });
+  it("recusa o que está errado", () => {
+    const e = validarEmpresa({ ...base, nome: "", cnpj: "11.222.333/0001-00", regime: "x", participacao: "150", dataSaida: "2027-01-01" }, "2026-12-11").erros;
+    expect(Object.keys(e).sort()).toEqual(["cnpj", "data_saida", "nome", "participacao", "regime"]);
+    expect(validarEmpresa({ ...base, participacao: "0" }, "2026-12-11").erros.participacao).toBeTruthy();
+    expect(validarEmpresa({ ...base, participacao: "33,33%" }, "2026-12-11").empresa?.participacao).toBe(33.33);
+  });
+});

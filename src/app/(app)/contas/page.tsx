@@ -33,6 +33,8 @@ type LinhaSaldo = {
   meta?: number | null;
   exclusiva?: boolean;
   reserva?: boolean;
+  /** Nome da empresa dona da conta (R24): fora dos totais pessoais. */
+  empresa?: string | null;
 };
 
 const SEM_INSTITUICAO = "Outras contas";
@@ -52,7 +54,7 @@ function agruparPorInstituicao(contas: LinhaSaldo[]) {
 // A conta exclusiva de um investimento fica fora dos totais: o dinheiro está aplicado
 // e já entra no patrimônio pelo investimento.
 const soma = (contas: LinhaSaldo[], campo: "saldo_atual" | "saldo_previsto") =>
-  contas.filter((c) => !c.exclusiva && !c.reserva).reduce((s, c) => s + Number(c[campo]), 0);
+  contas.filter((c) => !c.exclusiva && !c.reserva && !c.empresa).reduce((s, c) => s + Number(c[campo]), 0);
 
 function CartaoConta({
   conta,
@@ -77,6 +79,7 @@ function CartaoConta({
           {conta.dados && <p className="truncate text-xs text-muted tabular-nums">{conta.dados}</p>}
           {conta.exclusiva && <p className="text-xs font-semibold text-accent">Conta do investimento · fora do total</p>}
           {conta.reserva && <p className="text-xs font-semibold text-accent">Reserva · fora do saldo do dia a dia</p>}
+          {conta.empresa && <p className="truncate text-xs font-semibold text-accent">Da empresa {conta.empresa} · fora do seu saldo</p>}
         </div>
         <Valor valor={Number(conta.saldo_atual)} className="text-lg" />
       </div>
@@ -133,10 +136,10 @@ async function ListaDeContas() {
   // Dados bancários (código, agência, conta) vêm da própria tabela de contas.
   const { data: detalhes } = await supabase
     .from("contas_financeiras")
-    .select("id, codigo_banco, agencia, numero_conta, proposito, meta, exclusiva_investimento, fora_do_saldo");
+    .select("id, codigo_banco, agencia, numero_conta, proposito, meta, exclusiva_investimento, fora_do_saldo, empresas(nome)");
   const resumoPorConta = new Map((detalhes ?? []).map((d) => [d.id, resumoDadosBancarios(d)]));
   const metaPorConta = new Map(
-    (detalhes ?? []).map((d) => [d.id, { proposito: d.proposito, meta: d.meta, exclusiva: d.exclusiva_investimento, reserva: d.fora_do_saldo }]),
+    (detalhes ?? []).map((d) => [d.id, { proposito: d.proposito, meta: d.meta, exclusiva: d.exclusiva_investimento, reserva: d.fora_do_saldo, empresa: d.empresas?.nome ?? null }]),
   );
   const contas = ((data ?? []) as LinhaSaldo[]).map((c) => ({
     ...c,
@@ -160,8 +163,8 @@ async function ListaDeContas() {
             Saldo de hoje
             <Ajuda titulo="Saldo de hoje">
               Soma das contas ativas considerando só o que já foi pago ou recebido até hoje. Não entram a conta
-              exclusiva de um investimento nem as contas marcadas como reserva (&ldquo;Não somar no saldo do dia a dia&rdquo;): esse
-              dinheiro aparece no patrimônio.
+              exclusiva de um investimento, as contas marcadas como reserva (&ldquo;Não somar no saldo do dia a dia&rdquo;) nem as
+              contas das suas empresas. O dinheiro das reservas aparece no patrimônio; o das empresas entra pela sua parte nelas.
             </Ajuda>
           </p>
           <Valor valor={totalHoje} className="font-display text-2xl" />
@@ -181,7 +184,7 @@ async function ListaDeContas() {
         <section key={instituicao} className="flex flex-col gap-3" aria-label={instituicao}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-2">
             <h2 className="font-display text-lg font-bold">{instituicao}</h2>
-            {contasDoGrupo.filter((c) => !c.exclusiva && !c.reserva).length > 1 && (
+            {contasDoGrupo.filter((c) => !c.exclusiva && !c.reserva && !c.empresa).length > 1 && (
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted">
                 <span>
                   Hoje <Valor valor={soma(contasDoGrupo, "saldo_atual")} className="text-sm" />

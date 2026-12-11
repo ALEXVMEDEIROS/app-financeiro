@@ -33,6 +33,12 @@ const ITENS: Item[] = [
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M3 20h18M5 20V10M19 20V10M9.5 20v-6h5v6M2.5 10 12 4l9.5 6" /></svg>,
   },
   {
+    // Minhas empresas (R24): separar o pessoal do que é da empresa.
+    href: "/empresas",
+    rotulo: "Empresas",
+    icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path {...traco} d="M4 20V6.5L11 4v16M11 9h9v11M2 20h20M7 9h1M7 13h1M7 17h1M14.5 13h2M14.5 17h2" /></svg>,
+  },
+  {
     // Crédito consciente: "Meus juros estão justos?" (R23) e "Cabe no meu bolso?" (R15).
     href: "/credito-consciente",
     rotulo: "Crédito",
@@ -106,7 +112,7 @@ function MenuVisual({ caminho }: { caminho: string }) {
 
 /**
  * Menu do celular: um botão "Menu" no cabeçalho abre a lista do que não cabe na barra
- * de baixo (Patrimônio, Investimentos, Crédito, Futuro, Configurações). Fecha ao
+ * de baixo (Patrimônio, Investimentos, Empresas, Crédito, Futuro, Configurações). Fecha ao
  * escolher um item, ao tocar fora ou com Esc.
  */
 export function MenuCelular() {
@@ -127,6 +133,7 @@ const MOEDAS = <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><
 const DO_MENU_CELULAR: { href: string; rotulo: string; descricao: string; icone: string }[] = [
   { href: "/patrimonio", rotulo: "Patrimônio", descricao: "Bens, contas, investimentos e dívidas", icone: "/patrimonio" },
   { href: "/patrimonio/investimentos", rotulo: "Investimentos", descricao: "Ações, FII, ETF e renda fixa", icone: "" },
+  { href: "/empresas", rotulo: "Minhas empresas", descricao: "Separar o que é seu do que é da empresa", icone: "/empresas" },
   { href: "/credito-consciente", rotulo: "Crédito consciente", descricao: "Meus juros estão justos? Cabe no meu bolso?", icone: "/credito-consciente" },
   { href: "/futuro", rotulo: "Pensando no futuro", descricao: "Quanto preciso para viver de renda", icone: "/futuro" },
   { href: "/relatorios", rotulo: "Relatórios", descricao: "Resultado do mês e do ano", icone: "/relatorios" },

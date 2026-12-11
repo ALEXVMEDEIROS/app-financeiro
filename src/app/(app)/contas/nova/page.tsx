@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { dataValida, hojeEmSaoPaulo } from "@/lib/datas";
 import { lerValor } from "@/lib/dinheiro";
 import { FormConta } from "../form-conta";
-import { instituicoesDoUsuario } from "../instituicoes";
+import { empresasDoUsuario, instituicoesDoUsuario } from "../instituicoes";
 
 export const metadata: Metadata = { title: "Nova conta · Sobra Vida", robots: { index: false } };
 
@@ -23,12 +23,15 @@ type Parametros = Promise<{
   investido?: string;
   plano?: string;
   tabela_ir?: string;
+  /** Conta nova de uma empresa (R24). */
+  empresa?: string;
 }>;
 
 async function Formulario({ searchParams }: { searchParams: Parametros }) {
   await connection();
   const busca = await searchParams;
   const instituicoes = await instituicoesDoUsuario();
+  const empresas = await empresasDoUsuario();
   if (busca.de === "investimentos") {
     // Vindo do cadastro de um ativo (R14): conta de investimentos e, depois, volta ao ativo.
     const dados = new URLSearchParams();
@@ -80,7 +83,13 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
   }
   // Vindo das boas-vindas, volta para lá depois de salvar (próximo passo).
   return (
-    <FormConta inicial={{}} hoje={hojeEmSaoPaulo()} instituicoes={instituicoes} volta={busca.de === "boas-vindas" ? "boas-vindas" : undefined} />
+    <FormConta
+      inicial={{ empresa_id: empresas.some((e) => e.id === busca.empresa) ? busca.empresa : null }}
+      hoje={hojeEmSaoPaulo()}
+      instituicoes={instituicoes}
+      empresas={empresas}
+      volta={busca.de === "boas-vindas" ? "boas-vindas" : undefined}
+    />
   );
 }
 

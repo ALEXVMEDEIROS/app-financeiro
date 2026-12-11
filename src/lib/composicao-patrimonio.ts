@@ -30,7 +30,7 @@ export async function carregarComposicao(
       supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
       supabase.from("dividas").select("id, nome, data_quitacao"),
       supabase.rpc("saldos_das_dividas", { p_hoje: hoje }),
-      supabase.from("contas_financeiras").select("id, exclusiva_investimento, fora_do_saldo, data_saldo_inicial"),
+      supabase.from("contas_financeiras").select("id, exclusiva_investimento, fora_do_saldo, data_saldo_inicial, empresa_id"),
       supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: hoje }),
       supabase.from("ativos").select("id, codigo, nome"),
       supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
@@ -58,7 +58,8 @@ export async function carregarComposicao(
   const contas = (saldosContasR.data ?? [])
     .filter((c) => {
       const m = marcas.get(c.conta_id);
-      return m && !m.exclusiva_investimento && m.data_saldo_inicial <= hoje;
+      // Conta da empresa (R24): o valor entra no patrimônio pela participação.
+      return m && !m.exclusiva_investimento && !m.empresa_id && m.data_saldo_inicial <= hoje;
     })
     .map((c) => ({
       nome: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome,

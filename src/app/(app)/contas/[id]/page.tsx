@@ -38,7 +38,7 @@ async function Extrato({ params, searchParams }: Props) {
   const supabase = await createClient();
   const { data: conta } = await supabase
     .from("contas_financeiras")
-    .select("id, instituicao, nome, tipo, ativa, codigo_banco, agencia, numero_conta, data_saldo_inicial, proposito, meta, exclusiva_investimento, fora_do_saldo")
+    .select("id, instituicao, nome, tipo, ativa, codigo_banco, agencia, numero_conta, data_saldo_inicial, proposito, meta, exclusiva_investimento, fora_do_saldo, empresa_id, empresas(nome)")
     .eq("id", id)
     .maybeSingle();
   // A proteção por usuário faz a conta de outra pessoa simplesmente não aparecer.
@@ -76,6 +76,15 @@ async function Extrato({ params, searchParams }: Props) {
             <p className="text-sm text-muted">
               <span className="font-semibold text-accent">Reserva.</span> Fica fora do saldo do dia a dia (saldo de hoje,
               previsto e fluxo de todas as contas) e continua no patrimônio.
+            </p>
+          )}
+          {conta.empresa_id && (
+            <p className="text-sm text-muted">
+              <span className="font-semibold text-accent">Conta da empresa </span>
+              <Link href={`/empresas/${conta.empresa_id}`} className="font-semibold text-accent underline-offset-4 hover:underline">
+                {conta.empresas?.nome ?? ""}
+              </Link>
+              . Fica fora do seu saldo de hoje e do seu patrimônio pessoal; no patrimônio entra a sua parte na empresa.
             </p>
           )}
           {conta.exclusiva_investimento && (

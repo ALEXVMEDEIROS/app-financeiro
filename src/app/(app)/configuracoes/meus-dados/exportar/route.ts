@@ -14,6 +14,7 @@ const ORIGEM: Record<NomeTabela, string> = {
   centros_de_custo: "centros_custo",
   formas_de_pagamento: "formas_pagamento",
   pessoas: "pessoas",
+  empresas: "empresas",
   bens: "bens",
   avaliacoes_de_bens: "avaliacoes_bens",
   dividas: "dividas",

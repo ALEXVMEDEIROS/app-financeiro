@@ -20,11 +20,11 @@ export function Simbolo({ className = "size-7" }: { className?: string }) {
 }
 
 /** Símbolo + nome. Vai dentro do link ou do texto que já tinha "Sobra Vida". */
-export function Marca({ tamanho = "size-10 sm:size-12" }: { tamanho?: string }) {
+export function Marca({ tamanho = "size-10 sm:size-12", nomeClassName = "" }: { tamanho?: string; /** Ex.: esconder o nome no cabeçalho do computador, onde o menu precisa do espaço. */ nomeClassName?: string }) {
   return (
     <span className="inline-flex items-center gap-3">
       <Simbolo className={tamanho} />
-      <span className="whitespace-nowrap text-2xl sm:text-[1.75rem]">
+      <span className={`whitespace-nowrap text-2xl sm:text-[1.75rem] ${nomeClassName}`}>
         Sobra <span className="text-dourado-texto">Vida</span>
       </span>
     </span>
