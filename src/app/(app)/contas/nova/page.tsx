@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { dataValida, hojeEmSaoPaulo } from "@/lib/datas";
 import { lerValor } from "@/lib/dinheiro";
 import { FormConta } from "../form-conta";
-import { empresasDoUsuario, instituicoesDoUsuario } from "../instituicoes";
+import { empresasDoUsuario, instituicoesDoUsuario, nomeDaPessoa } from "../instituicoes";
 
 export const metadata: Metadata = { title: "Nova conta · Sobra Vida", robots: { index: false } };
 
@@ -31,7 +31,7 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
   await connection();
   const busca = await searchParams;
   const instituicoes = await instituicoesDoUsuario();
-  const empresas = await empresasDoUsuario();
+  const [empresas, nomePessoal] = await Promise.all([empresasDoUsuario(), nomeDaPessoa()]);
   if (busca.de === "investimentos") {
     // Vindo do cadastro de um ativo (R14): conta de investimentos e, depois, volta ao ativo.
     const dados = new URLSearchParams();
@@ -88,6 +88,7 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
       hoje={hojeEmSaoPaulo()}
       instituicoes={instituicoes}
       empresas={empresas}
+      nomePessoal={nomePessoal}
       volta={busca.de === "boas-vindas" ? "boas-vindas" : undefined}
     />
   );

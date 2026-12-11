@@ -43,6 +43,7 @@ export function FormConta({
   volta,
   voltaDados,
   empresas = [],
+  nomePessoal,
 }: {
   inicial: DadosConta;
   hoje: string;
@@ -53,6 +54,8 @@ export function FormConta({
   voltaDados?: string;
   /** Empresas da pessoa (R24): aparece o campo "De quem é a conta". */
   empresas?: { id: string; nome: string }[];
+  /** Nome da pessoa no perfil: a opção pessoal mostra "Nome (pessoa física)". */
+  nomePessoal?: string;
 }) {
   const [estado, acao, salvando] = useActionState(salvarConta, {} as EstadoConta);
   const editando = Boolean(inicial.id);
@@ -264,7 +267,7 @@ export function FormConta({
             defaultValue={inicial.empresa_id ?? ""}
             className="min-h-11 rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <option value="">Minha (pessoa física)</option>
+            <option value="">{nomePessoal ? `${nomePessoal} (pessoa física)` : "Minha (pessoa física)"}</option>
             {empresas.map((e) => (
               <option key={e.id} value={e.id}>
                 Da empresa {e.nome}

@@ -7,7 +7,7 @@ import { hojeEmSaoPaulo } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { alternarAtiva } from "../../acoes";
 import { ExcluirConta, FormConta } from "../../form-conta";
-import { empresasDoUsuario, instituicoesDoUsuario } from "../../instituicoes";
+import { empresasDoUsuario, instituicoesDoUsuario, nomeDaPessoa } from "../../instituicoes";
 
 export const metadata: Metadata = { title: "Editar conta · Sobra Vida", robots: { index: false } };
 
@@ -25,7 +25,7 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
   if (!conta) notFound();
 
   const alternar = alternarAtiva.bind(null, conta.id, !conta.ativa);
-  const [instituicoes, empresas] = await Promise.all([instituicoesDoUsuario(), empresasDoUsuario()]);
+  const [instituicoes, empresas, nomePessoal] = await Promise.all([instituicoesDoUsuario(), empresasDoUsuario(), nomeDaPessoa()]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,6 +38,7 @@ async function Edicao({ params }: { params: Promise<{ id: string }> }) {
         hoje={hojeEmSaoPaulo()}
         instituicoes={instituicoes}
         empresas={empresas}
+        nomePessoal={nomePessoal}
         inicial={{
           empresa_id: conta.empresa_id,
           id: conta.id,

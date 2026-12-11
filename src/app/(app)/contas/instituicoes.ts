@@ -18,3 +18,13 @@ export async function empresasDoUsuario(): Promise<{ id: string; nome: string }[
   const { data } = await supabase.from("empresas").select("id, nome").is("data_saida", null).order("nome");
   return data ?? [];
 }
+
+/** Nome da pessoa no perfil, para a opção pessoal do campo "De quem é a conta" (vazio se não tiver). */
+export async function nomeDaPessoa(): Promise<string> {
+  const supabase = await createClient();
+  const { data: login } = await supabase.auth.getClaims();
+  const id = login?.claims?.sub;
+  if (!id) return "";
+  const { data } = await supabase.from("perfis").select("nome").eq("id", id).maybeSingle();
+  return data?.nome?.trim() ?? "";
+}
