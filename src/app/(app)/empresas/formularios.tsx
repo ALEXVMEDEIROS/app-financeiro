@@ -289,7 +289,7 @@ export function AcertarMistura({
         id={`acerto-${id}`}
         name="acerto"
         defaultValue={acerto ?? ""}
-        className="min-h-10 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="min-h-10 w-full min-w-0 max-w-full rounded-lg border border-line bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-auto"
       >
         <option value="">Decidir depois</option>
         {acertos.map((a) => (
