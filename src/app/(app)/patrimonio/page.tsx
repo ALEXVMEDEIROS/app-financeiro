@@ -14,6 +14,7 @@ import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
 import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 import { GraficoPatrimonio } from "./grafico-patrimonio";
+import { RolarParaSecao } from "./rolar-para-secao";
 
 export const metadata: Metadata = { title: "Patrimônio · Sobra Vida", robots: { index: false } };
 
@@ -57,6 +58,7 @@ function CartaoItem({ item, href, negativo = false }: { item: Linha; href: strin
 }
 
 function Secao({
+  id,
   titulo,
   ajuda,
   novo,
@@ -69,6 +71,7 @@ function Secao({
   base,
   vazio,
 }: {
+  id?: string;
   titulo: string;
   ajuda: React.ReactNode;
   novo: string;
@@ -82,7 +85,7 @@ function Secao({
   vazio: string;
 }) {
   return (
-    <section className="flex flex-col gap-3" aria-label={titulo}>
+    <section id={id} className="flex scroll-mt-20 flex-col gap-3" aria-label={titulo}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold">
           {titulo} {ajuda}
@@ -194,6 +197,7 @@ async function Conteudo() {
 
   return (
     <div className="flex flex-col gap-6">
+      <RolarParaSecao />
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Patrimônio líquido">
         <p className="flex items-center gap-2 text-sm font-semibold text-muted">
           Patrimônio líquido hoje
@@ -253,6 +257,7 @@ async function Conteudo() {
       </section>
 
       <Secao
+        id="bens-materiais"
         titulo="Bens materiais"
         ajuda={
           <Ajuda titulo="Bens materiais">

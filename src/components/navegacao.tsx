@@ -81,14 +81,24 @@ export const CHAVE_MENU = "sobravida-menu";
  */
 export const SCRIPT_MENU = `try{var m=localStorage.getItem("${CHAVE_MENU}");if(m==="aberto"||m==="fechado")document.documentElement.dataset.menu=m}catch(e){}`;
 
-type GrupoLateral = { titulo: string; itens: { href: string; rotulo: string; icone: React.ReactNode }[] };
+// marca: endereço que acende o item, quando é diferente do link (Bens materiais leva a uma
+// seção de /patrimonio, mas acende nas telas de cada bem, /patrimonio/bens/...).
+type ItemLateral = { href: string; rotulo: string; icone: React.ReactNode; marca?: string };
+// href: o título do grupo também é um link (Patrimônio leva ao painel do patrimônio).
+type GrupoLateral = { titulo: string; href?: string; icone?: React.ReactNode; itens: ItemLateral[] };
+const marcaDe = (i: ItemLateral) => i.marca ?? i.href;
+
+// Gráfico de pizza: o patrimônio inteiro (título do grupo e menu do celular).
+const PIZZA = <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle {...traco} cx="12" cy="12" r="8.5" /><path {...traco} d="M12 3.5V12h8.5" /></svg>;
 
 const GRUPOS_LATERAL = (): GrupoLateral[] => [
   { titulo: "Dia a dia", itens: ["/painel", "/lancamentos", "/contas", "/relatorios"].map((h) => item(h)) },
   {
     titulo: "Patrimônio",
+    href: "/patrimonio",
+    icone: PIZZA,
     itens: [
-      item("/patrimonio"),
+      { ...item("/patrimonio"), href: "/patrimonio#bens-materiais", rotulo: "Bens materiais", marca: "/patrimonio/bens" },
       { href: "/patrimonio/investimentos", rotulo: "Investimentos", icone: MOEDAS },
       { ...item("/empresas"), rotulo: "Minhas empresas" },
     ],
@@ -125,16 +135,16 @@ function MenuLateralVisual({ caminho }: { caminho: string }) {
   const config = item("/configuracoes");
   const todos = [...grupos.flatMap((g) => g.itens), config];
   // O mais específico fica destacado (Investimentos, e não Patrimônio, em /patrimonio/investimentos).
-  const atual = todos.filter((i) => ativo(caminho, i.href)).sort((x, y) => y.href.length - x.href.length)[0]?.href;
-  const link = (i: GrupoLateral["itens"][number]) => (
+  const atual = todos.map(marcaDe).filter((m) => ativo(caminho, m)).sort((x, y) => y.length - x.length)[0];
+  const link = (i: ItemLateral) => (
     <Link
       key={i.href}
       href={i.href}
-      aria-current={atual === i.href ? "page" : undefined}
+      aria-current={atual === marcaDe(i) ? "page" : undefined}
       aria-label={i.rotulo}
       title={i.rotulo}
       className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold ${
-        atual === i.href ? "bg-accent/10 text-accent" : "text-muted hover:bg-bg hover:text-fg"
+        atual === marcaDe(i) ? "bg-accent/10 text-accent" : "text-muted hover:bg-bg hover:text-fg"
       }`}
     >
       <span className="shrink-0 [&>svg]:h-5 [&>svg]:w-5">{i.icone}</span>
@@ -148,8 +158,30 @@ function MenuLateralVisual({ caminho }: { caminho: string }) {
       <nav aria-label="Principal" className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden p-3">
         {grupos.map((g) => (
           <div key={g.titulo} className="flex flex-col gap-1">
-            <p className={`px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted ${SO_ABERTO}`}>{g.titulo}</p>
-            <hr className="mx-2 mb-1 border-line [html[data-menu=aberto]_&]:hidden xl:hidden [html[data-menu=fechado]_&]:block" />
+            {g.href ? (
+              <>
+                {/* Título que é link (Patrimônio): aberto, o nome do grupo; recolhido, um ícone. */}
+                <Link
+                  href={g.href}
+                  aria-current={caminho === g.href ? "page" : undefined}
+                  title={`${g.titulo}: visão geral`}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold uppercase tracking-wider underline-offset-4 hover:underline ${SO_ABERTO} ${
+                    caminho === g.href ? "text-accent" : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {g.titulo}
+                </Link>
+                <hr className="mx-2 mb-1 border-line [html[data-menu=aberto]_&]:hidden xl:hidden [html[data-menu=fechado]_&]:block" />
+                <span className="xl:hidden [html[data-menu=aberto]_&]:hidden [html[data-menu=fechado]_&]:block">
+                  {link({ href: g.href, rotulo: g.titulo, icone: g.icone })}
+                </span>
+              </>
+            ) : (
+              <>
+                <p className={`px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted ${SO_ABERTO}`}>{g.titulo}</p>
+                <hr className="mx-2 mb-1 border-line [html[data-menu=aberto]_&]:hidden xl:hidden [html[data-menu=fechado]_&]:block" />
+              </>
+            )}
             {g.itens.map(link)}
           </div>
         ))}
@@ -222,8 +254,9 @@ function MenuCelularComEndereco() {
 // Moedas empilhadas: só o item Investimentos usa (o Futuro tem a seta para cima).
 const MOEDAS = <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><ellipse {...traco} cx="12" cy="6.5" rx="7" ry="2.5" /><path {...traco} d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5M5 11.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5" /></svg>;
 
-const DO_MENU_CELULAR: { href: string; rotulo: string; descricao: string; icone: string }[] = [
-  { href: "/patrimonio", rotulo: "Patrimônio", descricao: "Bens materiais, contas, investimentos, empresas e dívidas", icone: "/patrimonio" },
+const DO_MENU_CELULAR: { href: string; rotulo: string; descricao: string; icone: string; marca?: string }[] = [
+  { href: "/patrimonio", rotulo: "Patrimônio", descricao: "Visão geral: o total e a evolução", icone: "pizza" },
+  { href: "/patrimonio#bens-materiais", rotulo: "Bens materiais", descricao: "Imóveis, veículos, joias e outros bens", icone: "/patrimonio", marca: "/patrimonio/bens" },
   { href: "/patrimonio/investimentos", rotulo: "Investimentos", descricao: "Ações, FII, ETF e renda fixa", icone: "" },
   { href: "/empresas", rotulo: "Minhas empresas", descricao: "Separar o que é seu do que é da empresa", icone: "/empresas" },
   { href: "/credito-consciente", rotulo: "Crédito consciente", descricao: "Meus juros estão justos? Cabe no meu bolso?", icone: "/credito-consciente" },
@@ -249,7 +282,8 @@ function MenuCelularVisual({ caminho }: { caminho: string }) {
     };
   }, [aberto]);
   // O item mais específico fica destacado (Investimentos, e não Patrimônio, em /patrimonio/investimentos).
-  const atual = DO_MENU_CELULAR.filter((i) => ativo(caminho, i.href)).sort((x, y) => y.href.length - x.href.length)[0]?.href;
+  const marca = (i: (typeof DO_MENU_CELULAR)[number]) => i.marca ?? i.href;
+  const atual = DO_MENU_CELULAR.map(marca).filter((m) => ativo(caminho, m)).sort((x, y) => y.length - x.length)[0];
   return (
     <div ref={caixa} className="lg:hidden">
       <button
@@ -274,10 +308,10 @@ function MenuCelularVisual({ caminho }: { caminho: string }) {
                 <Link
                   href={i.href}
                   onClick={() => setAberto(false)}
-                  aria-current={atual === i.href ? "page" : undefined}
-                  className={`flex min-h-14 items-center gap-3 rounded-lg px-3 ${atual === i.href ? "bg-accent/10 text-accent" : "text-fg"}`}
+                  aria-current={atual === marca(i) ? "page" : undefined}
+                  className={`flex min-h-14 items-center gap-3 rounded-lg px-3 ${atual === marca(i) ? "bg-accent/10 text-accent" : "text-fg"}`}
                 >
-                  <span className="text-muted">{i.icone ? item(i.icone).icone : MOEDAS}</span>
+                  <span className="text-muted">{i.icone === "pizza" ? PIZZA : i.icone ? item(i.icone).icone : MOEDAS}</span>
                   <span className="flex flex-col">
                     <span className="font-semibold">{i.rotulo}</span>
                     <span className="text-xs text-muted">{i.descricao}</span>

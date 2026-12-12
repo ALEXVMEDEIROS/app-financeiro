@@ -24,7 +24,7 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
   const rendaFixa = await carregarRendaFixa(supabase, bruta.map((m) => m.data), hoje);
   const [anterior, atual] = comRendaFixa(bruta, rendaFixa.total);
   const itens = await carregarComposicao(supabase, hoje, rendaFixa);
-  const semCadastro = (bens ?? 0) + (dividas ?? 0) === 0;
+  const semCadastro = (bens ?? 0) + (dividas ?? 0) === 0 && atual.empresas === 0 && atual.investimentos === 0;
   const mudou = Math.round((atual.liquido - anterior.liquido) * 100) / 100;
 
   return (
