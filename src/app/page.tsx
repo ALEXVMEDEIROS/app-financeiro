@@ -177,7 +177,37 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line bg-surface" aria-labelledby="para-quem">
+        {/* Vídeo de apresentação (vertical, com voz). preload="metadata" baixa só o começo;
+            o vídeo inteiro só carrega quando a pessoa aperta o play. A capa é o quadro final
+            do vídeo (o primeiro quadro é preto). */}
+        <section className="border-t border-line bg-surface" aria-labelledby="video">
+          <div className="mx-auto flex max-w-5xl flex-col items-center gap-6 px-4 py-14 text-center">
+            <div className="flex flex-col gap-2">
+              <h2 id="video" className="font-display text-2xl font-extrabold tracking-tight">
+                Conheça o Sobra Vida em menos de 2 minutos
+              </h2>
+              <p className="text-muted">Aperte o play. O vídeo tem som.</p>
+            </div>
+            <video
+              src="/videos/apresentacao-sobra-vida.mp4"
+              poster="/videos/apresentacao-capa.jpg"
+              controls
+              playsInline
+              preload="metadata"
+              width={1080}
+              height={1920}
+              className="aspect-[9/16] h-auto w-full max-w-xs rounded-2xl border border-line bg-fg/5 shadow-lg"
+            >
+              Seu navegador não mostra vídeos.{" "}
+              <a href="/videos/apresentacao-sobra-vida.mp4" className="text-accent underline">
+                Baixe o vídeo
+              </a>
+              .
+            </video>
+          </div>
+        </section>
+
+        <section className="border-t border-line" aria-labelledby="para-quem">
           <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
             <h2 id="para-quem" className="font-display text-2xl font-extrabold tracking-tight">
               Para quem é
@@ -193,14 +223,14 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line" aria-labelledby="o-que-faz">
+        <section className="border-t border-line bg-surface" aria-labelledby="o-que-faz">
           <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
             <h2 id="o-que-faz" className="font-display text-2xl font-extrabold tracking-tight">
               O que o Sobra Vida mostra
             </h2>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {O_QUE_FAZ.map((item) => (
-                <li key={item.titulo} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-5">
+                <li key={item.titulo} className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-5">
                   <h3 className="font-display text-lg font-bold">{item.titulo}</h3>
                   <p className="text-muted">{item.texto}</p>
                 </li>
@@ -209,7 +239,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line bg-surface" aria-labelledby="telas">
+        <section className="border-t border-line" aria-labelledby="telas">
           <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
             <div className="flex flex-col gap-2">
               <h2 id="telas" className="font-display text-2xl font-extrabold tracking-tight">
@@ -245,7 +275,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line" aria-labelledby="como-comeca">
+        <section className="border-t border-line bg-surface" aria-labelledby="como-comeca">
           <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
             <h2 id="como-comeca" className="font-display text-2xl font-extrabold tracking-tight">
               Como começar
@@ -269,7 +299,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line bg-surface" aria-labelledby="beta">
+        <section className="border-t border-line" aria-labelledby="beta">
           <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-14">
             <h2 id="beta" className="font-display text-2xl font-extrabold tracking-tight">
               Gratuito durante o beta
