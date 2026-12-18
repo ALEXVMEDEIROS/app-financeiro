@@ -47,7 +47,7 @@ const TELAS = [
   },
   {
     src: "/telas/contas-computador.png", largura: 1920, altura: 1200, celular: false,
-    titulo: "Metas das contas", texto: "Cada conta com seu propósito, o saldo de hoje e o percentual da meta já alcançado.",
+    titulo: "Contas e metas", texto: "Cada conta com o saldo de hoje e a sua meta. A conta da empresa aparece separada, fora do seu saldo.",
   },
 ];
 
@@ -240,7 +240,7 @@ export default function Home() {
           <div className="relative mt-6 sm:pb-10 sm:pr-16">
             <Image
               src="/telas/painel-computador.png"
-              alt="Painel do Sobra Vida no computador: saldo de hoje, previsto para o fim do mês e contas a pagar e a receber"
+              alt="Painel do Sobra Vida no computador: saldo de hoje, previsto para o fim do mês, patrimônio líquido e aviso de mistura com a empresa"
               width={1920}
               height={1200}
               priority
