@@ -9,7 +9,7 @@ const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], weight
 export const metadata: Metadata = {
   metadataBase: new URL(ENDERECO_DO_SITE),
   title: "Sobra Vida",
-  description: "Finanças em ordem, sobra mais vida. Gestão financeira pessoal para profissionais liberais e autônomos.",
+  description: "Finanças em ordem, sobra mais vida. Controle financeiro para profissionais liberais e autônomos, com o que é seu e o que é da sua empresa.",
   openGraph: {
     type: "website",
     locale: "pt_BR",

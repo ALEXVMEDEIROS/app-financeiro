@@ -3,8 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Marca } from "@/components/marca";
 
+// Descrição do Google e da prévia do link (WhatsApp etc.): até ~155 caracteres para não ser cortada.
 const DESCRICAO =
-  "Controle financeiro pessoal com a lógica de uma empresa: quanto sobrou no mês, o que vence, o saldo de cada conta e o resultado do ano. Para profissionais liberais e autônomos. Gratuito durante o beta.";
+  "Finanças pessoais para liberais e autônomos: quanto sobrou no mês, o que vence, patrimônio e o que é seu e o que é da sua empresa. Gratuito no beta.";
 
 export const metadata: Metadata = {
   title: "Sobra Vida · Finanças em ordem. Sobra mais vida.",
@@ -74,42 +75,37 @@ const PARA_QUEM = [
   },
 ];
 
+// "No dia a dia": os cartões em 3 grupos (Quanto sobra, O que vence, Metas e limites).
 const O_QUE_FAZ = [
   {
-    titulo: "Quanto sobrou no mês",
-    texto: "O painel mostra o que entrou, o que saiu e quanto sobrou, com os últimos seis meses lado a lado.",
+    id: "sobra",
+    titulo: "Quanto sobra",
+    subtitulo: "Para onde o dinheiro foi e como o mês vai fechar.",
+    itens: [
+      { titulo: "Quanto sobrou no mês", texto: "O painel mostra o que entrou, o que saiu e quanto sobrou, com os últimos seis meses lado a lado." },
+      { titulo: "O resultado do ano", texto: "Receitas e despesas por categoria, mês a mês, como o resultado de uma empresa. Um toque leva até o lançamento." },
+      { titulo: "Fluxo de caixa", texto: "Dia a dia, quanto entrou e saiu e como o saldo ficou. Ajuda a ver o aperto antes de ele chegar." },
+      { titulo: "O saldo de cada conta", texto: "Banco, poupança, investimentos e dinheiro na carteira, cada um com seu saldo e seu extrato, mês a mês." },
+    ],
   },
   {
-    titulo: "O que vence e o que vai entrar",
-    texto: "Contas a pagar e a receber do mês, e um aviso para o que venceu e ainda não foi pago.",
+    id: "vence",
+    titulo: "O que vence",
+    subtitulo: "O que pagar, o que receber e quanto o atraso custou.",
+    itens: [
+      { titulo: "O que vence e o que vai entrar", texto: "Contas a pagar e a receber do mês, e um aviso para o que venceu e ainda não foi pago." },
+      { titulo: "Contas fixas", texto: "Aluguel, escola, academia: cadastre uma vez, com valor e dia de vencimento, e elas aparecem todo mês para pagar." },
+      { titulo: "Juros e multas por atraso", texto: "Quanto você pagou a mais por atrasar contas no ano, e quais atrasos custaram mais." },
+    ],
   },
   {
-    titulo: "O saldo de cada conta",
-    texto: "Banco, poupança, investimentos e dinheiro na carteira, cada um com seu saldo e seu extrato, mês a mês.",
-  },
-  {
-    titulo: "O resultado do ano",
-    texto: "Receitas e despesas por categoria, mês a mês, como o resultado de uma empresa. Um toque leva até o lançamento.",
-  },
-  {
-    titulo: "Fluxo de caixa",
-    texto: "Dia a dia, quanto entrou e saiu e como o saldo ficou. Ajuda a ver o aperto antes de ele chegar.",
-  },
-  {
-    titulo: "Metas para cada conta",
-    texto: "Dê um propósito à conta, como uma viagem ou a reserva de emergência, e uma meta em reais. Você vê quanto já juntou e quanto falta.",
-  },
-  {
-    titulo: "Limites de gastos",
-    texto: "Quanto quer gastar por mês em cada categoria, em reais ou em % do que você recebe. Ao lançar a despesa, você vê quanto do limite já usou, com aviso aos 80%.",
-  },
-  {
-    titulo: "Juros e multas por atraso",
-    texto: "Quanto você pagou a mais por atrasar contas no ano, e quais atrasos custaram mais.",
-  },
-  {
-    titulo: "Contas fixas",
-    texto: "Aluguel, escola, academia: cadastre uma vez, com valor e dia de vencimento, e elas aparecem todo mês para pagar.",
+    id: "planos",
+    titulo: "Metas e limites",
+    subtitulo: "Guardar para o que importa e gastar dentro do combinado.",
+    itens: [
+      { titulo: "Metas para cada conta", texto: "Dê um propósito à conta, como uma viagem ou a reserva de emergência, e uma meta em reais. Você vê quanto já juntou e quanto falta." },
+      { titulo: "Limites de gastos", texto: "Quanto quer gastar por mês em cada categoria, em reais ou em % do que você recebe. Ao lançar a despesa, você vê quanto do limite já usou, com aviso aos 80%." },
+    ],
   },
 ];
 
@@ -335,11 +331,21 @@ export default function Home() {
             <h2 id="o-que-faz" className="font-display text-2xl font-extrabold tracking-tight">
               No dia a dia, o Sobra Vida mostra
             </h2>
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {O_QUE_FAZ.map((item) => (
-                <li key={item.titulo} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-5">
-                  <h3 className="font-display text-lg font-bold">{item.titulo}</h3>
-                  <p className="text-muted">{item.texto}</p>
+            <ul className="grid items-start gap-4 lg:grid-cols-3">
+              {O_QUE_FAZ.map((grupo) => (
+                <li key={grupo.id} className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
+                  <div className="flex flex-col gap-1 border-b border-line pb-3">
+                    <h3 className="font-display text-xl font-extrabold text-accent">{grupo.titulo}</h3>
+                    <p className="text-sm text-muted">{grupo.subtitulo}</p>
+                  </div>
+                  <ul className="flex flex-col gap-4">
+                    {grupo.itens.map((item) => (
+                      <li key={item.titulo} className="flex flex-col gap-1">
+                        <h4 className="font-display font-bold">{item.titulo}</h4>
+                        <p className="text-muted">{item.texto}</p>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>
