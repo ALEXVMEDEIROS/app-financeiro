@@ -231,6 +231,12 @@ export default function Home() {
               Já tenho conta
             </Link>
           </div>
+          {/* Linha de confiança (decisão do dono, 18/12/2026): sem nome, só a origem do app. */}
+          <p className="max-w-2xl text-sm text-muted text-pretty">
+            <span className="font-semibold text-accent">Feito por quem entende de contas.</span> O Sobra Vida nasceu
+            na rotina de um escritório de contabilidade, que cuida todos os dias das finanças de empresas e de
+            profissionais liberais.
+          </p>
 
           {/* Painel no computador com o celular à frente; no celular, só a imagem do celular. */}
           <div className="relative mt-6 sm:pb-10 sm:pr-16">
