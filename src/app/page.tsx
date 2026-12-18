@@ -107,6 +107,88 @@ const O_QUE_FAZ = [
     titulo: "Juros e multas por atraso",
     texto: "Quanto você pagou a mais por atrasar contas no ano, e quais atrasos custaram mais.",
   },
+  {
+    titulo: "Contas fixas",
+    texto: "Aluguel, escola, academia: cadastre uma vez, com valor e dia de vencimento, e elas aparecem todo mês para pagar.",
+  },
+];
+
+// Minhas empresas (R24): o destaque para quem tem CNPJ.
+const EMPRESAS = [
+  {
+    titulo: "Cada empresa no seu lugar",
+    texto: "Cadastre suas empresas (MEI, Simples Nacional e outros regimes) e as contas de cada uma. No painel, nos lançamentos e nos relatórios, escolha ver só você, só a empresa ou tudo junto.",
+  },
+  {
+    titulo: "Pró-labore e lucros",
+    texto: "O dinheiro que passa da empresa para você entra como retirada: pró-labore ou distribuição de lucros. Fica claro quanto a empresa rendeu e quanto você levou.",
+  },
+  {
+    titulo: "Aviso de mistura",
+    texto: "Pagou uma conta pessoal com o dinheiro da empresa, ou o contrário? O Sobra Vida avisa e ajuda a acertar: como pró-labore, lucros, empréstimo ou aporte.",
+  },
+];
+
+// Funções que vão além do mês (F6).
+const ALEM_DO_MES = [
+  {
+    id: "credito",
+    titulo: "Dívidas e juros",
+    chamada: "Seus juros estão justos?",
+    itens: [
+      "Compara a taxa do seu empréstimo ou financiamento com a média do mercado, do Banco Central.",
+      "Registra a dívida em prestações: cada parcela aparece nos lançamentos, no mês certo.",
+      "\"Cabe no meu bolso?\": antes de comprar parcelado, veja quanto a prestação pesa na sua renda.",
+    ],
+  },
+  {
+    id: "patrimonio",
+    titulo: "Patrimônio e investimentos",
+    chamada: "Quanto você tem de verdade.",
+    itens: [
+      "Contas, bens materiais, sua parte nas empresas, investimentos e dívidas num número só, com gráfico mês a mês.",
+      "Ações, fundos imobiliários, ETF, BDR, renda fixa (CDB, LCI, LCA, Tesouro) e previdência (PGBL e VGBL).",
+      "Importa os proventos da planilha da B3. O Sobra Vida só organiza: não indica investimento.",
+    ],
+  },
+  {
+    id: "futuro",
+    titulo: "Pensando no futuro",
+    chamada: "Dá para viver de renda?",
+    itens: [
+      "Quanto você precisa juntar para manter a renda que quer, com três cenários de rendimento.",
+      "Quanto guardar por mês para chegar lá, e com que idade você chega no ritmo de hoje.",
+      "Salve o seu plano e acompanhe no painel se está à frente ou atrás dele.",
+    ],
+  },
+];
+
+// Dúvidas frequentes: respostas conferidas com o app e com os termos de uso.
+const DUVIDAS = [
+  {
+    pergunta: "O Sobra Vida pede a senha do meu banco?",
+    resposta: "Não. O Sobra Vida não se conecta ao seu banco e nunca pede senha bancária. Você lança o que pagou e recebeu, ou importa de uma planilha.",
+  },
+  {
+    pergunta: "Quanto custa?",
+    resposta: "Durante o beta, é gratuito, com todas as funções. Se um dia passar a ser pago, você será avisado com pelo menos 30 dias de antecedência, e nada é cobrado sem que você contrate.",
+  },
+  {
+    pergunta: "Funciona no celular?",
+    resposta: "Sim. Funciona no navegador do celular e do computador, com os mesmos dados nos dois. No celular, dá para adicionar o Sobra Vida à tela inicial, como um aplicativo.",
+  },
+  {
+    pergunta: "Posso trazer a minha planilha?",
+    resposta: "Sim. Salve a planilha em CSV e importe os lançamentos. O app mostra uma prévia para você conferir antes de gravar.",
+  },
+  {
+    pergunta: "Não tenho empresa. Serve para mim?",
+    resposta: "Serve. Minhas empresas é opcional: sem empresa cadastrada, o Sobra Vida cuida só das suas finanças pessoais.",
+  },
+  {
+    pergunta: "Posso levar meus dados ou apagar minha conta?",
+    resposta: "Sim, quando quiser. Em Meus dados, você baixa tudo o que lançou e pode pedir a exclusão da conta. Ela é apagada de vez 30 dias depois do pedido, e até lá dá para desistir.",
+  },
 ];
 
 const PASSOS = [
@@ -223,16 +305,72 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line bg-surface" aria-labelledby="o-que-faz">
+        <section className="border-t border-line bg-surface" aria-labelledby="empresas">
+          <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
+            <div className="flex flex-col gap-2">
+              <p className="w-fit rounded-full bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
+                Para quem tem CNPJ
+              </p>
+              <h2 id="empresas" className="font-display text-2xl font-extrabold tracking-tight text-balance sm:text-3xl">
+                O que é seu e o que é da empresa, cada um no seu lugar.
+              </h2>
+              <p className="max-w-2xl text-muted text-pretty">
+                Quem tem empresa sabe como é fácil misturar a conta pessoal com a da empresa. Em Minhas empresas, o
+                Sobra Vida separa as duas e mostra o que passou de uma para a outra.
+              </p>
+            </div>
+            <ul className="grid gap-4 sm:grid-cols-3">
+              {EMPRESAS.map((item) => (
+                <li key={item.titulo} className="flex flex-col gap-2 rounded-xl border border-line border-l-4 border-l-accent bg-bg p-5">
+                  <h3 className="font-display text-lg font-bold">{item.titulo}</h3>
+                  <p className="text-muted">{item.texto}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="border-t border-line" aria-labelledby="o-que-faz">
           <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
             <h2 id="o-que-faz" className="font-display text-2xl font-extrabold tracking-tight">
-              O que o Sobra Vida mostra
+              No dia a dia, o Sobra Vida mostra
             </h2>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {O_QUE_FAZ.map((item) => (
-                <li key={item.titulo} className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-5">
+                <li key={item.titulo} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-5">
                   <h3 className="font-display text-lg font-bold">{item.titulo}</h3>
                   <p className="text-muted">{item.texto}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="border-t border-line bg-surface" aria-labelledby="alem-do-mes">
+          <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-14">
+            <div className="flex flex-col gap-2">
+              <h2 id="alem-do-mes" className="font-display text-2xl font-extrabold tracking-tight">
+                E para ir além do mês
+              </h2>
+              <p className="max-w-2xl text-muted text-pretty">
+                Depois que o dia a dia está em ordem, o Sobra Vida ajuda nas decisões maiores.
+              </p>
+            </div>
+            <ul className="grid gap-4 lg:grid-cols-3">
+              {ALEM_DO_MES.map((bloco) => (
+                <li key={bloco.id} className="flex flex-col gap-3 rounded-xl border border-line bg-bg p-5">
+                  <div className="flex flex-col gap-1">
+                    <h3 className="font-display text-lg font-bold">{bloco.titulo}</h3>
+                    <p className="font-semibold text-accent">{bloco.chamada}</p>
+                  </div>
+                  <ul className="flex flex-col gap-2">
+                    {bloco.itens.map((item) => (
+                      <li key={item} className="flex gap-2 text-muted">
+                        <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>
@@ -299,7 +437,32 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="border-t border-line" aria-labelledby="beta">
+        {/* Dúvidas com <details>: abre e fecha sem JavaScript e funciona com leitor de tela. */}
+        <section className="border-t border-line" aria-labelledby="duvidas">
+          <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-14">
+            <h2 id="duvidas" className="font-display text-2xl font-extrabold tracking-tight">
+              Dúvidas frequentes
+            </h2>
+            <div className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
+              {DUVIDAS.map((d) => (
+                <details key={d.pergunta} className="group px-5 py-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+                    {d.pergunta}
+                    <span
+                      className="shrink-0 text-xl leading-none text-accent transition-transform group-open:rotate-45"
+                      aria-hidden="true"
+                    >
+                      +
+                    </span>
+                  </summary>
+                  <p className="pt-3 text-muted text-pretty">{d.resposta}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-line bg-surface" aria-labelledby="beta">
           <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-14">
             <h2 id="beta" className="font-display text-2xl font-extrabold tracking-tight">
               Gratuito durante o beta
