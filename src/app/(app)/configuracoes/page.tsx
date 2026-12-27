@@ -30,6 +30,11 @@ const ITENS = [
     texto: "Baixar uma cópia de todos os seus dados (arquivo .zip com planilhas).",
   },
   {
+    href: "/configuracoes/novidades",
+    titulo: "Novidades e ofertas",
+    texto: "Escolher se quer receber novidades e ofertas do Sobra Vida por e-mail.",
+  },
+  {
     href: "/boas-vindas",
     titulo: "Primeiros passos",
     texto: "Rever o guia de começo: primeira conta, plano de contas e primeiro lançamento.",

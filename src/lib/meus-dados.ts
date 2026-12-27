@@ -7,7 +7,7 @@ import type { ArquivoZip } from "./zip";
 
 /** Tabelas exportadas, com as colunas (sem usuario_id, que é sempre a própria pessoa). */
 export const TABELAS = {
-  perfil: ["id", "nome", "plano", "criado_em", "boas_vindas_em"],
+  perfil: ["id", "nome", "plano", "criado_em", "boas_vindas_em", "ofertas_aceitas_em", "ofertas_retiradas_em"],
   contas: ["id", "nome", "instituicao", "tipo", "codigo_banco", "agencia", "numero_conta", "saldo_inicial", "data_saldo_inicial", "ativa", "proposito", "meta", "empresa_id", "criado_em"],
   grupos: ["id", "nome", "natureza", "ordem", "ativo", "criado_em"],
   categorias: ["id", "nome", "grupo_id", "ativa", "criado_em"],

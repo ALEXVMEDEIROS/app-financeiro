@@ -3,16 +3,17 @@
 // Versão 2: texto revisado pela IA jurídica do usuário (03/12/2026), conferido
 // com o que o app faz de fato. Versão 3 (04/12/2026): registros de acesso guardados
 // por 6 meses (Marco Civil, art. 15), inclusive depois da exclusão da conta. Versão 4 (07/12/2026): canal de
-// atendimento e de privacidade passa a ser contato@sobravida.com.br. Ao mudar o texto de um jeito que afete direitos,
+// atendimento e de privacidade passa a ser contato@sobravida.com.br. Versão 5 (preparada em 27/12/2026, aguarda
+// revisão jurídica): novidades e ofertas por e-mail, só com autorização opcional. Ao mudar o texto de um jeito que afete direitos,
 // suba TERMOS_VERSAO: quem aceitou a versão anterior verá o pedido de aceite de
 // novo no próximo acesso (ver o layout da área logada).
 
 import { CONTATO } from "./contato";
 
-export const TERMOS_VERSAO = "4";
+export const TERMOS_VERSAO = "5";
 
 /** Data em que esta versão passa a valer (dd/mm/aaaa); preenchida na publicação oficial. */
-export const TERMOS_VIGENCIA: string | null = "07/12/2026";
+export const TERMOS_VIGENCIA: string | null = null;
 
 export const CONTATO_PRIVACIDADE = CONTATO;
 
@@ -114,6 +115,7 @@ Tratamos apenas os dados estritamente necessários para o cadastro, para as fun�
 | Dado | Origem | Para quê | Base legal (LGPD) |
 | --- | --- | --- | --- |
 | Nome e e-mail | Cadastro do usuário ou conta Google | Criar a conta, autenticar o acesso, enviar avisos da conta, mensagens de suporte e notificações legais | Execução de contrato (art. 7º, V) |
+| Nome e e-mail, só se você autorizar | Caixa opcional no cadastro, no aceite dos termos ou em Configurações › Novidades e ofertas | Enviar por e-mail novidades e ofertas do Sobra Vida | Consentimento (art. 7º, I) |
 | Senha | Cadastro do usuário | Autenticação segura. A senha é guardada apenas como resumo criptográfico irreversível (hash) | Execução de contrato (art. 7º, V) |
 | Endereço da imagem de perfil (Google) | Login com Google | Enviado pelo Google no login; o Sobra Vida não usa nem exibe a imagem | Execução de contrato (art. 7º, V) |
 | Registros financeiros (lançamentos, valores, datas, contas, bancos, categorias e observações) | Informados pelo usuário | Organizar o histórico financeiro, calcular saldos e montar relatórios | Execução de contrato (art. 7º, V) |
@@ -122,9 +124,12 @@ Tratamos apenas os dados estritamente necessários para o cadastro, para as fun�
 | Resumo criptográfico (SHA-256) do IP e do e-mail + IP | Tentativas de entrar, cadastrar e recuperar senha | Impedir ataques de força bruta e tentativas automatizadas, limitando o número de tentativas. O IP e o e-mail em si não são guardados; o resumo é apagado em 1 dia | Legítimo interesse e segurança (art. 7º, IX, e art. 6º, VII) |
 | Registros de acesso ao aplicativo (código interno da conta, endereço IP, data e hora; no máximo um por dia e por endereço IP) | Servidor do aplicativo, quando você usa o Sobra Vida logado | Cumprir o art. 15 do Marco Civil da Internet, que obriga a guardar esses registros em sigilo por 6 meses, e atender ordens judiciais. Não registramos as páginas visitadas nem o que você faz no aplicativo, e ninguém consulta esses registros no dia a dia | Cumprimento de obrigação legal (art. 7º, II) |
 | Registros técnicos de conexão dos fornecedores (endereço IP, data e hora) | Navegador do usuário | Segurança e identificação de falhas na infraestrutura | Legítimo interesse (art. 7º, IX) |
+| Datas em que você autorizou e retirou a autorização para novidades e ofertas | O próprio aplicativo | Comprovar a sua escolha e respeitá-la | Obrigação legal e exercício regular de direitos (art. 7º, II e VI) |
 | Versão e data do aceite dos termos; datas do pedido de exclusão e da exclusão | O próprio aplicativo | Comprovar o aceite dos termos e o atendimento dos pedidos de exclusão | Obrigação legal e exercício regular de direitos (art. 7º, II e VI) |
 
 Não coletamos dados pessoais sensíveis (art. 5º, II, da LGPD). Não vendemos dados, não exibimos anúncios e não criamos perfis de comportamento para marketing.
+
+Novidades e ofertas por e-mail são opcionais. Só enviamos se você autorizar, e a sua escolha não muda nada no uso do aplicativo. Não usamos os seus registros financeiros para escolher ofertas e não repassamos o seu e-mail para empresas fazerem publicidade. Você pode retirar a autorização a qualquer momento, em Configurações › Novidades e ofertas ou pelo link que acompanha cada mensagem desse tipo. Os avisos da conta continuam sendo enviados.
 
 ### 3. Compartilhamento com fornecedores de infraestrutura
 
@@ -134,7 +139,7 @@ Não comercializamos dados pessoais. O compartilhamento ocorre só com os fornec
 | --- | --- | --- | --- |
 | Supabase | Banco de dados e login | Dados cadastrais e financeiros da conta | Servidores em São Paulo (Brasil) |
 | Vercel | Hospedagem do aplicativo e funções de servidor | Dados das telas, ao passar pelo servidor, e registros técnicos de acesso | Funções em São Paulo (Brasil); empresa nos Estados Unidos |
-| Resend | Envio de e-mails da conta (confirmação, troca de senha e avisos) | E-mail e conteúdo da mensagem | Envio pela região de São Paulo (Brasil); empresa nos Estados Unidos |
+| Resend | Envio de e-mails da conta (confirmação, troca de senha e avisos) e, se você autorizar, de novidades e ofertas | E-mail e conteúdo da mensagem | Envio pela região de São Paulo (Brasil); empresa nos Estados Unidos |
 | Google | Login com Google, só se você escolher | Nome, e-mail, imagem de perfil e identificador da conta Google | Estados Unidos e outros países |
 
 Os dados também podem ser compartilhados com autoridades públicas ou com o Poder Judiciário quando houver ordem judicial ou obrigação legal.
@@ -157,6 +162,7 @@ No login com Google, a autenticação acontece diretamente nos servidores do Goo
 | Cópias de segurança | Até 30 dias após cada cópia ser feita | Recuperação em caso de falha; depois são apagadas |
 | Resumos SHA-256 de segurança | 1 dia após a tentativa | Prevenção de ataques e limite de tentativas |
 | Versão e data do aceite dos termos | Enquanto a conta existir | Comprovar o aceite |
+| Datas da autorização para novidades e ofertas e da retirada | Enquanto a conta existir | Comprovar a sua escolha |
 | Registro da exclusão (código interno da conta e datas do pedido e da exclusão, sem nome nem e-mail) | Guardado após a exclusão | Comprovar o atendimento do pedido |
 | Registros de acesso ao aplicativo (código interno da conta, endereço IP, data e hora) | 6 meses a contar de cada acesso, inclusive depois da exclusão da conta; depois são apagados automaticamente | Obrigação legal (art. 15 do Marco Civil da Internet) |
 | Registros técnicos de conexão dos fornecedores | Pelos prazos de operação dos fornecedores de infraestrutura | Segurança e estabilidade |
@@ -182,7 +188,7 @@ Pelo art. 18 da LGPD, você pode, a qualquer momento:
 - Portabilidade: receber seus dados em formato estruturado e aberto (CSV), para levá-los a outro serviço.
 - Eliminação: pedir a exclusão da conta e dos seus dados pessoais no aplicativo, em Configurações › Meus dados › Excluir minha conta. Ficam guardados só os registros que a lei obriga a manter, pelo prazo da seção 5 (art. 16, I, da LGPD).
 - Informação sobre compartilhamento: saber quais fornecedores recebem dados pessoais, conforme o item 3 desta política.
-- Oposição e revogação: opor-se a tratamentos baseados em legítimo interesse ou revogar consentimentos, por mensagem ao canal de atendimento.
+- Oposição e revogação: opor-se a tratamentos baseados em legítimo interesse ou revogar consentimentos, por mensagem ao canal de atendimento. A autorização para novidades e ofertas também pode ser retirada na hora, em Configurações › Novidades e ofertas.
 
 A confirmação e o acesso são imediatos, pelo próprio aplicativo. Pedidos de relatório completo ou manifestações formais são atendidos em até 15 dias a contar do pedido, pelo e-mail ${CONTATO_PRIVACIDADE}. Você também pode apresentar reclamação à Autoridade Nacional de Proteção de Dados (ANPD).
 

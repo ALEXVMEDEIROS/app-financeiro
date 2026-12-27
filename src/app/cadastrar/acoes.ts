@@ -9,7 +9,7 @@ export type EstadoCadastro = {
   status: "inicial" | "erro" | "enviado";
   mensagem?: string;
   erros?: { nome?: string; email?: string; senha?: string; confirmacao?: string; aceite?: string };
-  valores?: { nome: string; email: string };
+  valores?: { nome: string; email: string; ofertas: boolean };
   emailEnviado?: string;
 };
 
@@ -24,6 +24,7 @@ export async function cadastrar(
   const senha = String(formData.get("senha") ?? "");
   const confirmacao = String(formData.get("confirmacao") ?? "");
   const aceitou = formData.get("aceite") === "sim";
+  const ofertas = formData.get("ofertas") === "sim"; // opcional: novidades e ofertas por e-mail
 
   const erros: EstadoCadastro["erros"] = {};
   if (nome.length === 0) erros.nome = "Informe seu nome.";
@@ -35,7 +36,7 @@ export async function cadastrar(
   if (!aceitou) erros.aceite = "Para criar a conta, marque que leu e aceita os Termos de uso e a Política de privacidade.";
 
   if (Object.keys(erros).length > 0) {
-    return { status: "erro", erros, valores: { nome, email } };
+    return { status: "erro", erros, valores: { nome, email, ofertas } };
   }
 
   const cabecalhos = await headers();
@@ -45,14 +46,14 @@ export async function cadastrar(
 
   const supabase = await createClient();
   if (!(await permitirTentativa(supabase, "cadastrar"))) {
-    return { status: "erro", mensagem: MENSAGEM_LIMITE.cadastrar, valores: { nome, email } };
+    return { status: "erro", mensagem: MENSAGEM_LIMITE.cadastrar, valores: { nome, email, ofertas } };
   }
   const { error } = await supabase.auth.signUp({
     email,
     password: senha,
     options: {
-      // A versão aceita vai junto; o banco grava a versão e a data no perfil.
-      data: { nome, termos_versao: TERMOS_VERSAO },
+      // A versão aceita e a escolha das ofertas vão junto; o banco grava as datas no perfil.
+      data: { nome, termos_versao: TERMOS_VERSAO, ...(ofertas ? { ofertas: "sim" } : {}) },
       emailRedirectTo: `${origem}/auth/confirmar`,
     },
   });
@@ -68,7 +69,7 @@ export async function cadastrar(
     } else if (texto.includes("email")) {
       mensagem = "Esse e-mail não foi aceito. Confira se está escrito certo.";
     }
-    return { status: "erro", mensagem, valores: { nome, email } };
+    return { status: "erro", mensagem, valores: { nome, email, ofertas } };
   }
 
   // Por segurança, a resposta é a mesma para e-mail novo e para e-mail já

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
+import { CaixaOfertas } from "@/components/caixa-ofertas";
 import { AvisoErro, BotaoEnviar, Campo } from "@/components/campo";
 import { cadastrar, type EstadoCadastro } from "./acoes";
 
@@ -43,6 +44,7 @@ export function FormCadastro() {
         erro={faltaAceite ? "Para criar a conta, marque que leu e aceita os Termos de uso e a Política de privacidade." : estado.erros?.aceite}
         aoMudar={() => setFaltaAceite(false)}
       />
+      <CaixaOfertas marcada={estado.valores?.ofertas} />
       <AvisoErro mensagem={estado.mensagem} />
       <BotaoEnviar enviando={enviando} texto="Criar conta" textoEnviando="Criando a conta…" />
     </form>

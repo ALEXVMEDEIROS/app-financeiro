@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { sair } from "@/app/(app)/acoes";
 import { destinoSeguro } from "@/components/campo";
+import { autorizouOfertas } from "@/lib/ofertas";
 import { createClient } from "@/lib/supabase/server";
 import { TERMOS_VERSAO } from "@/lib/termos";
 import { FormAceite } from "./form-aceite";
@@ -24,7 +25,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: st
   if (!id) redirect("/entrar");
   const { data: perfil } = await supabase
     .from("perfis")
-    .select("termos_versao, exclusao_pedida_em")
+    .select("termos_versao, exclusao_pedida_em, ofertas_aceitas_em, ofertas_retiradas_em")
     .eq("id", id)
     .single();
   if (perfil?.exclusao_pedida_em) redirect("/conta-em-exclusao");
@@ -50,7 +51,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ proxima?: st
           </Link>
         </li>
       </ul>
-      <FormAceite proxima={proxima} />
+      <FormAceite proxima={proxima} pedirOfertas={!autorizouOfertas(perfil)} />
       <form action={sair} className="text-center">
         <button type="submit" className="text-sm font-semibold text-muted underline-offset-4 hover:underline">
           Não aceito, sair

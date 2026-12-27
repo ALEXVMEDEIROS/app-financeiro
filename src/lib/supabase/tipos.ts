@@ -950,6 +950,8 @@ export type Database = {
           exclusao_pedida_em: string | null
           id: string
           nome: string
+          ofertas_aceitas_em: string | null
+          ofertas_retiradas_em: string | null
           plano: string
           termos_aceitos_em: string | null
           termos_versao: string | null
@@ -961,6 +963,8 @@ export type Database = {
           exclusao_pedida_em?: string | null
           id: string
           nome?: string
+          ofertas_aceitas_em?: string | null
+          ofertas_retiradas_em?: string | null
           plano?: string
           termos_aceitos_em?: string | null
           termos_versao?: string | null
@@ -971,6 +975,8 @@ export type Database = {
           exclusao_pedida_em?: string | null
           id?: string
           nome?: string
+          ofertas_aceitas_em?: string | null
+          ofertas_retiradas_em?: string | null
           plano?: string
           termos_aceitos_em?: string | null
           termos_versao?: string | null
@@ -1186,6 +1192,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      definir_ofertas: { Args: { p_aceita: boolean }; Returns: boolean }
       desfazer_importacao: { Args: { p_id: string }; Returns: number }
       encargos_por_mes: {
         Args: { p_ano: number; p_empresa?: string }
