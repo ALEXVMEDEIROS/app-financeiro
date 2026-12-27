@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Marca } from "@/components/marca";
+import { CONTATO, linkEmail } from "@/lib/contato";
 
 // Descrição do Google e da prévia do link (WhatsApp etc.): até ~155 caracteres para não ser cortada.
 const DESCRICAO =
@@ -184,6 +185,10 @@ const DUVIDAS = [
   {
     pergunta: "Posso levar meus dados ou apagar minha conta?",
     resposta: "Sim, quando quiser. Em Meus dados, você baixa tudo o que lançou e pode pedir a exclusão da conta. Ela é apagada de vez 30 dias depois do pedido, e até lá dá para desistir.",
+  },
+  {
+    pergunta: "Como falo com vocês?",
+    resposta: `Escreva para ${CONTATO}. Dentro do app, o caminho é o menu, em Ajuda e contato.`,
   },
 ];
 
@@ -496,6 +501,9 @@ export default function Home() {
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             <Link href="/termos" className="underline-offset-4 hover:underline">Termos de uso</Link>
             <Link href="/privacidade" className="underline-offset-4 hover:underline">Privacidade</Link>
+            <a href={linkEmail("Contato pelo site do Sobra Vida")} className="underline-offset-4 hover:underline">
+              Fale conosco: {CONTATO}
+            </a>
             <span>Imagens das telas com dados fictícios.</span>
           </span>
         </div>

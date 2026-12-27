@@ -60,6 +60,12 @@ const ITENS: Item[] = [
     rotulo: "Ajustes",
     icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle {...traco} cx="12" cy="12" r="3" /><path {...traco} d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /></svg>,
   },
+  {
+    // Fale conosco (contato@sobravida.com.br).
+    href: "/ajuda",
+    rotulo: "Ajuda e contato",
+    icone: <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle {...traco} cx="12" cy="12" r="9" /><path {...traco} d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.8v.1" /></svg>,
+  },
 ];
 
 const item = (href: string) => ITENS.find((i) => i.href === href)!;
@@ -133,7 +139,8 @@ function MenuLateralComEndereco() {
 function MenuLateralVisual({ caminho }: { caminho: string }) {
   const grupos = GRUPOS_LATERAL();
   const config = item("/configuracoes");
-  const todos = [...grupos.flatMap((g) => g.itens), config];
+  const ajuda = item("/ajuda");
+  const todos = [...grupos.flatMap((g) => g.itens), config, ajuda];
   // O mais específico fica destacado (Investimentos, e não Patrimônio, em /patrimonio/investimentos).
   const atual = todos.map(marcaDe).filter((m) => ativo(caminho, m)).sort((x, y) => y.length - x.length)[0];
   const link = (i: ItemLateral) => (
@@ -188,6 +195,7 @@ function MenuLateralVisual({ caminho }: { caminho: string }) {
       </nav>
       <div className="flex flex-col gap-1 border-t border-line p-3">
         {link({ ...config, rotulo: "Configurações" })}
+        {link(ajuda)}
         <BotaoRecolher />
       </div>
     </aside>
@@ -236,7 +244,7 @@ function BotaoRecolher() {
 
 /**
  * Menu do celular: um botão "Menu" no cabeçalho abre a lista do que não cabe na barra
- * de baixo (Patrimônio, Investimentos, Empresas, Crédito, Futuro, Configurações). Fecha ao
+ * de baixo (Patrimônio, Investimentos, Empresas, Crédito, Futuro, Configurações, Ajuda). Fecha ao
  * escolher um item, ao tocar fora ou com Esc.
  */
 export function MenuCelular() {
@@ -263,6 +271,7 @@ const DO_MENU_CELULAR: { href: string; rotulo: string; descricao: string; icone:
   { href: "/futuro", rotulo: "Pensando no futuro", descricao: "Quanto preciso para viver de renda", icone: "/futuro" },
   { href: "/relatorios", rotulo: "Relatórios", descricao: "Resultado do mês e do ano", icone: "/relatorios" },
   { href: "/configuracoes", rotulo: "Configurações", descricao: "Categorias, pessoas, conta e privacidade", icone: "/configuracoes" },
+  { href: "/ajuda", rotulo: "Ajuda e contato", descricao: "Dúvidas, problemas e sugestões", icone: "/ajuda" },
 ];
 
 function MenuCelularVisual({ caminho }: { caminho: string }) {
@@ -300,7 +309,7 @@ function MenuCelularVisual({ caminho }: { caminho: string }) {
         <nav
           id="menu-celular"
           aria-label="Mais opções"
-          className="fixed inset-x-0 top-16 z-30 border-b border-line bg-surface px-4 pb-4 pt-2 shadow-lg"
+          className="fixed inset-x-0 top-16 z-30 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-surface px-4 pb-4 pt-2 shadow-lg"
         >
           <ul className="flex flex-col">
             {DO_MENU_CELULAR.map((i) => (

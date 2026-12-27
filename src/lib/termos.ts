@@ -7,12 +7,14 @@
 // suba TERMOS_VERSAO: quem aceitou a versão anterior verá o pedido de aceite de
 // novo no próximo acesso (ver o layout da área logada).
 
+import { CONTATO } from "./contato";
+
 export const TERMOS_VERSAO = "4";
 
 /** Data em que esta versão passa a valer (dd/mm/aaaa); preenchida na publicação oficial. */
 export const TERMOS_VIGENCIA: string | null = "07/12/2026";
 
-export const CONTATO_PRIVACIDADE = "contato@sobravida.com.br";
+export const CONTATO_PRIVACIDADE = CONTATO;
 
 const EMPRESA = "AD VITAM CONTABILIDADE E SERVIÇOS DE ESCRITÓRIOS COMPARTILHADOS LTDA";
 const CNPJ = "39.557.326/0001-50";
