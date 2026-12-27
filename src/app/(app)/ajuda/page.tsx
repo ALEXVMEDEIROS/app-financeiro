@@ -36,6 +36,10 @@ export default function PaginaAjuda() {
           Se for um problema, conte em qual tela aconteceu, o que você tentou fazer e se estava no celular ou no computador.
           Nunca envie a sua senha.
         </p>
+        <p className="text-sm text-muted">
+          A resposta vai para o seu e-mail. Se ela não aparecer, <strong className="text-fg">olhe também a caixa de spam</strong> e
+          marque a mensagem como “Não é spam”.
+        </p>
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="atalhos">
