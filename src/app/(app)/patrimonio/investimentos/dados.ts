@@ -1,3 +1,4 @@
+import type { EmpresaDona } from "@/components/de-quem";
 import type { GrupoDeOpcoes } from "@/components/ui/campos";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -12,6 +13,15 @@ export async function carregarContas(supabase: Cliente): Promise<GrupoDeOpcoes[]
     .map((c) => ({ valor: c.id, rotulo: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
   return [{ grupo: "", opcoes }];
+}
+
+/** Empresas da pessoa (R24), com as contas de cada uma, para o campo "De quem é". */
+export async function carregarEmpresasDonas(supabase: Cliente): Promise<EmpresaDona[]> {
+  const [empresas, contas] = await Promise.all([
+    supabase.from("empresas").select("id, nome").order("nome"),
+    supabase.from("contas_financeiras").select("id, empresa_id").not("empresa_id", "is", null),
+  ]);
+  return (empresas.data ?? []).map((e) => ({ ...e, contas: (contas.data ?? []).filter((c) => c.empresa_id === e.id).map((c) => c.id) }));
 }
 
 /** Categorias de receita, por grupo; sugere a primeira com "invest", "dividend" ou "rendimento" no nome. */

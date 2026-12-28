@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
+import { CampoDeQuem, useDeQuem, type EmpresaDona } from "@/components/de-quem";
 import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
+import { Caixa } from "@/components/ui/caixa";
 import { CampoData, CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/components/ui/campos";
 import { lerValor } from "@/lib/dinheiro";
 import { INDEXADORES, INDEXADORES_PREVIDENCIA, PLANOS, TABELAS_IR, TIPO_FUNDO, TIPOS_RENDA_FIXA, type TipoMovimento } from "@/lib/renda-fixa";
@@ -61,6 +63,7 @@ export type DadosTitulo = {
   taxa?: string;
   vencimento?: string | null;
   contaId?: string | null;
+  empresaId?: string | null;
   observacao?: string | null;
   /** Só no cadastro: o título que a pessoa já tem entra com o saldo inicial. */
   saldoValor?: number;
@@ -71,7 +74,7 @@ export type DadosTitulo = {
 };
 
 /** Cadastro e edição do título (tipo, nome, como rende, vencimento, conta). */
-export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitulo; contas: GrupoDeOpcoes[]; hoje?: string }) {
+export function FormTitulo({ inicial = {}, contas, empresas, hoje }: { inicial?: DadosTitulo; contas: GrupoDeOpcoes[]; empresas: EmpresaDona[]; hoje?: string }) {
   const [estado, acao, salvando] = useActionState(salvarTitulo, {} as EstadoRendaFixa);
   const router = useRouter();
   const v = estado.valores;
@@ -85,6 +88,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
   const [escolhido, setIndexador] = useState(v?.indexador || inicial.indexador || "");
   const indexador = escolhido || (previdencia || fundo ? "informado" : "cdi");
   const taxa = (previdencia ? TAXA_PREVIDENCIA[indexador] : ROTULO_TAXA[indexador]) ?? ROTULO_TAXA.cdi;
+  const deQuem = useDeQuem(inicial.empresaId, empresas);
   const [plano, setPlano] = useState(v?.plano || inicial.plano || "");
   const [tabelaIr, setTabelaIr] = useState(v?.tabela_ir ?? inicial.tabelaIr ?? "");
   return (
@@ -162,6 +166,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
             grupos={contas}
             valorInicial={v?.conta_id ?? inicial.contaId ?? ""}
             erro={e?.conta_id}
+            aoMudar={deQuem.aoMudarConta}
             dica={
               previdencia
                 ? "A instituição onde o plano está. O saldo do plano não entra no saldo dessa conta."
@@ -185,7 +190,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
             const q = new URLSearchParams({ de: "renda-fixa" });
             if (previdencia) q.set("previdencia", "1");
             if (inicial.id) q.set("titulo", inicial.id);
-            for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "plano", "tabela_ir"]) if (campo(c)) q.set(c, campo(c));
+            for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "plano", "tabela_ir", "empresa_id"]) if (campo(c)) q.set(c, campo(c));
             // O valor de hoje do título vai junto: na conta nova ele aparece já preenchido.
             if (campo("saldo_valor")) q.set("aplicado", campo("saldo_valor"));
             if (campo("saldo_data")) q.set("data", campo("saldo_data"));
@@ -197,6 +202,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
           {previdencia ? "+ Cadastrar nova conta (banco ou seguradora)" : "+ Cadastrar nova conta (banco ou corretora)"}
         </button>
       </div>
+      {!previdencia && <CampoDeQuem dono={deQuem.dono} aoMudar={deQuem.escolher} empresas={empresas} />}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
           {previdencia ? "Como acompanhar o valor" : "Como rende"}
@@ -426,7 +432,7 @@ export function FormMovimento({
       {previdencia && tipo === "aplicacao" && (
         <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
           <label className="flex cursor-pointer gap-3">
-            <input type="checkbox" name="lancar_despesa" value="sim" checked={despesa} onChange={(x) => setDespesa(x.target.checked)} className="mt-1" />
+            <Caixa name="lancar_despesa" value="sim" checked={despesa} onChange={(x) => setDespesa(x.target.checked)} className="mt-1" />
             <span>
               <span className="font-semibold">Lançar também como despesa paga</span>
               <span className="block text-sm text-muted">
@@ -459,7 +465,7 @@ export function FormMovimento({
       )}
       {tipo === "resgate" && (
         <label className="flex cursor-pointer gap-3">
-          <input type="checkbox" name="resgate_total" value="sim" checked={total} onChange={(x) => setTotal(x.target.checked)} className="mt-1" />
+          <Caixa name="resgate_total" value="sim" checked={total} onChange={(x) => setTotal(x.target.checked)} className="mt-1" />
           <span>
             <span className="font-semibold">Resgatei tudo</span>
             <span className="block text-sm text-muted">

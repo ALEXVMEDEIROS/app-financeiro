@@ -30,13 +30,13 @@ const BASE = "/patrimonio/investimentos";
 function erroDaCarteira(erro: { code?: string; message?: string } | null): string {
   if (erro?.message?.includes("quantidade negativa"))
     return "Essa venda deixaria a quantidade abaixo de zero em alguma data. Confira as datas e as quantidades das compras e vendas.";
-  return mensagemDeErro(erro, { "23505": "Você já cadastrou um ativo com esse código." });
+  return mensagemDeErro(erro, { "23505": "Já existe um ativo com esse código para o mesmo dono." });
 }
 
 /** Cria (sem id) ou altera (com id) um ativo. */
 export async function salvarAtivo(_anterior: EstadoInvestimento, formData: FormData): Promise<EstadoInvestimento> {
   const id = texto(formData, "id");
-  const valores = Object.fromEntries(["tipo", "codigo", "nome", "conta_id", "observacao"].map((c) => [c, texto(formData, c)]));
+  const valores = Object.fromEntries(["tipo", "codigo", "nome", "conta_id", "empresa_id", "observacao"].map((c) => [c, texto(formData, c)]));
   const { erros, ativo } = validarAtivo({
     tipo: valores.tipo,
     codigo: valores.codigo,
@@ -44,7 +44,7 @@ export async function salvarAtivo(_anterior: EstadoInvestimento, formData: FormD
     observacao: valores.observacao,
   });
   if (!ativo) return { erros, valores };
-  const campos = { ...ativo, conta_id: valores.conta_id || null };
+  const campos = { ...ativo, conta_id: valores.conta_id || null, empresa_id: valores.empresa_id || null };
   const supabase = await createClient();
   const { data, error } = await (id
     ? supabase.from("ativos").update(campos).eq("id", id).select("id").single()

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { dataValida, hojeEmSaoPaulo } from "@/lib/datas";
 import { lerValor } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
-import { carregarContas } from "../../dados";
+import { carregarContas, carregarEmpresasDonas } from "../../dados";
 import { FormTitulo } from "../formularios";
 
 export const metadata: Metadata = { title: "Nova renda fixa ou fundo · Sobra Vida", robots: { index: false } };
@@ -22,6 +22,7 @@ type Busca = Promise<{
   investido?: string;
   plano?: string;
   tabela_ir?: string;
+  empresa_id?: string;
 }>;
 
 async function Formulario({ searchParams }: { searchParams: Busca }) {
@@ -29,7 +30,7 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
   const supabase = await createClient();
   const b = await searchParams;
   const curto = (v?: string) => (v ?? "").slice(0, 120);
-  const contas = await carregarContas(supabase);
+  const [contas, empresas] = await Promise.all([carregarContas(supabase), carregarEmpresasDonas(supabase)]);
   const conta = contas[0]?.opcoes.some((o) => o.valor === b.conta) ? b.conta : undefined;
   return (
     <>
@@ -48,6 +49,7 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
           taxa: curto(b.taxa) || undefined,
           vencimento: /^\d{4}-\d{2}-\d{2}$/.test(b.vencimento ?? "") ? b.vencimento : undefined,
           contaId: conta,
+          empresaId: empresas.find((e) => e.id === b.empresa_id)?.id,
           saldoValor: lerValor(b.aplicado ?? "") ?? undefined,
           saldoData: dataValida(b.data ?? "") ? b.data : undefined,
           saldoInvestido: lerValor(b.investido ?? "") ?? undefined,
@@ -55,6 +57,7 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
           tabelaIr: curto(b.tabela_ir) || undefined,
         }}
         contas={contas}
+        empresas={empresas}
         hoje={hojeEmSaoPaulo()}
       />
     </>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
+import { CampoDeQuem, useDeQuem, type EmpresaDona } from "@/components/de-quem";
 import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
@@ -83,14 +84,15 @@ function Observacao({ inicial, erro }: { inicial?: string | null; erro?: string 
   );
 }
 
-export type DadosAtivo = { id?: string; tipo?: string; codigo?: string; nome?: string | null; contaId?: string | null; observacao?: string | null };
+export type DadosAtivo = { id?: string; tipo?: string; codigo?: string; nome?: string | null; contaId?: string | null; empresaId?: string | null; observacao?: string | null };
 
 /** Cadastro e edição do ativo (código, tipo, corretora). */
-export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; contas: GrupoDeOpcoes[] }) {
+export function FormAtivo({ inicial = {}, contas, empresas }: { inicial?: DadosAtivo; contas: GrupoDeOpcoes[]; empresas: EmpresaDona[] }) {
   const [estado, acao, salvando] = useActionState(salvarAtivo, {} as EstadoInvestimento);
   const router = useRouter();
   const v = estado.valores;
   const editando = Boolean(inicial.id);
+  const deQuem = useDeQuem(inicial.empresaId, empresas);
   return (
     <form action={acao} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
       {inicial.id && <input type="hidden" name="id" value={inicial.id} />}
@@ -136,6 +138,7 @@ export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; cont
             valorInicial={v?.conta_id ?? inicial.contaId ?? ""}
             vazio="Não informar"
             opcional
+            aoMudar={deQuem.aoMudarConta}
             dica="Onde o ativo está guardado; também é a conta sugerida para receber os proventos. Comprar e vender não muda o saldo dela."
           />
         )}
@@ -147,7 +150,7 @@ export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; cont
             const campo = (n: string) => String(new FormData(f).get(n) ?? "").trim();
             const q = new URLSearchParams({ de: "investimentos" });
             if (inicial.id) q.set("ativo", inicial.id);
-            for (const c of ["tipo", "codigo", "nome"]) if (campo(c)) q.set(c, campo(c));
+            for (const c of ["tipo", "codigo", "nome", "empresa_id"]) if (campo(c)) q.set(c, campo(c));
             router.push(`/contas/nova?${q.toString()}`);
           }}
           className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
@@ -155,6 +158,7 @@ export function FormAtivo({ inicial = {}, contas }: { inicial?: DadosAtivo; cont
           + Cadastrar nova conta da corretora
         </button>
       </div>
+      <CampoDeQuem dono={deQuem.dono} aoMudar={deQuem.escolher} empresas={empresas} />
       <Observacao inicial={v?.observacao ?? inicial.observacao} erro={estado.erros?.observacao} />
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">

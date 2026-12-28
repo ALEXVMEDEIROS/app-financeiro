@@ -3,13 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { SeloDaEmpresa } from "@/components/de-quem";
 import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoProvento, nomeDoTipoAtivo, ordenarOperacoes, type Operacao } from "@/lib/investimentos";
 import { createClient } from "@/lib/supabase/server";
 import { apagarCotacao, apagarOperacao } from "../acoes";
-import { carregarCategoriasDeReceita, carregarContas } from "../dados";
+import { carregarCategoriasDeReceita, carregarContas, carregarEmpresasDonas } from "../dados";
 import { ExcluirAtivo, FormAtivo, FormCotacao, FormOperacao } from "../formularios";
 
 export const metadata: Metadata = { title: "Investimentos · Sobra Vida", robots: { index: false } };
@@ -48,13 +49,14 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const busca = await searchParams;
   const hoje = hojeEmSaoPaulo();
   const supabase = await createClient();
-  const { data: ativo } = await supabase.from("ativos").select("id, codigo, nome, tipo, conta_id, observacao").eq("id", id).maybeSingle();
+  const { data: ativo } = await supabase.from("ativos").select("id, codigo, nome, tipo, conta_id, empresa_id, observacao").eq("id", id).maybeSingle();
   if (!ativo) notFound();
-  const [operacoesR, cotacoesR, contas, receita] = await Promise.all([
+  const [operacoesR, cotacoesR, contas, receita, empresas] = await Promise.all([
     supabase.from("operacoes_ativos").select("id, tipo, data, quantidade, preco, custos, valor, tipo_provento, lancamento_id, observacao, criado_em").eq("ativo_id", id),
     supabase.from("cotacoes_ativos").select("id, data, preco").eq("ativo_id", id).order("data", { ascending: false }),
     carregarContas(supabase),
     carregarCategoriasDeReceita(supabase),
+    carregarEmpresasDonas(supabase),
   ]);
   const operacoes = operacoesR.data ?? [];
   const cotacoes = cotacoesR.data ?? [];
@@ -84,6 +86,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
           {nomeDoTipoAtivo(ativo.tipo)}
           {ativo.nome && <> · {ativo.nome}</>}
         </p>
+        <SeloDaEmpresa empresa={empresas.find((e) => e.id === ativo.empresa_id)} />
       </div>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Posição">
@@ -210,8 +213,9 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         <div className="mt-3 flex flex-col gap-4">
           <FormAtivo
             key={contaNova ?? ""}
-            inicial={{ id: ativo.id, tipo: ativo.tipo, codigo: ativo.codigo, nome: ativo.nome, contaId: contaNova ?? ativo.conta_id, observacao: ativo.observacao }}
+            inicial={{ id: ativo.id, tipo: ativo.tipo, codigo: ativo.codigo, nome: ativo.nome, contaId: contaNova ?? ativo.conta_id, empresaId: ativo.empresa_id, observacao: ativo.observacao }}
             contas={contas}
+            empresas={empresas}
           />
           <div>
             <ExcluirAtivo id={ativo.id} codigo={ativo.codigo} />

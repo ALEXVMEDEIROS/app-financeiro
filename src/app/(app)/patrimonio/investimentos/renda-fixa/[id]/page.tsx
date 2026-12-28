@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { SeloDaEmpresa } from "@/components/de-quem";
 import { Ajuda } from "@/components/ui/ajuda";
 import { dataValida, formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda, lerValor } from "@/lib/dinheiro";
@@ -21,7 +22,7 @@ import {
   type Movimento,
 } from "@/lib/renda-fixa";
 import { createClient } from "@/lib/supabase/server";
-import { carregarCategoriasDeDespesa, carregarContas } from "../../dados";
+import { carregarCategoriasDeDespesa, carregarContas, carregarEmpresasDonas } from "../../dados";
 import { apagarMovimento } from "../acoes";
 import { ExcluirTitulo, FormMovimento, FormTitulo } from "../formularios";
 
@@ -73,19 +74,20 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const supabase = await createClient();
   const { data: titulo } = await supabase
     .from("titulos_renda_fixa")
-    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao, plano, tabela_ir, moeda")
+    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao, plano, tabela_ir, moeda, empresa_id")
     .eq("id", id)
     .maybeSingle();
   if (!titulo) notFound();
   if (ehEmDolar(titulo)) redirect(caminhoDoTitulo(titulo));
   const previdencia = titulo.tipo === TIPO_PREVIDENCIA;
-  const [movimentosR, contas, categoriasDespesa] = await Promise.all([
+  const [movimentosR, contas, categoriasDespesa, empresas] = await Promise.all([
     supabase
       .from("movimentos_renda_fixa")
       .select("id, tipo, data, valor, investido, resgate_total, observacao, criado_em, lancamento_id")
       .eq("titulo_id", id),
     carregarContas(supabase),
     previdencia ? carregarCategoriasDeDespesa(supabase) : Promise.resolve(null),
+    carregarEmpresasDonas(supabase),
   ]);
   const movimentos = (movimentosR.data ?? []) as (Movimento & { id: string; observacao: string | null; lancamento_id: string | null })[];
   // A conta e a categoria da última contribuição lançada viram a sugestão da próxima.
@@ -135,6 +137,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
           · {previdencia && titulo.indexador !== "informado" ? `estimativa por ${descreverTaxa(titulo.indexador, titulo.taxa)}` : descreverTaxa(titulo.indexador, titulo.taxa)}
           {titulo.vencimento && <> · vence em {formatarData(titulo.vencimento)}</>}
         </p>
+        <SeloDaEmpresa empresa={empresas.find((e) => e.id === titulo.empresa_id)} />
       </div>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Valor">
@@ -286,11 +289,13 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
               taxa: String(Number(titulo.taxa)).replace(".", ","),
               vencimento: titulo.vencimento,
               contaId: contaNova ?? titulo.conta_id,
+              empresaId: titulo.empresa_id,
               observacao: titulo.observacao,
               plano: titulo.plano,
               tabelaIr: titulo.tabela_ir,
             }}
             contas={contas}
+            empresas={empresas}
           />
           <div>
             <ExcluirTitulo id={titulo.id} nome={titulo.nome} previdencia={previdencia} />

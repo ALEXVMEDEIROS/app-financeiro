@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
+import { CampoDeQuem, useDeQuem, type EmpresaDona } from "@/components/de-quem";
 import { AvisoErro, Campo } from "@/components/campo";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
+import { Caixa } from "@/components/ui/caixa";
 import { CampoData, CampoValor, SelecaoAgrupada } from "@/components/ui/campos";
 import { Radio } from "@/components/ui/radio";
 import { formatarData } from "@/lib/datas";
@@ -170,13 +172,15 @@ export type DadosExterior = {
   taxa: string;
   vencimento: string | null;
   observacao: string | null;
+  empresa_id: string | null;
 };
 
 /** Cadastro (com o saldo de hoje) e edição do investimento em dólar. */
-export function FormExterior({ inicial, hoje, dolar }: { inicial?: DadosExterior; hoje: string; dolar: Dolar | null }) {
+export function FormExterior({ inicial, hoje, dolar, empresas, empresaId }: { inicial?: DadosExterior; hoje: string; dolar: Dolar | null; empresas: EmpresaDona[]; empresaId?: string }) {
   const [estado, acao, salvando] = useActionState(salvarExterior, {} as EstadoExterior);
   const v = estado.valores;
   const e = estado.erros;
+  const deQuem = useDeQuem(inicial?.empresa_id ?? empresaId, empresas);
   const [tipo, setTipo] = useState(v?.tipo || inicial?.tipo || "");
   const [indexador, setIndexador] = useState(v?.indexador || inicial?.indexador || "informado");
   return (
@@ -215,6 +219,7 @@ export function FormExterior({ inicial, hoje, dolar }: { inicial?: DadosExterior
         valorInicial={v?.instituicao ?? inicial?.instituicao ?? ""}
         erro={e?.instituicao}
       />
+      <CampoDeQuem dono={deQuem.dono} aoMudar={deQuem.escolher} empresas={empresas} />
       {TIPOS_COM_TAXA.has(tipo) && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
@@ -359,7 +364,7 @@ export function FormMovimentoExterior({
       {tipo === "saldo_inicial" && <InvestidoNoComeco valores={v} erros={e} />}
       {tipo === "resgate" && (
         <label className="flex cursor-pointer gap-3">
-          <input type="checkbox" name="resgate_total" value="sim" checked={total} onChange={(x) => setTotal(x.target.checked)} className="mt-1" />
+          <Caixa name="resgate_total" value="sim" checked={total} onChange={(x) => setTotal(x.target.checked)} className="mt-1" />
           <span>
             <span className="font-semibold">Resgatei tudo</span>
             <span className="block text-sm text-muted">O investimento fica zerado e vai para a lista dos resgatados.</span>
