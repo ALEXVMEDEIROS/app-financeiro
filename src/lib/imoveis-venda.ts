@@ -1,5 +1,7 @@
 // Imóveis para venda: a pessoa (ou a empresa dela) compra o terreno, constrói, regulariza e vende.
-// Cada pagamento é um gasto do imóvel; na venda, lucro = venda − tudo o que foi gasto.
+// O que ela põe no imóvel é um investimento: saldo inicial (o que já tinha investido ao cadastrar)
+// + cada pagamento. O custo é dividido por igual entre as unidades; o resultado de cada venda é
+// preço − custo das unidades vendidas − custos só daquela venda (corretagem, por exemplo).
 // Visão gerencial: não apura impostos nem substitui a contabilidade.
 
 import { dataValida } from "./datas";
@@ -7,71 +9,127 @@ import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "./dinheiro";
 
 export const ETAPAS = [
   { valor: "terreno", rotulo: "Terreno (compra, ITBI, escritura)" },
-  { valor: "projeto", rotulo: "Projeto e licenças" },
+  { valor: "projeto", rotulo: "Projetos e licenças" },
   { valor: "material", rotulo: "Material de construção" },
   { valor: "mao_de_obra", rotulo: "Mão de obra" },
+  { valor: "administracao", rotulo: "Administração da obra" },
   { valor: "regularizacao", rotulo: "Regularização (habite-se, averbação, INSS da obra)" },
   { valor: "impostos", rotulo: "Impostos e taxas" },
-  { valor: "venda", rotulo: "Custos da venda (corretagem, anúncio)" },
+  { valor: "venda", rotulo: "Custos da venda (corretagem, cartório, anúncio)" },
   { valor: "outros", rotulo: "Outros gastos" },
 ] as const;
 
-export const nomeDaEtapa = (e: string) => (ETAPAS.find((x) => x.valor === e)?.rotulo ?? "Outros gastos").replace(/ \(.*\)$/, "");
+export const nomeDaEtapa = (e: string) => e === "saldo_inicial" ? "Saldo inicial" : (ETAPAS.find((x) => x.valor === e)?.rotulo ?? "Outros gastos").replace(/ \(.*\)$/, "");
 
-export type Gasto = { etapa: string; data: string; valor: number };
-export type Venda = { data_venda: string | null; valor_venda: number | null; valor_previsto: number | null };
+export type Imovel = { unidades: number; saldo_inicial: number; data_saldo_inicial: string; valor_previsto: number | null };
+/** venda_id: custo só daquela venda; sem ele, o gasto é dividido entre todas as unidades. */
+export type Gasto = { etapa: string; data: string; valor: number; venda_id: string | null };
+export type Venda = { id: string; data: string; valor: number; unidades: number };
+
+export type ResultadoDaVenda = {
+  id: string;
+  /** Parte do investimento que cabe às unidades vendidas. */
+  custo: number;
+  /** Corretagem, cartório e outros gastos só desta venda. */
+  custosDaVenda: number;
+  /** Preço − custo − custos da venda. */
+  lucro: number;
+  /** Lucro sobre custo + custos da venda, em %. */
+  retorno: number | null;
+};
 
 export type Apuracao = {
-  gasto: number;
+  /** Tudo o que foi posto no imóvel: saldo inicial + todos os pagamentos. */
+  investido: number;
+  pagamentos: number;
+  /** Do investido, sem os custos ligados a uma venda, dividido pelas unidades. */
+  custoPorUnidade: number;
+  /** O que ainda está investido: o custo das unidades não vendidas. É o que vale no patrimônio. */
+  emAberto: number;
   porEtapa: { etapa: string; valor: number; percentual: number }[];
+  unidadesVendidas: number;
+  /** Todas as unidades vendidas. */
   vendido: boolean;
-  /** Venda − gastos; nulo enquanto não vende. */
+  ultimaVenda: string | null;
+  recebido: number;
+  vendas: ResultadoDaVenda[];
+  /** Soma do resultado das vendas; nulo se nada foi vendido. */
   lucro: number | null;
-  /** Lucro sobre o que foi gasto, em %. */
   retorno: number | null;
-  /** Meses do primeiro gasto até a venda. */
+  /** Meses do início do investimento até a última venda, com tudo vendido. */
   meses: number | null;
-  /** Valor previsto − gastos até agora, se ainda não vendeu e há previsão. */
+  /** Previsto para o imóvel inteiro − investido, enquanto há unidade à venda. */
   lucroPrevisto: number | null;
 };
 
 const centavos = (n: number) => Math.round(Number(n) * 100);
+const somar = <T extends { valor: number }>(l: T[]) => l.reduce((s, x) => s + centavos(x.valor), 0);
 
-export function apurar(gastos: Gasto[], venda: Venda): Apuracao {
-  const total = gastos.reduce((s, g) => s + centavos(g.valor), 0);
-  const porEtapa = ETAPAS.map((e) => gastos.filter((g) => g.etapa === e.valor).reduce((s, g) => s + centavos(g.valor), 0))
-    .map((c, i) => ({ etapa: ETAPAS[i].valor as string, valor: c / 100, percentual: total ? (c / total) * 100 : 0 }))
-    .filter((e) => e.valor > 0);
-  const vendido = venda.data_venda !== null && venda.valor_venda !== null;
-  const lucro = vendido ? (centavos(venda.valor_venda!) - total) / 100 : null;
-  const primeira = gastos.map((g) => g.data).sort()[0];
+export function apurar(imovel: Imovel, gastos: Gasto[], vendas: Venda[]): Apuracao {
+  const saldo = centavos(imovel.saldo_inicial);
+  const pagamentos = somar(gastos);
+  const investido = saldo + pagamentos;
+  const obra = saldo + somar(gastos.filter((g) => !g.venda_id));
+  /** Custo do que resta depois de vender n unidades (a última venda leva os centavos que sobrarem). */
+  const resta = (n: number) => Math.round((obra * (imovel.unidades - n)) / imovel.unidades);
+
+  let vendidas = 0;
+  const emOrdem = [...vendas].sort((a, b) => a.data.localeCompare(b.data) || a.id.localeCompare(b.id));
+  const resultados = emOrdem.map((v) => {
+    const custo = resta(vendidas) - resta(vendidas + v.unidades);
+    vendidas += v.unidades;
+    const custosDaVenda = somar(gastos.filter((g) => g.venda_id === v.id));
+    const lucro = centavos(v.valor) - custo - custosDaVenda;
+    const base = custo + custosDaVenda;
+    return { id: v.id, custo: custo / 100, custosDaVenda: custosDaVenda / 100, lucro: lucro / 100, retorno: base > 0 ? (lucro / base) * 100 : null };
+  });
+  const vendido = vendidas >= imovel.unidades;
+  const lucro = resultados.reduce((s, r) => s + centavos(r.lucro), 0);
+  const custoDoVendido = resultados.reduce((s, r) => s + centavos(r.custo) + centavos(r.custosDaVenda), 0);
+  const ultimaVenda = emOrdem.at(-1)?.data ?? null;
+
+  const partes = [["saldo_inicial", saldo], ...ETAPAS.map((e) => [e.valor, somar(gastos.filter((g) => g.etapa === e.valor))])] as [string, number][];
+  const inicio = [...(saldo > 0 ? [imovel.data_saldo_inicial] : []), ...gastos.map((g) => g.data)].sort()[0];
   let meses: number | null = null;
-  if (vendido && primeira && primeira <= venda.data_venda!) {
-    const [a1, m1, d1] = primeira.split("-").map(Number);
-    const [a2, m2, d2] = venda.data_venda!.split("-").map(Number);
+  if (vendido && inicio && inicio <= ultimaVenda!) {
+    const [a1, m1, d1] = inicio.split("-").map(Number);
+    const [a2, m2, d2] = ultimaVenda!.split("-").map(Number);
     meses = (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
   }
   return {
-    gasto: total / 100,
-    porEtapa,
+    investido: investido / 100,
+    pagamentos: pagamentos / 100,
+    custoPorUnidade: Math.round(obra / imovel.unidades) / 100,
+    emAberto: vendido ? 0 : resta(vendidas) / 100,
+    porEtapa: partes.filter(([, c]) => c > 0).map(([etapa, c]) => ({ etapa, valor: c / 100, percentual: (c / investido) * 100 })),
+    unidadesVendidas: vendidas,
     vendido,
-    lucro,
-    retorno: lucro !== null && total > 0 ? (lucro / (total / 100)) * 100 : null,
+    ultimaVenda,
+    recebido: somar(vendas) / 100,
+    vendas: resultados,
+    lucro: vendas.length ? lucro / 100 : null,
+    retorno: vendas.length && custoDoVendido > 0 ? (lucro / custoDoVendido) * 100 : null,
     meses,
-    lucroPrevisto: !vendido && venda.valor_previsto !== null ? (centavos(venda.valor_previsto) - total) / 100 : null,
+    lucroPrevisto: !vendido && imovel.valor_previsto !== null ? (centavos(imovel.valor_previsto) - investido) / 100 : null,
   };
 }
 
 export type ErrosImovel = {
   nome?: string;
+  unidades?: string;
+  saldo_inicial?: string;
+  data_saldo_inicial?: string;
   valor_previsto?: string;
   observacao?: string;
   etapa?: string;
   data?: string;
   valor?: string;
+  credor?: string;
   descricao?: string;
   data_venda?: string;
   valor_venda?: string;
+  unidades_venda?: string;
+  descricao_venda?: string;
 };
 
 const valorObrigatorio = (texto: string, falta: string): { valor?: number; erro?: string } => {
@@ -86,11 +144,23 @@ const conferirData = (data: string, hoje: string, falta: string): string | undef
   if (data > hoje) return "A data não pode ser no futuro.";
 };
 
-export function validarImovel(e: { nome: string; valorPrevisto: string; observacao: string }) {
+const inteiro = (t: string) => (/^\d{1,4}$/.test(t.trim()) ? Number(t) : NaN);
+
+export function validarImovel(
+  e: { nome: string; unidades: string; saldoInicial: string; dataSaldo: string; valorPrevisto: string; observacao: string },
+  hoje: string,
+) {
   const erros: ErrosImovel = {};
   const nome = e.nome.trim();
   if (!nome) erros.nome = "Dê um nome ao imóvel, como \"Casa da Rua das Flores\".";
   else if (nome.length > 120) erros.nome = "Use até 120 letras.";
+  const unidades = inteiro(e.unidades);
+  if (!(unidades >= 1 && unidades <= 1000)) erros.unidades = "Digite quantas unidades são, de 1 a 1000. Uma casa é 1.";
+  // Em branco vale zero: a obra começa do nada.
+  const saldo = e.saldoInicial.trim() ? lerValor(e.saldoInicial) : 0;
+  if (saldo === null || saldo < 0) erros.saldo_inicial = "Digite o valor já investido, ou zero se está começando agora.";
+  else if (saldo > VALOR_MAXIMO) erros.saldo_inicial = TEXTO_VALOR_MAXIMO;
+  erros.data_saldo_inicial = conferirData(e.dataSaldo, hoje, "Informe a data do saldo inicial.");
   let previsto: number | null = null;
   if (e.valorPrevisto.trim()) {
     const r = valorObrigatorio(e.valorPrevisto, "Digite um valor maior que zero ou deixe em branco.");
@@ -101,28 +171,47 @@ export function validarImovel(e: { nome: string; valorPrevisto: string; observac
   if (observacao.length > 500) erros.observacao = "Use até 500 letras.";
   for (const c of Object.keys(erros) as (keyof ErrosImovel)[]) if (!erros[c]) delete erros[c];
   if (Object.keys(erros).length) return { erros };
-  return { erros, imovel: { nome, valor_previsto: previsto, observacao: observacao || null } };
+  return { erros, imovel: { nome, unidades, saldo_inicial: saldo!, data_saldo_inicial: e.dataSaldo, valor_previsto: previsto, observacao: observacao || null } };
 }
 
-export function validarGasto(e: { etapa: string; data: string; valor: string; descricao: string }, hoje: string) {
+export function validarGasto(e: { etapa: string; data: string; valor: string; credor: string; descricao: string }, hoje: string) {
   const erros: ErrosImovel = {};
   if (!ETAPAS.some((x) => x.valor === e.etapa)) erros.etapa = "Escolha com o que foi o gasto.";
   const data = conferirData(e.data, hoje, "Informe a data do pagamento.");
   if (data) erros.data = data;
   const v = valorObrigatorio(e.valor, "Digite o valor pago.");
   if (v.erro) erros.valor = v.erro;
+  const credor = e.credor.trim();
+  if (credor.length > 120) erros.credor = "Use até 120 letras.";
   const descricao = e.descricao.trim();
   if (descricao.length > 200) erros.descricao = "Use até 200 letras.";
   if (Object.keys(erros).length) return { erros };
-  return { erros, gasto: { etapa: e.etapa, data: e.data, valor: v.valor!, descricao: descricao || null } };
+  return { erros, gasto: { etapa: e.etapa, data: e.data, valor: v.valor!, credor: credor || null, descricao: descricao || null } };
 }
 
-export function validarVenda(e: { data: string; valor: string }, hoje: string) {
+/** restantes: unidades ainda à venda. */
+export function validarVenda(e: { data: string; valor: string; unidades: string; descricao: string }, hoje: string, restantes: number) {
   const erros: ErrosImovel = {};
   const data = conferirData(e.data, hoje, "Informe a data da venda.");
   if (data) erros.data_venda = data;
   const v = valorObrigatorio(e.valor, "Digite por quanto vendeu.");
   if (v.erro) erros.valor_venda = v.erro;
+  const unidades = inteiro(e.unidades);
+  if (!(unidades >= 1)) erros.unidades_venda = "Digite quantas unidades foram vendidas.";
+  else if (unidades > restantes) erros.unidades_venda = restantes === 1 ? "Só falta vender 1 unidade." : `Só faltam vender ${restantes} unidades.`;
+  const descricao = e.descricao.trim();
+  if (descricao.length > 120) erros.descricao_venda = "Use até 120 letras.";
   if (Object.keys(erros).length) return { erros };
-  return { erros, venda: { data_venda: e.data, valor_venda: v.valor! } };
+  return { erros, venda: { data: e.data, valor: v.valor!, unidades, descricao: descricao || null } };
+}
+
+/** Total investido depois de cada pagamento, como numa planilha de obra. A lista vem do mais novo para o mais antigo. */
+export function totaisAcumulados(saldoInicial: number, gastos: { id: string; valor: number }[]): Map<string, number> {
+  const totais = new Map<string, number>();
+  let soma = centavos(saldoInicial);
+  for (const g of [...gastos].reverse()) {
+    soma += centavos(g.valor);
+    totais.set(g.id, soma / 100);
+  }
+  return totais;
 }

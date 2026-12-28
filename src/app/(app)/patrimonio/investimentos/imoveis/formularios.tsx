@@ -11,10 +11,64 @@ import { lerValor } from "@/lib/dinheiro";
 import { ETAPAS } from "@/lib/imoveis-venda";
 import { excluirImovel, registrarVenda, salvarGasto, salvarImovel, type EstadoImovel } from "./acoes";
 
-export type DadosImovel = { id: string; nome: string; empresa_id: string | null; valor_previsto: number | null; observacao: string | null };
+export type DadosImovel = {
+  id: string;
+  nome: string;
+  empresa_id: string | null;
+  unidades: number;
+  saldo_inicial: number;
+  data_saldo_inicial: string;
+  valor_previsto: number | null;
+  observacao: string | null;
+};
+
+/** Campo de texto curto, opcional. */
+function Texto({ id, rotulo, inicial, erro, dica, max, lista }: { id: string; rotulo: string; inicial?: string; erro?: string; dica: string; max: number; lista?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {rotulo} <span className="font-normal text-muted">(opcional)</span>
+      </label>
+      <input
+        key={inicial ?? ""}
+        id={id}
+        name={id}
+        autoComplete="off"
+        maxLength={max}
+        list={lista}
+        defaultValue={inicial ?? ""}
+        aria-describedby={`${id}-ajuda`}
+        className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      />
+      <p id={`${id}-ajuda`} className={`text-sm ${erro ? "text-neg" : "text-muted"}`}>{erro ?? dica}</p>
+    </div>
+  );
+}
+
+function Quantidade({ id, rotulo, inicial, max, erro, dica }: { id: string; rotulo: string; inicial: string; max: number; erro?: string; dica?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">{rotulo}</label>
+      <input
+        key={inicial}
+        id={id}
+        name={id}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={max}
+        defaultValue={inicial}
+        aria-invalid={Boolean(erro)}
+        aria-describedby={`${id}-ajuda`}
+        className={`min-h-11 w-full rounded-lg border bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${erro ? "border-neg" : "border-line"}`}
+      />
+      <p id={`${id}-ajuda`} className={`text-sm ${erro ? "text-neg" : "text-muted"}`}>{erro ?? dica}</p>
+    </div>
+  );
+}
 
 /** Cadastro e edição do imóvel. */
-export function FormImovel({ inicial, empresas, empresaId }: { inicial?: DadosImovel; empresas: EmpresaDona[]; empresaId?: string }) {
+export function FormImovel({ inicial, empresas, empresaId, hoje }: { inicial?: DadosImovel; empresas: EmpresaDona[]; empresaId?: string; hoje: string }) {
   const [estado, acao, salvando] = useActionState(salvarImovel, {} as EstadoImovel);
   const v = estado.valores;
   const e = estado.erros;
@@ -29,15 +83,40 @@ export function FormImovel({ inicial, empresas, empresaId }: { inicial?: DadosIm
         autoComplete="off"
         valorInicial={v?.nome ?? inicial?.nome}
         erro={e?.nome}
-        dica='Do jeito que você reconhece, como "Casa da Rua das Flores" ou "Lote 12".'
+        dica='Do jeito que você reconhece, como "Casa da Rua das Flores" ou "Residencial das Flores".'
       />
       <CampoDeQuem dono={deQuem.dono} aoMudar={deQuem.escolher} empresas={empresas} />
+      <Quantidade
+        id="unidades"
+        rotulo="Número de unidades"
+        inicial={v?.unidades ?? String(inicial?.unidades ?? 1)}
+        max={1000}
+        erro={e?.unidades}
+        dica="Uma casa é 1. Um prédio com 4 apartamentos são 4: o custo é dividido por igual e você vende um a um."
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CampoValor
+          id="saldo_inicial"
+          rotulo="Saldo inicial (já investido)"
+          valorInicial={lerValor(v?.saldo_inicial ?? "") ?? inicial?.saldo_inicial ?? 0}
+          erro={e?.saldo_inicial}
+          dica="Tudo o que já gastou neste imóvel até agora. Começando do zero, deixe 0,00."
+        />
+        <CampoData
+          key={`ds-${v?.data_saldo_inicial ?? ""}`}
+          id="data_saldo_inicial"
+          rotulo="Data do saldo inicial"
+          valorInicial={v?.data_saldo_inicial || inicial?.data_saldo_inicial || hoje}
+          erro={e?.data_saldo_inicial}
+          dica="Depois desta data, registre cada pagamento novo."
+        />
+      </div>
       <CampoValor
         id="valor_previsto"
-        rotulo="Por quanto espera vender (opcional)"
+        rotulo="Por quanto espera vender tudo (opcional)"
         valorInicial={lerValor(v?.valor_previsto ?? "") ?? inicial?.valor_previsto ?? undefined}
         erro={e?.valor_previsto}
-        dica="Para ver o lucro previsto enquanto a obra anda. Dá para mudar depois."
+        dica="Some todas as unidades. Serve para ver o lucro previsto enquanto a obra anda; dá para mudar depois."
       />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="imovel_observacao" className="text-sm font-semibold">
@@ -129,10 +208,24 @@ function TambemLancar({ tipo, estado, opcoes }: { tipo: "despesa" | "receita"; e
   );
 }
 
-export function FormGasto({ imovelId, hoje, opcoes }: { imovelId: string; hoje: string; opcoes: OpcoesLancamento }) {
+/** vendas: as já registradas, quando há mais de uma unidade, para ligar o custo à venda certa. */
+export function FormGasto({
+  imovelId,
+  hoje,
+  opcoes,
+  credores,
+  vendas,
+}: {
+  imovelId: string;
+  hoje: string;
+  opcoes: OpcoesLancamento;
+  credores: string[];
+  vendas: { valor: string; rotulo: string }[];
+}) {
   const [estado, acao, salvando] = useActionState(salvarGasto, {} as EstadoImovel);
   const v = estado.valores;
   const e = estado.erros;
+  const [etapa, setEtapa] = useState(v?.etapa ?? "");
   return (
     <form action={acao} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="imovel_id" value={imovelId} />
@@ -143,54 +236,89 @@ export function FormGasto({ imovelId, hoje, opcoes }: { imovelId: string; hoje: 
         grupos={[{ grupo: "", opcoes: [...ETAPAS] }]}
         valorInicial={v?.etapa}
         erro={e?.etapa}
+        aoMudar={setEtapa}
       />
+      {etapa === "venda" && vendas.length > 0 && (
+        <SelecaoAgrupada
+          key={`venda-${v?.venda_id ?? ""}`}
+          id="venda_id"
+          rotulo="De qual venda"
+          grupos={[{ grupo: "", opcoes: vendas }]}
+          vazio="De todas as unidades"
+          opcional
+          valorInicial={v?.venda_id ?? vendas[0].valor}
+          dica="O custo sai só do resultado dessa venda."
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoData key={`data-${v?.data ?? ""}`} id="data" rotulo="Data do pagamento" valorInicial={v?.data || hoje} erro={e?.data} />
         <CampoValor id="valor" rotulo="Valor pago" valorInicial={lerValor(v?.valor ?? "") ?? undefined} erro={e?.valor} />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="descricao" className="text-sm font-semibold">
-          Descrição <span className="font-normal text-muted">(opcional)</span>
-        </label>
-        <input
-          key={`desc-${v?.descricao ?? ""}`}
-          id="descricao"
-          name="descricao"
-          autoComplete="off"
-          maxLength={200}
-          defaultValue={v?.descricao ?? ""}
-          className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        />
-        <p className={`text-sm ${e?.descricao ? "text-neg" : "text-muted"}`}>{e?.descricao ?? "Ex.: cimento e areia, pedreiro de março, habite-se."}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Texto id="credor" rotulo="Credor" inicial={v?.credor} erro={e?.credor} dica="Quem recebeu: loja, pedreiro, cartório." max={120} lista="lista-credores" />
+        <Texto id="descricao" rotulo="Histórico" inicial={v?.descricao} erro={e?.descricao} dica="Ex.: cimento e areia, semana 12, habite-se." max={200} />
       </div>
+      <datalist id="lista-credores">
+        {credores.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
       <TambemLancar tipo="despesa" estado={estado} opcoes={opcoes} />
       <AvisoErro mensagem={estado.mensagem} />
       <div>
-        <Botao type="submit" disabled={salvando}>{salvando ? "Salvando…" : "Registrar gasto"}</Botao>
+        <Botao type="submit" disabled={salvando}>{salvando ? "Salvando…" : "Registrar pagamento"}</Botao>
       </div>
     </form>
   );
 }
 
-export function FormVenda({ imovelId, hoje, previsto, opcoes }: { imovelId: string; hoje: string; previsto: number | null; opcoes: OpcoesLancamento }) {
+/** previsto: por unidade. restantes: unidades ainda à venda. */
+export function FormVenda({
+  imovelId,
+  hoje,
+  previsto,
+  unidades,
+  restantes,
+  opcoes,
+}: {
+  imovelId: string;
+  hoje: string;
+  previsto: number | null;
+  unidades: number;
+  restantes: number;
+  opcoes: OpcoesLancamento;
+}) {
   const [estado, acao, salvando] = useActionState(registrarVenda, {} as EstadoImovel);
   const v = estado.valores;
   const e = estado.erros;
   return (
     <form action={acao} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="imovel_id" value={imovelId} />
+      {unidades > 1 && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Texto id="descricao_venda" rotulo="O que vendeu" inicial={v?.descricao_venda} erro={e?.descricao_venda} dica="Ex.: Apto 01." max={120} />
+          <Quantidade
+            id="unidades_venda"
+            rotulo="Quantas unidades"
+            inicial={v?.unidades_venda ?? "1"}
+            max={restantes}
+            erro={e?.unidades_venda}
+            dica={restantes === 1 ? "Falta vender 1." : `Faltam vender ${restantes}.`}
+          />
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoData key={`dv-${v?.data_venda ?? ""}`} id="data_venda" rotulo="Data da venda" valorInicial={v?.data_venda || hoje} erro={e?.data_venda} />
         <CampoValor id="valor_venda" rotulo="Valor da venda" valorInicial={lerValor(v?.valor_venda ?? "") ?? previsto ?? undefined} erro={e?.valor_venda} />
       </div>
       <p className="text-sm text-muted">
-        Digite o valor cheio da venda. Corretagem, impostos e outros custos entram como gastos do imóvel, antes ou depois da venda, e o
-        lucro se ajusta.
+        Digite o valor cheio da venda. Corretagem, cartório e impostos entram em &ldquo;Registrar pagamento&rdquo;, como custos da
+        venda, antes ou depois: o resultado se ajusta.
       </p>
       <TambemLancar tipo="receita" estado={estado} opcoes={opcoes} />
       <AvisoErro mensagem={estado.mensagem} />
       <div>
-        <Botao type="submit" disabled={salvando}>{salvando ? "Salvando…" : "Registrar venda e ver o lucro"}</Botao>
+        <Botao type="submit" disabled={salvando}>{salvando ? "Salvando…" : "Registrar venda e ver o resultado"}</Botao>
       </div>
     </form>
   );
@@ -206,7 +334,7 @@ export function ExcluirImovel({ id, nome }: { id: string; nome: string }) {
       <input type="hidden" name="id" value={id} />
       <p className="font-semibold">Excluir {nome} de vez?</p>
       <p className="text-sm text-muted">
-        A lista de gastos e a apuração deste imóvel somem. As despesas e receitas que foram para Lançamentos continuam lá. Se você vendeu,
+        A lista de pagamentos, as vendas e a apuração deste imóvel somem. As despesas e receitas que foram para Lançamentos continuam lá. Se você vendeu,
         prefira registrar a venda: o histórico fica.
       </p>
       <AvisoErro mensagem={estado.mensagem} />

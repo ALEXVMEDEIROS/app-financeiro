@@ -29,6 +29,7 @@ const ORIGEM: Record<NomeTabela, string> = {
   titulos_de_renda_fixa: "titulos_renda_fixa",
   movimentos_de_renda_fixa: "movimentos_renda_fixa",
   imoveis_para_venda: "imoveis_venda",
+  vendas_dos_imoveis: "vendas_imoveis",
   gastos_dos_imoveis: "gastos_imoveis",
   plano_para_o_futuro: "planos_futuro",
 };
