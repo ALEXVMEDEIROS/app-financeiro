@@ -3,7 +3,7 @@
 
 import { ehEmDolar, caminhoDoTitulo, formatarDolar, nomeDoTipoExterior } from "./dolar";
 import { calcularPosicao, nomeDoTipoAtivo, type Operacao } from "./investimentos";
-import type { ImovelCarregado } from "./imoveis-venda-servidor";
+import { textoDasUnidades, type ImovelCarregado } from "./imoveis-venda-servidor";
 import { nomeDoTipoRendaFixa } from "./renda-fixa";
 import type { TituloCarregado } from "./renda-fixa-servidor";
 import type { createClient } from "./supabase/server";
@@ -14,7 +14,7 @@ export type ItemDaEmpresa = { id: string; nome: string; tipo: string; href: stri
 export type InvestimentosDaEmpresa = {
   id: string;
   nome: string;
-  /** Com saldo hoje, do maior para o menor. Imóvel em obra entra pelo que já foi gasto. */
+  /** Com saldo hoje, do maior para o menor. Imóvel entra pelo que foi investido no que ainda não foi vendido. */
   itens: ItemDaEmpresa[];
   /** Sem saldo: vendidos, resgatados ou ainda sem aplicação. Não somam. */
   semSaldo: ItemDaEmpresa[];
@@ -71,8 +71,8 @@ export async function carregarInvestimentosDasEmpresas(
       nome: i.nome,
       tipo: "Imóvel para venda",
       href: `/patrimonio/investimentos/imoveis/${i.id}`,
-      valor: i.apuracao.vendido ? 0 : i.apuracao.gasto,
-      nota: i.apuracao.vendido ? "vendido" : "gasto até agora",
+      valor: i.apuracao.emAberto,
+      nota: i.apuracao.vendido ? "vendido" : [i.apuracao.unidadesVendidas ? "investido no que falta vender" : "investido até agora", textoDasUnidades(i)].filter(Boolean).join(" · "),
       empresa: i.empresa_id,
     })),
   ];

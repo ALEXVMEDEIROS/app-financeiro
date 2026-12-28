@@ -545,6 +545,7 @@ export type Database = {
       }
       gastos_imoveis: {
         Row: {
+          credor: string | null
           criado_em: string
           data: string
           descricao: string | null
@@ -554,9 +555,11 @@ export type Database = {
           lancamento_id: string | null
           usuario_id: string
           valor: number
+          venda_id: string | null
         }
         ComputedFields: never
         Insert: {
+          credor?: string | null
           criado_em?: string
           data: string
           descricao?: string | null
@@ -566,8 +569,10 @@ export type Database = {
           lancamento_id?: string | null
           usuario_id?: string
           valor: number
+          venda_id?: string | null
         }
         Update: {
+          credor?: string | null
           criado_em?: string
           data?: string
           descricao?: string | null
@@ -577,6 +582,7 @@ export type Database = {
           lancamento_id?: string | null
           usuario_id?: string
           valor?: number
+          venda_id?: string | null
         }
         Relationships: [
           {
@@ -592,6 +598,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "lancamentos"
             referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "gastos_imoveis_venda_fkey"
+            columns: ["usuario_id", "imovel_id", "venda_id"]
+            isOneToOne: false
+            referencedRelation: "vendas_imoveis"
+            referencedColumns: ["usuario_id", "imovel_id", "id"]
           },
         ]
       }
@@ -629,40 +642,40 @@ export type Database = {
       imoveis_venda: {
         Row: {
           criado_em: string
-          data_venda: string | null
+          data_saldo_inicial: string
           empresa_id: string | null
           id: string
           nome: string
           observacao: string | null
+          saldo_inicial: number
+          unidades: number
           usuario_id: string
           valor_previsto: number | null
-          valor_venda: number | null
-          venda_lancamento_id: string | null
         }
         ComputedFields: never
         Insert: {
           criado_em?: string
-          data_venda?: string | null
+          data_saldo_inicial?: string
           empresa_id?: string | null
           id?: string
           nome: string
           observacao?: string | null
+          saldo_inicial?: number
+          unidades?: number
           usuario_id?: string
           valor_previsto?: number | null
-          valor_venda?: number | null
-          venda_lancamento_id?: string | null
         }
         Update: {
           criado_em?: string
-          data_venda?: string | null
+          data_saldo_inicial?: string
           empresa_id?: string | null
           id?: string
           nome?: string
           observacao?: string | null
+          saldo_inicial?: number
+          unidades?: number
           usuario_id?: string
           valor_previsto?: number | null
-          valor_venda?: number | null
-          venda_lancamento_id?: string | null
         }
         Relationships: [
           {
@@ -672,9 +685,54 @@ export type Database = {
             referencedRelation: "empresas"
             referencedColumns: ["usuario_id", "id"]
           },
+        ]
+      }
+      vendas_imoveis: {
+        Row: {
+          criado_em: string
+          data: string
+          descricao: string | null
+          id: string
+          imovel_id: string
+          lancamento_id: string | null
+          unidades: number
+          usuario_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          data: string
+          descricao?: string | null
+          id?: string
+          imovel_id: string
+          lancamento_id?: string | null
+          unidades?: number
+          usuario_id?: string
+          valor: number
+        }
+        Update: {
+          criado_em?: string
+          data?: string
+          descricao?: string | null
+          id?: string
+          imovel_id?: string
+          lancamento_id?: string | null
+          unidades?: number
+          usuario_id?: string
+          valor?: number
+        }
+        Relationships: [
           {
-            foreignKeyName: "imoveis_venda_lancamento_fkey"
-            columns: ["usuario_id", "venda_lancamento_id"]
+            foreignKeyName: "vendas_imoveis_imovel_fkey"
+            columns: ["usuario_id", "imovel_id"]
+            isOneToOne: false
+            referencedRelation: "imoveis_venda"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "vendas_imoveis_lancamento_fkey"
+            columns: ["usuario_id", "lancamento_id"]
             isOneToOne: false
             referencedRelation: "lancamentos"
             referencedColumns: ["usuario_id", "id"]

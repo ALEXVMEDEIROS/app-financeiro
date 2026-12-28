@@ -28,8 +28,9 @@ export const TABELAS = {
   cotacoes_de_ativos: ["id", "ativo_id", "data", "preco", "origem", "criado_em"],
   titulos_de_renda_fixa: ["id", "tipo", "nome", "indexador", "taxa", "vencimento", "plano", "tabela_ir", "conta_id", "empresa_id", "moeda", "instituicao", "observacao", "criado_em"],
   movimentos_de_renda_fixa: ["id", "titulo_id", "tipo", "data", "valor", "investido", "cotacao", "cotacao_compra", "resgate_total", "lancamento_id", "observacao", "criado_em"],
-  imoveis_para_venda: ["id", "nome", "empresa_id", "valor_previsto", "data_venda", "valor_venda", "venda_lancamento_id", "observacao", "criado_em"],
-  gastos_dos_imoveis: ["id", "imovel_id", "etapa", "data", "valor", "descricao", "lancamento_id", "criado_em"],
+  imoveis_para_venda: ["id", "nome", "empresa_id", "unidades", "saldo_inicial", "data_saldo_inicial", "valor_previsto", "observacao", "criado_em"],
+  vendas_dos_imoveis: ["id", "imovel_id", "descricao", "unidades", "data", "valor", "lancamento_id", "criado_em"],
+  gastos_dos_imoveis: ["id", "imovel_id", "etapa", "data", "valor", "credor", "descricao", "venda_id", "lancamento_id", "criado_em"],
   // Um por pessoa, sem coluna id: a primeira coluna é a da ordem.
   plano_para_o_futuro: ["salvo_em", "idade_atual", "idade_parar", "idade_fim", "renda_desejada", "outra_renda", "ja_tem", "ja_tem_app", "aporte_mensal", "taxa_real", "cenario", "criado_em"],
 } as const;

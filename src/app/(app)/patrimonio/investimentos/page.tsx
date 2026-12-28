@@ -6,7 +6,7 @@ import { InvestimentosDasEmpresas } from "@/components/investimentos-da-empresa"
 import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo, somarMeses } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { carregarImoveis, type ImovelCarregado } from "@/lib/imoveis-venda-servidor";
+import { carregarImoveis, textoDasUnidades, type ImovelCarregado } from "@/lib/imoveis-venda-servidor";
 import { carregarInvestimentosDasEmpresas } from "@/lib/investimentos-empresas";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
 import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
@@ -104,11 +104,11 @@ function CartaoImovel({ imovel }: { imovel: ImovelCarregado }) {
       >
         <div className="min-w-0">
           <p className="truncate font-semibold" title={imovel.nome}>{imovel.nome}</p>
-          <p className="text-xs text-muted">{a.vendido ? `vendido em ${formatarData(imovel.data_venda!)}` : "em andamento"}</p>
+          <p className="text-xs text-muted">{a.vendido ? `vendido em ${formatarData(a.ultimaVenda!)}` : ["em andamento", textoDasUnidades(imovel)].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end text-right">
-          <span className="font-semibold tabular-nums">{a.vendido ? <Resultado valor={a.lucro!} /> : formatarMoeda(a.gasto)}</span>
-          <span className="text-xs text-muted">{a.vendido ? (a.lucro! < 0 ? "prejuízo" : "lucro") : "gasto até agora"}</span>
+          <span className="font-semibold tabular-nums">{a.vendido ? <Resultado valor={a.lucro!} /> : formatarMoeda(a.emAberto)}</span>
+          <span className="text-xs text-muted">{a.vendido ? (a.lucro! < 0 ? "prejuízo" : "lucro") : a.unidadesVendidas ? "investido no que falta vender" : "investido até agora"}</span>
         </div>
       </Link>
     </li>
@@ -135,11 +135,11 @@ async function Conteudo() {
     );
   }
   const dasEmpresas = await carregarInvestimentosDasEmpresas(supabase, hoje, { titulos: rendaFixa.dasEmpresas, imoveis: todosImoveis });
-  // Imóveis para venda da pessoa: em andamento, contam pelo que já foi gasto.
+  // Imóveis para venda da pessoa: contam pelo que foi investido no que ainda não foi vendido.
   const imoveis = todosImoveis.filter((i) => !i.empresa_id);
   const emObra = imoveis.filter((i) => !i.apuracao.vendido);
   const imoveisVendidos = imoveis.filter((i) => i.apuracao.vendido);
-  const totalImoveis = Math.round(emObra.reduce((soma, i) => soma + i.apuracao.gasto * 100, 0)) / 100;
+  const totalImoveis = Math.round(emObra.reduce((soma, i) => soma + i.apuracao.emAberto * 100, 0)) / 100;
   const itens: Item[] = (ativosR.data ?? []).map((a) => ({
     ...a,
     posicao: calcularPosicao(
@@ -366,8 +366,8 @@ async function Conteudo() {
           <h2 className="flex items-center gap-2 font-display text-xl font-bold">
             Imóveis para venda
             <Ajuda titulo="Imóveis para venda">
-              Para quem constrói ou reforma para vender. Você registra cada pagamento (terreno, material, mão de obra, regularização)
-              e, na venda, o app mostra quanto gastou e quanto lucrou. Enquanto não vende, o imóvel conta pelo que já custou. Se ele
+              Para quem constrói ou reforma para vender. Informe quanto já investiu e registre cada pagamento novo (material, mão de obra,
+              regularização): tudo vira o valor investido. Na venda, inteira ou por unidade, o app mostra o resultado. Enquanto não vende, conta pelo valor investido. Se ele
               também estiver em Bens materiais, contaria duas vezes: escolha um dos dois lugares.
             </Ajuda>
           </h2>

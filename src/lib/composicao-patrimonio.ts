@@ -115,10 +115,10 @@ export async function carregarComposicao(
     .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: ehEmDolar(t) ? formatarDolar(t.situacao.get(hoje)?.dolar?.valor ?? 0) : t.tipo === "fundo" ? "fundo" : "renda fixa" }))
     .filter((t) => t.valor !== 0);
 
-  // Imóveis para venda da pessoa, pelo que já foi gasto, até a venda.
+  // Imóveis para venda da pessoa, pelo que foi investido no que ainda não foi vendido.
   const obras = imoveis
-    .filter((i) => !i.empresa_id && !i.apuracao.vendido && i.apuracao.gasto > 0)
-    .map((i) => ({ nome: i.nome, valor: i.apuracao.gasto, nota: "imóvel para venda, pelo custo" }));
+    .filter((i) => !i.empresa_id && i.apuracao.emAberto > 0)
+    .map((i) => ({ nome: i.nome, valor: i.apuracao.emAberto, nota: "imóvel para venda, pelo custo" }));
 
   return {
     bens: bens.sort(maiorPrimeiro),

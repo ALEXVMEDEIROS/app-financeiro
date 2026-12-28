@@ -39,7 +39,7 @@ export function InvestimentosDasEmpresas({ empresas, naEmpresa = false }: { empr
               {naEmpresa ? "Investimentos da empresa" : `Investimentos da empresa ${e.nome}`}
               <Ajuda titulo="Investimentos da empresa">
                 O total do que é da empresa, separado do que é seu: não soma nos seus investimentos nem no seu patrimônio. No seu
-                patrimônio entra a sua parte na empresa. Imóvel para venda conta pelo que já foi gasto, até ser vendido.
+                patrimônio entra a sua parte na empresa. Imóvel para venda conta pelo que já foi investido nele, até ser vendido.
               </Ajuda>
             </h2>
             <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(e.total)}</p>

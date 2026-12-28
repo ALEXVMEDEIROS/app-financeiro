@@ -22,15 +22,29 @@ const BASE = "/patrimonio/investimentos/imoveis";
 /** Cria (sem id) ou altera (com id) o imóvel. */
 export async function salvarImovel(_anterior: EstadoImovel, formData: FormData): Promise<EstadoImovel> {
   const id = texto(formData, "id");
-  const valores = ler(formData, ["nome", "empresa_id", "valor_previsto", "observacao"]);
-  const { erros, imovel } = validarImovel({ nome: valores.nome, valorPrevisto: valores.valor_previsto, observacao: valores.observacao });
+  const valores = ler(formData, ["nome", "empresa_id", "unidades", "saldo_inicial", "data_saldo_inicial", "valor_previsto", "observacao"]);
+  const { erros, imovel } = validarImovel(
+    {
+      nome: valores.nome,
+      unidades: valores.unidades,
+      saldoInicial: valores.saldo_inicial,
+      dataSaldo: valores.data_saldo_inicial,
+      valorPrevisto: valores.valor_previsto,
+      observacao: valores.observacao,
+    },
+    hojeEmSaoPaulo(),
+  );
   if (!imovel) return { erros, valores };
   const campos = { ...imovel, empresa_id: valores.empresa_id || null };
   const supabase = await createClient();
   const { data, error } = await (id
     ? supabase.from("imoveis_venda").update(campos).eq("id", id).select("id").single()
     : supabase.from("imoveis_venda").insert(campos).select("id").single());
-  if (error || !data) return { mensagem: mensagemDeErro(error), valores };
+  if (error || !data) {
+    const vendidas = error?.message?.includes("Unidades vendidas");
+    if (vendidas) return { erros: { unidades: "Já foram vendidas mais unidades do que isso. Confira as vendas." }, valores };
+    return { mensagem: mensagemDeErro(error), valores };
+  }
   redirect(`${BASE}/${data.id}?${id ? "salvo=imovel" : "novo=1"}`);
 }
 
@@ -69,12 +83,12 @@ const errosDoLancamento = (valores: Record<string, string>, tipo: "despesa" | "r
   ...(valores.categoria_id ? {} : { categoria_id: `Escolha a categoria da ${tipo}.` }),
 });
 
-/** Registra um gasto; se a pessoa quiser, ele vira também uma despesa paga em Lançamentos. */
+/** Registra um pagamento; se a pessoa quiser, ele vira também uma despesa paga em Lançamentos. */
 export async function salvarGasto(_anterior: EstadoImovel, formData: FormData): Promise<EstadoImovel> {
   const imovelId = texto(formData, "imovel_id");
-  const valores = ler(formData, ["etapa", "data", "valor", "descricao", "lancar"]);
+  const valores = ler(formData, ["etapa", "data", "valor", "credor", "descricao", "venda_id", "lancar"]);
   Object.assign(valores, { conta_id: texto(formData, "gasto_conta_id"), categoria_id: texto(formData, "gasto_categoria_id") });
-  const { erros, gasto } = validarGasto({ etapa: valores.etapa, data: valores.data, valor: valores.valor, descricao: valores.descricao }, hojeEmSaoPaulo());
+  const { erros, gasto } = validarGasto({ etapa: valores.etapa, data: valores.data, valor: valores.valor, credor: valores.credor, descricao: valores.descricao }, hojeEmSaoPaulo());
   const comDespesa = valores.lancar === "sim";
   const todos: EstadoImovel["erros"] = { ...erros, ...(comDespesa ? errosDoLancamento(valores, "despesa") : {}) };
   if (!gasto || Object.keys(todos).length) return { erros: todos, valores };
@@ -90,18 +104,18 @@ export async function salvarGasto(_anterior: EstadoImovel, formData: FormData): 
       conta: valores.conta_id,
       categoria: valores.categoria_id,
       dono: imovel.empresa_id,
-      observacao: `${imovel.nome}: ${gasto.descricao ?? nomeDaEtapa(gasto.etapa)}`,
+      observacao: `${imovel.nome}: ${gasto.descricao ?? nomeDaEtapa(gasto.etapa)}${gasto.credor ? ` (${gasto.credor})` : ""}`,
     });
     if (!r.id) return { mensagem: r.mensagem, valores };
     lancamentoId = r.id;
   }
-  const { error } = await supabase.from("gastos_imoveis").insert({ ...gasto, imovel_id: imovelId, lancamento_id: lancamentoId });
+  const { error } = await supabase.from("gastos_imoveis").insert({ ...gasto, imovel_id: imovelId, lancamento_id: lancamentoId, venda_id: gasto.etapa === "venda" ? valores.venda_id || null : null });
   if (error) {
     // Sem o gasto, a despesa ficaria solta: desfaz.
     if (lancamentoId) await supabase.from("lancamentos").delete().eq("id", lancamentoId);
     return { mensagem: mensagemDeErro(error), valores };
   }
-  redirect(`${BASE}/${imovelId}?salvo=gasto&n=${Date.now()}`);
+  redirect(`${BASE}/${imovelId}?salvo=${gasto.etapa === "venda" ? "custo" : "gasto"}&n=${Date.now()}`);
 }
 
 /** Apaga o gasto e a despesa criada junto com ele. */
@@ -113,58 +127,58 @@ export async function apagarGasto(imovelId: string, gastoId: string) {
   redirect(`${BASE}/${imovelId}?salvo=apagado`);
 }
 
-/** Registra a venda; se a pessoa quiser, o valor vira também uma receita em Lançamentos. */
+/** Registra a venda (do imóvel ou de unidades); se a pessoa quiser, vira também uma receita em Lançamentos. */
 export async function registrarVenda(_anterior: EstadoImovel, formData: FormData): Promise<EstadoImovel> {
   const imovelId = texto(formData, "imovel_id");
-  const valores = ler(formData, ["data_venda", "valor_venda", "lancar"]);
+  const valores = ler(formData, ["data_venda", "valor_venda", "unidades_venda", "descricao_venda", "lancar"]);
   Object.assign(valores, { conta_id: texto(formData, "venda_conta_id"), categoria_id: texto(formData, "venda_categoria_id") });
-  const { erros, venda } = validarVenda({ data: valores.data_venda, valor: valores.valor_venda }, hojeEmSaoPaulo());
+  const supabase = await createClient();
+  const [{ data: imovel }, { data: vendas }] = await Promise.all([
+    supabase.from("imoveis_venda").select("nome, empresa_id, unidades").eq("id", imovelId).maybeSingle(),
+    supabase.from("vendas_imoveis").select("unidades").eq("imovel_id", imovelId),
+  ]);
+  if (!imovel || !vendas) return { mensagem: "Imóvel não encontrado. Atualize a página.", valores };
+  const restantes = imovel.unidades - vendas.reduce((s, v) => s + v.unidades, 0);
+  if (restantes < 1) return { mensagem: "Tudo já está vendido. Atualize a página.", valores };
+  const { erros, venda } = validarVenda(
+    { data: valores.data_venda, valor: valores.valor_venda, unidades: valores.unidades_venda || "1", descricao: valores.descricao_venda },
+    hojeEmSaoPaulo(),
+    restantes,
+  );
   const comReceita = valores.lancar === "sim";
   const todos: EstadoImovel["erros"] = { ...erros, ...(comReceita ? errosDoLancamento(valores, "receita") : {}) };
   if (!venda || Object.keys(todos).length) return { erros: todos, valores };
-  const supabase = await createClient();
-  const { data: imovel } = await supabase.from("imoveis_venda").select("nome, empresa_id, data_venda").eq("id", imovelId).maybeSingle();
-  if (!imovel) return { mensagem: "Imóvel não encontrado. Atualize a página.", valores };
-  if (imovel.data_venda) return { mensagem: "A venda deste imóvel já está registrada. Atualize a página.", valores };
-  let lancamentoId: string | null = null;
+  // A venda entra primeiro: se o banco recusar (tudo já vendido), nenhuma receita é criada.
+  const { data: nova, error } = await supabase.from("vendas_imoveis").insert({ ...venda, imovel_id: imovelId }).select("id").single();
+  if (error || !nova) {
+    return { mensagem: error?.message?.includes("Unidades vendidas") ? "Essas unidades já foram vendidas. Atualize a página." : mensagemDeErro(error), valores };
+  }
   if (comReceita) {
     const r = await lancar(supabase, {
       tipo: "receita",
-      data: venda.data_venda,
-      valor: venda.valor_venda,
+      data: venda.data,
+      valor: venda.valor,
       conta: valores.conta_id,
       categoria: valores.categoria_id,
       dono: imovel.empresa_id,
-      observacao: `Venda: ${imovel.nome}`,
+      observacao: `Venda: ${imovel.nome}${venda.descricao ? `, ${venda.descricao}` : ""}`,
     });
-    if (!r.id) return { mensagem: r.mensagem, valores };
-    lancamentoId = r.id;
+    const ligada = r.id ? await supabase.from("vendas_imoveis").update({ lancamento_id: r.id }).eq("id", nova.id) : null;
+    if (!r.id || ligada?.error) {
+      if (r.id) await supabase.from("lancamentos").delete().eq("id", r.id);
+      await supabase.from("vendas_imoveis").delete().eq("id", nova.id);
+      return { mensagem: r.mensagem ?? mensagemDeErro(ligada?.error), valores };
+    }
   }
-  // Só grava se ainda não estiver vendido (dois cliques não criam duas receitas).
-  const { data, error } = await supabase
-    .from("imoveis_venda")
-    .update({ ...venda, venda_lancamento_id: lancamentoId })
-    .eq("id", imovelId)
-    .is("data_venda", null)
-    .select("id")
-    .maybeSingle();
-  if (error || !data) {
-    if (lancamentoId) await supabase.from("lancamentos").delete().eq("id", lancamentoId);
-    return { mensagem: error ? mensagemDeErro(error) : "A venda deste imóvel já está registrada. Atualize a página.", valores };
-  }
-  redirect(`${BASE}/${imovelId}?salvo=venda`);
+  redirect(`${BASE}/${imovelId}?salvo=venda&n=${Date.now()}`);
 }
 
-/** Volta o imóvel para "em andamento"; a receita criada com a venda sai junto. */
-export async function desfazerVenda(imovelId: string) {
+/** Desfaz uma venda; a receita criada com ela sai junto. Os custos dela continuam no imóvel. */
+export async function desfazerVenda(imovelId: string, vendaId: string) {
   const supabase = await createClient();
-  const { data: imovel } = await supabase.from("imoveis_venda").select("venda_lancamento_id").eq("id", imovelId).maybeSingle();
-  const { error } = await supabase
-    .from("imoveis_venda")
-    .update({ data_venda: null, valor_venda: null, venda_lancamento_id: null })
-    .eq("id", imovelId);
-  if (error) redirect(`${BASE}/${imovelId}?erro=venda`);
-  if (imovel?.venda_lancamento_id) await supabase.from("lancamentos").delete().eq("id", imovel.venda_lancamento_id);
+  const { data } = await supabase.from("vendas_imoveis").delete().eq("id", vendaId).eq("imovel_id", imovelId).select("lancamento_id").maybeSingle();
+  if (!data) redirect(`${BASE}/${imovelId}?erro=venda`);
+  if (data.lancamento_id) await supabase.from("lancamentos").delete().eq("id", data.lancamento_id);
   redirect(`${BASE}/${imovelId}?salvo=desfeita`);
 }
 

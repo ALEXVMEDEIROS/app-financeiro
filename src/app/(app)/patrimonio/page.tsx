@@ -335,7 +335,7 @@ async function Conteudo() {
               você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
               prefixada, ou usa o valor do extrato. Em dólar: você
               informa o saldo em dólar e o app converte para reais. Imóveis para venda contam pelo que já
-              foi gasto. O que é da empresa fica de fora.
+              foi investido. O que é da empresa fica de fora.
             </Ajuda>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -405,8 +405,8 @@ async function Conteudo() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted">Imóvel para venda</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
-                    <span className="font-semibold tabular-nums">{formatarMoeda(i.apuracao.gasto)}</span>
-                    <span className="text-xs text-muted">gasto até agora</span>
+                    <span className="font-semibold tabular-nums">{formatarMoeda(i.apuracao.emAberto)}</span>
+                    <span className="text-xs text-muted">{i.apuracao.unidadesVendidas ? "investido no que falta vender" : "investido até agora"}</span>
                   </div>
                 </Link>
               </li>
