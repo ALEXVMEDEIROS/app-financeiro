@@ -198,7 +198,7 @@ export function FormExterior({ inicial, hoje, dolar, empresas, empresaId }: { in
           <Ajuda titulo="Tipos de investimento em dólar">
             Ações e ETF são negociados em bolsa. REIT é parecido com o nosso fundo imobiliário. Treasuries são os títulos do Tesouro
             americano; bonds, de empresas ou de outros governos. O CD lembra o CDB. Money market é um fundo de liquidez, usado
-            para o dinheiro parado na corretora. Criptomoeda e o que não estiver na lista: &quot;Outro&quot;.
+            para o dinheiro parado na corretora. O que não estiver na lista: &quot;Outro&quot;. Criptomoeda tem cadastro próprio, em reais, em &quot;+ Criptomoeda&quot;.
           </Ajuda>
         }
       />

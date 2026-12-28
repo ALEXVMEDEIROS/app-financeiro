@@ -39,8 +39,8 @@ export default function PaginaNovoAtivo({ searchParams }: { searchParams: Busca 
     <div className="flex max-w-xl flex-col gap-4">
       <h1 className="font-display text-3xl font-extrabold tracking-tight">Novo ativo</h1>
       <p className="text-sm text-muted">
-        Ações, fundos imobiliários (FII), ETFs e BDRs. Depois de cadastrar, registre as compras com a quantidade e o preço
-        da nota de corretagem.
+        Ações, fundos imobiliários (FII), ETFs, BDRs e criptomoedas. Depois de cadastrar, registre o que já tem ou as compras, com a quantidade e o
+        preço da corretora.
       </p>
       <Suspense fallback={<p className="text-muted">Carregando…</p>}>
         <Formulario searchParams={searchParams} />

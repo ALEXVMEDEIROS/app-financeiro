@@ -9,7 +9,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/components/ui/campos";
 import { formatarMoeda, lerValor } from "@/lib/dinheiro";
-import { formatarDecimal, lerDecimal, TIPOS_ATIVO, TIPOS_PROVENTO } from "@/lib/investimentos";
+import { formatarDecimal, lerDecimal, formatarPreco, TIPOS_ATIVO, TIPOS_PROVENTO } from "@/lib/investimentos";
 import { excluirAtivo, salvarAtivo, salvarCotacao, salvarOperacao, type EstadoInvestimento } from "./acoes";
 import { Radio } from "@/components/ui/radio";
 
@@ -93,6 +93,8 @@ export function FormAtivo({ inicial = {}, contas, empresas }: { inicial?: DadosA
   const v = estado.valores;
   const editando = Boolean(inicial.id);
   const deQuem = useDeQuem(inicial.empresaId, empresas);
+  const [tipo, setTipo] = useState(v?.tipo ?? inicial.tipo ?? "");
+  const cripto = tipo === "cripto";
   return (
     <form action={acao} noValidate className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
       {inicial.id && <input type="hidden" name="id" value={inicial.id} />}
@@ -103,15 +105,16 @@ export function FormAtivo({ inicial = {}, contas, empresas }: { inicial?: DadosA
         grupos={[{ grupo: "", opcoes: [...TIPOS_ATIVO] }]}
         valorInicial={v?.tipo ?? inicial.tipo}
         erro={estado.erros?.tipo}
+        aoMudar={setTipo}
       />
       <Campo
         key={`codigo-${v?.codigo ?? ""}`}
         id="codigo"
-        rotulo="Código de negociação"
+        rotulo={cripto ? "Sigla da moeda" : "Código de negociação"}
         autoComplete="off"
         valorInicial={v?.codigo ?? inicial.codigo}
         erro={estado.erros?.codigo}
-        dica="Como aparece na nota de corretagem ou no extrato da corretora."
+        dica={cripto ? "Como aparece na corretora, por exemplo BTC ou ETH." : "Como aparece na nota de corretagem ou no extrato da corretora."}
       />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="nome" className="text-sm font-semibold">
@@ -183,12 +186,15 @@ export function FormOperacao({
   ativoId,
   hoje,
   opcoes,
+  cripto = false,
   temSaldoInicial = false,
   semOperacoes = false,
 }: {
   ativoId: string;
   hoje: string;
   opcoes: OpcoesReceita;
+  /** Criptomoeda: muda só os textos e o tipo de provento. */
+  cripto?: boolean;
   /** Já tem saldo inicial: a opção some (um por ativo). */
   temSaldoInicial?: boolean;
   /** Ativo novo: começa pelo saldo inicial. */
@@ -216,7 +222,7 @@ export function FormOperacao({
             ...(temSaldoInicial ? [] : [["saldo_inicial", "Saldo inicial"] as const]),
             ["compra", "Compra"] as const,
             ["venda", "Venda"] as const,
-            ["provento", "Provento"] as const,
+            ["provento", cripto ? "Rendimento" : "Provento"] as const,
           ]
         ).map(([valor, rotulo]) => (
           <label
@@ -247,15 +253,15 @@ export function FormOperacao({
 
       {tipo === "provento" ? (
         <>
-          <SelecaoAgrupada
+          {cripto ? <input type="hidden" name="tipo_provento" value="outro" /> : <SelecaoAgrupada
             key={`tp-${v?.tipo_provento ?? ""}`}
             id="tipo_provento"
             rotulo="Tipo de provento"
             grupos={[{ grupo: "", opcoes: [...TIPOS_PROVENTO] }]}
             valorInicial={v?.tipo_provento ?? ""}
             erro={e?.tipo_provento}
-          />
-          <CampoValor id="valor" rotulo="Valor recebido (líquido)" erro={e?.valor} dica="O que caiu na conta, já com o imposto descontado (no JCP, por exemplo)." />
+          />}
+          <CampoValor id="valor" rotulo="Valor recebido (líquido)" erro={e?.valor} dica={cripto ? "O que recebeu em reais por deixar a moeda rendendo (staking). Se recebeu em moeda, registre como compra, com o preço do dia." : "O que caiu na conta, já com o imposto descontado (no JCP, por exemplo)."} />
           {podeLancar ? (
             <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
               <legend className="px-1 text-sm font-semibold">Lançamentos</legend>
@@ -296,7 +302,7 @@ export function FormOperacao({
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <CampoDecimal id="quantidade" rotulo="Quantidade" valorInicial={v?.quantidade} erro={e?.quantidade} aoMudar={setQuantidade} />
+            <CampoDecimal id="quantidade" rotulo="Quantidade" valorInicial={v?.quantidade} erro={e?.quantidade} dica={cripto ? "Pode ser uma fração, com até 8 casas: 0,00012345." : undefined} aoMudar={setQuantidade} />
             <CampoDecimal
               id="preco"
               rotulo={tipo === "saldo_inicial" ? "Preço médio" : "Preço por unidade"}
@@ -314,7 +320,7 @@ export function FormOperacao({
             aoMudar={setCustos}
             ajuda={
               <Ajuda titulo="Taxas e custos">
-                Corretagem, emolumentos e taxa de liquidação, como estão na nota de corretagem. Na compra, entram no preço
+                {cripto ? "A taxa cobrada pela corretora." : "Corretagem, emolumentos e taxa de liquidação, como estão na nota de corretagem."} Na compra, entram no preço
                 médio; na venda, saem do valor recebido.
               </Ajuda>
             }
@@ -323,7 +329,7 @@ export function FormOperacao({
           {total !== null && (
             <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm" role="status">
               {tipo === "saldo_inicial" ? "Custo do saldo inicial" : tipo === "compra" ? "Total pago" : "Total recebido"}: <strong className="tabular-nums">{formatarMoeda(total)}</strong>
-              {quantidade ? <> ({formatarDecimal(quantidade)} × {formatarMoeda(preco ?? 0)}{custos && tipo !== "saldo_inicial" ? `, ${tipo === "compra" ? "mais" : "menos"} ${formatarMoeda(custos)} de taxas` : ""})</> : null}
+              {quantidade ? <> ({formatarDecimal(quantidade)} × {formatarPreco(preco ?? 0)}{custos && tipo !== "saldo_inicial" ? `, ${tipo === "compra" ? "mais" : "menos"} ${formatarMoeda(custos)} de taxas` : ""})</> : null}
             </p>
           )}
         </>
@@ -332,7 +338,7 @@ export function FormOperacao({
       <AvisoErro mensagem={estado.mensagem} />
       <div>
         <Botao type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : tipo === "saldo_inicial" ? "Registrar saldo inicial" : tipo === "compra" ? "Registrar compra" : tipo === "venda" ? "Registrar venda" : "Registrar provento"}
+          {salvando ? "Salvando…" : tipo === "saldo_inicial" ? "Registrar saldo inicial" : tipo === "compra" ? "Registrar compra" : tipo === "venda" ? "Registrar venda" : cripto ? "Registrar rendimento" : "Registrar provento"}
         </Botao>
       </div>
     </form>
@@ -340,7 +346,7 @@ export function FormOperacao({
 }
 
 /** Cotação digitada pela pessoa (por ora não há busca automática). */
-export function FormCotacao({ ativoId, hoje }: { ativoId: string; hoje: string }) {
+export function FormCotacao({ ativoId, hoje, cripto = false }: { ativoId: string; hoje: string; cripto?: boolean }) {
   const [estado, acao, salvando] = useActionState(salvarCotacao, {} as EstadoInvestimento);
   return (
     <form action={acao} noValidate className="flex flex-col gap-4">
@@ -351,7 +357,7 @@ export function FormCotacao({ ativoId, hoje }: { ativoId: string; hoje: string }
         <CampoData id="cotacao_data" rotulo="Data do preço" valorInicial={estado.valores?.data || hoje} erro={estado.erros?.data} />
       </div>
       <p className="text-xs text-muted">
-        Use o preço de fechamento que aparece no app da sua corretora. Na mesma data, o preço novo substitui o anterior.
+        {cripto ? "Use o preço em reais de uma unidade inteira, como aparece na corretora." : "Use o preço de fechamento que aparece no app da sua corretora."} Na mesma data, o preço novo substitui o anterior.
       </p>
       <AvisoErro mensagem={estado.mensagem} />
       <div>

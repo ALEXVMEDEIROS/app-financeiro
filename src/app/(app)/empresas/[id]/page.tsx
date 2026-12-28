@@ -172,6 +172,7 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
           [
             ["renda-fixa/nova", "+ Renda fixa ou fundo"],
             ["novo", "+ Ação, FII ou ETF"],
+            ["novo?tipo=cripto", "+ Criptomoeda"],
             ["exterior/novo", "+ Investimento em dólar"],
             ["imoveis/novo", "+ Investimento em imóvel"],
           ] as const

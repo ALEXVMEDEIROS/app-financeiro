@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   calcularPosicao,
   formatarDecimal,
+  formatarPreco,
+  nomeDoTipoAtivo,
   lerDecimal,
   totaisDaCarteira,
   ultimoPreco,
@@ -48,8 +50,20 @@ describe("validarAtivo", () => {
     const r = validarAtivo({ tipo: "fii", codigo: " abcd11 ", nome: "", observacao: "" });
     expect(r.ativo).toEqual({ tipo: "fii", codigo: "ABCD11", nome: null, observacao: null });
   });
+  it("criptomoeda: sigla, fração e preço pequeno", () => {
+    expect(validarAtivo({ tipo: "cripto", codigo: "btc", nome: "", observacao: "" }).ativo).toMatchObject({ tipo: "cripto", codigo: "BTC" });
+    expect(validarAtivo({ tipo: "cripto", codigo: "", nome: "", observacao: "" }).erros.codigo).toMatch(/sigla/);
+    expect(nomeDoTipoAtivo("cripto")).toBe("Criptomoeda");
+    expect(formatarPreco(0.00012345)).toBe("R$ 0,00012345");
+    expect(formatarPreco(0.5)).toBe("R$ 0,50");
+    expect(formatarPreco(500000).replace(/\s/g, " ")).toBe("R$ 500.000,00");
+    const p = calcularPosicao([{ tipo: "compra", data: "2026-12-01", quantidade: 0.00012345, preco: 500000, custos: 1, valor: null }] as unknown as Parameters<typeof calcularPosicao>[0], [{ data: "2026-12-20", preco: 600000 }]);
+    expect(p.quantidade).toBe(0.00012345);
+    expect(p.custo).toBeCloseTo(62.73, 1);
+    expect(p.valorAtual).toBeCloseTo(74.07, 2);
+  });
   it("explica os erros", () => {
-    const r = validarAtivo({ tipo: "cripto", codigo: "ab/cd", nome: "", observacao: "" });
+    const r = validarAtivo({ tipo: "invalido", codigo: "ab/cd", nome: "", observacao: "" });
     expect(r.erros.tipo).toBeDefined();
     expect(r.erros.codigo).toMatch(/letras, números/);
     expect(validarAtivo({ tipo: "acao", codigo: "", nome: "", observacao: "" }).erros.codigo).toMatch(/código/);
