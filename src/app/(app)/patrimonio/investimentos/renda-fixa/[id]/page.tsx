@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Ajuda } from "@/components/ui/ajuda";
 import { dataValida, formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda, lerValor } from "@/lib/dinheiro";
+import { caminhoDoTitulo, ehEmDolar } from "@/lib/dolar";
 import { carregarIndices } from "@/lib/indices-bcb";
 import {
   descreverTaxa,
@@ -72,10 +73,11 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const supabase = await createClient();
   const { data: titulo } = await supabase
     .from("titulos_renda_fixa")
-    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao, plano, tabela_ir")
+    .select("id, tipo, nome, indexador, taxa, vencimento, conta_id, observacao, plano, tabela_ir, moeda")
     .eq("id", id)
     .maybeSingle();
   if (!titulo) notFound();
+  if (ehEmDolar(titulo)) redirect(caminhoDoTitulo(titulo));
   const previdencia = titulo.tipo === TIPO_PREVIDENCIA;
   const [movimentosR, contas, categoriasDespesa] = await Promise.all([
     supabase

@@ -10,6 +10,7 @@ import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from "@/lib/investimentos";
 import { comRendaFixa, contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
+import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
 import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
 import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
@@ -326,7 +327,8 @@ async function Conteudo() {
               Ações, fundos imobiliários (FII), ETFs e BDRs: você registra as compras, vendas e
               proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro) e fundos de investimento:
               você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
-              prefixada, ou usa o valor do extrato. Tudo entra no patrimônio.
+              prefixada, ou usa o valor do extrato. Em dólar: você
+              informa o saldo em dólar e o app converte para reais. Tudo entra no patrimônio.
             </Ajuda>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -336,6 +338,9 @@ async function Conteudo() {
             </Link>
             <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Renda fixa ou fundo
+            </Link>
+            <Link href="/patrimonio/investimentos/exterior/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Investimento em dólar
             </Link>
             <Link href="/patrimonio/investimentos/previdencia/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Nova previdência
@@ -364,17 +369,17 @@ async function Conteudo() {
             {titulos.map((t) => (
               <li key={t.id} className="min-w-0">
                 <Link
-                  href={"/patrimonio/investimentos/renda-fixa/" + t.id}
+                  href={caminhoDoTitulo(t)}
                   className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold" title={t.nome}>{t.nome}</p>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipoRendaFixa(t.tipo)}</p>
-                    <p className="text-xs text-muted">{descreverTaxa(t.indexador, t.taxa)}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">{ehEmDolar(t) ? nomeDoTipoExterior(t.tipo) : nomeDoTipoRendaFixa(t.tipo)}</p>
+                    <p className="text-xs text-muted">{ehEmDolar(t) ? formatarDolar(t.situacao.get(hoje)!.dolar?.valor ?? 0) : descreverTaxa(t.indexador, t.taxa)}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
                     <span className="font-semibold tabular-nums">{formatarMoeda(t.situacao.get(hoje)!.valor)}</span>
-                    <span className="text-xs text-muted">{t.indexador === "informado" ? "pelo extrato" : "estimado hoje"}</span>
+                    <span className="text-xs text-muted">{ehEmDolar(t) ? "em reais hoje" : t.indexador === "informado" ? "pelo extrato" : "estimado hoje"}</span>
                   </div>
                 </Link>
               </li>

@@ -813,6 +813,8 @@ export type Database = {
       }
       movimentos_renda_fixa: {
         Row: {
+          cotacao: number | null
+          cotacao_compra: number | null
           criado_em: string
           data: string
           id: string
@@ -827,6 +829,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cotacao?: number | null
+          cotacao_compra?: number | null
           criado_em?: string
           data: string
           id?: string
@@ -840,6 +844,8 @@ export type Database = {
           valor: number
         }
         Update: {
+          cotacao?: number | null
+          cotacao_compra?: number | null
           criado_em?: string
           data?: string
           id?: string
@@ -1126,6 +1132,8 @@ export type Database = {
           criado_em: string
           id: string
           indexador: string
+          instituicao: string | null
+          moeda: string
           nome: string
           observacao: string | null
           plano: string | null
@@ -1141,6 +1149,8 @@ export type Database = {
           criado_em?: string
           id?: string
           indexador: string
+          instituicao?: string | null
+          moeda?: string
           nome: string
           observacao?: string | null
           plano?: string | null
@@ -1155,6 +1165,8 @@ export type Database = {
           criado_em?: string
           id?: string
           indexador?: string
+          instituicao?: string | null
+          moeda?: string
           nome?: string
           observacao?: string | null
           plano?: string | null

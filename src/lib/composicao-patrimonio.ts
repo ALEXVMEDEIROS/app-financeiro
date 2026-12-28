@@ -1,3 +1,4 @@
+import { ehEmDolar, formatarDolar } from "@/lib/dolar";
 import { calcularPosicao, type Operacao } from "@/lib/investimentos";
 import { formatarPercentual, valorDaParte } from "@/lib/empresas";
 import { contaNaData, valorNaData } from "@/lib/patrimonio";
@@ -20,6 +21,16 @@ export type Composicao = {
 };
 
 const maiorPrimeiro = (a: ItemComposicao, b: ItemComposicao) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR");
+
+/**
+ * Contas que formam o saldo de hoje (ou o previsto), para o mesmo balão (pedido do dono em
+ * 28/12/2026). As zeradas aparecem também: a pessoa quer ver cada conta.
+ */
+export const itensDasContas = <C extends { nome: string; instituicao: string | null; saldo_atual: number; saldo_previsto: number }>(
+  contas: C[],
+  campo: "saldo_atual" | "saldo_previsto",
+): ItemComposicao[] =>
+  contas.map((c) => ({ nome: c.instituicao ? `${c.instituicao} · ${c.nome}` : c.nome, valor: Number(c[campo]) })).sort(maiorPrimeiro);
 
 export async function carregarComposicao(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -98,7 +109,7 @@ export async function carregarComposicao(
     })
     .filter((a) => a.valor !== 0);
   const titulos = rendaFixa.titulos
-    .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: t.tipo === "fundo" ? "fundo" : "renda fixa" }))
+    .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: ehEmDolar(t) ? formatarDolar(t.situacao.get(hoje)?.dolar?.valor ?? 0) : t.tipo === "fundo" ? "fundo" : "renda fixa" }))
     .filter((t) => t.valor !== 0);
 
   return {

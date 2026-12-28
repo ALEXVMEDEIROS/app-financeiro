@@ -4,10 +4,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatarMoeda } from "@/lib/dinheiro";
 import type { ItemComposicao } from "@/lib/composicao-patrimonio";
 
-const MAXIMO = 12;
-
 /**
- * Valor de um grupo do patrimônio (Bens materiais, Contas, Investimentos, Empresas, Dívidas) que abre um
+ * Valor de um grupo do patrimônio ou do saldo das contas (Bens materiais, Contas, Investimentos, Empresas, Dívidas) que abre um
  * balão com os itens que o compõem: ao passar o mouse, no computador; ao tocar, no
  * celular; com Enter ou espaço, no teclado. Fecha ao sair, com Esc ou tocando fora.
  */
@@ -17,12 +15,15 @@ export function BalaoComposicao({
   itens,
   negativo = false,
   className = "",
+  maximo = 12,
 }: {
   titulo: string;
   total: number;
   itens: ItemComposicao[];
   negativo?: boolean;
   className?: string;
+  /** Quantos itens aparecem antes do "e mais N". */
+  maximo?: number;
 }) {
   const [aberto, setAberto] = useState(false);
   const id = useId();
@@ -53,8 +54,8 @@ export function BalaoComposicao({
   const texto = `${sinal}${formatarMoeda(total)}`;
   if (itens.length === 0) return <strong className={className}>{texto}</strong>;
 
-  const mostrados = itens.slice(0, MAXIMO);
-  const resto = itens.slice(MAXIMO);
+  const mostrados = itens.slice(0, maximo);
+  const resto = itens.slice(maximo);
   const somaResto = resto.reduce((s, i) => s + Math.round(i.valor * 100), 0) / 100;
 
   return (
@@ -87,7 +88,7 @@ export function BalaoComposicao({
                 {i.nome}
                 {i.nota && <span className="text-xs text-muted"> · {i.nota}</span>}
               </span>
-              <span className={`shrink-0 tabular-nums ${negativo ? "text-neg" : ""}`}>
+              <span className={`shrink-0 tabular-nums ${negativo || i.valor < 0 ? "text-neg" : ""}`}>
                 {negativo ? "− " : ""}
                 {formatarMoeda(i.valor)}
               </span>

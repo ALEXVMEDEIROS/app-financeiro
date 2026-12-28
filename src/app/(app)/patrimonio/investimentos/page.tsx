@@ -6,6 +6,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo, somarMeses } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
+import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
 import { descreverTaxa, nomeDoTipoRendaFixa, TIPO_PREVIDENCIA } from "@/lib/renda-fixa";
 import { carregarRendaFixa, type TituloCarregado } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
@@ -62,17 +63,17 @@ function CartaoTitulo({ titulo, hoje }: { titulo: TituloCarregado; hoje: string 
   return (
     <li className="min-w-0">
       <Link
-        href={`/patrimonio/investimentos/renda-fixa/${titulo.id}`}
+        href={caminhoDoTitulo(titulo)}
         className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
       >
         <div className="min-w-0">
           <p className="truncate font-semibold" title={titulo.nome}>{titulo.nome}</p>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-            {nomeDoTipoRendaFixa(titulo.tipo)}
+            {ehEmDolar(titulo) ? nomeDoTipoExterior(titulo.tipo) : nomeDoTipoRendaFixa(titulo.tipo)}
             {titulo.plano && ` ${titulo.plano.toUpperCase()}`}
           </p>
           <p className="text-xs text-muted">
-            {titulo.tipo === TIPO_PREVIDENCIA && titulo.indexador !== "informado" ? `estimativa por ${descreverTaxa(titulo.indexador, titulo.taxa)}` : descreverTaxa(titulo.indexador, titulo.taxa)}
+            {s.dolar ? <>{formatarDolar(s.dolar.valor)}{titulo.instituicao && <> · {titulo.instituicao}</>}</> : titulo.tipo === TIPO_PREVIDENCIA && titulo.indexador !== "informado" ? `estimativa por ${descreverTaxa(titulo.indexador, titulo.taxa)}` : descreverTaxa(titulo.indexador, titulo.taxa)}
             {titulo.vencimento && <> · vence {formatarData(titulo.vencimento)}</>}
           </p>
         </div>
@@ -121,7 +122,14 @@ async function Conteudo() {
   const ehPrevidencia = (x: { tipo: string }) => x.tipo === TIPO_PREVIDENCIA;
   const aberto = (x: TituloCarregado) => { const s = x.situacao.get(hoje)!; return !s.comecou || !s.encerrado; };
   const valorHoje = (lista: TituloCarregado[]) => Math.round(lista.reduce((soma, x) => soma + (x.situacao.get(hoje)?.valor ?? 0), 0) * 100) / 100;
-  const titulos = rendaFixa.titulos.filter((x) => !ehPrevidencia(x));
+  const titulos = rendaFixa.titulos.filter((x) => !ehPrevidencia(x) && !ehEmDolar(x));
+  // Investimentos em dólar: bloco próprio, com o total em dólar e em reais.
+  const exterior = rendaFixa.titulos.filter(ehEmDolar);
+  const exteriorAtivos = exterior.filter(aberto);
+  const exteriorEncerrados = exterior.filter((x) => !aberto(x));
+  const totalExterior = valorHoje(exterior);
+  const totalEmDolar = Math.round(exterior.reduce((soma, x) => soma + (x.situacao.get(hoje)?.dolar?.valor ?? 0), 0) * 100) / 100;
+  const rendimentoExterior = Math.round(exteriorAtivos.reduce((soma, x) => soma + (x.situacao.get(hoje)?.rendimento ?? 0), 0) * 100) / 100;
   const planos = rendaFixa.titulos.filter(ehPrevidencia);
   const titulosAtivos = titulos.filter(aberto);
   const titulosEncerrados = titulos.filter((x) => !aberto(x));
@@ -136,11 +144,12 @@ async function Conteudo() {
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5" aria-label="Total dos investimentos">
         <p className="text-sm font-semibold text-muted">Total dos investimentos</p>
-        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa + totalPrevidencia)}</p>
+        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa + totalPrevidencia + totalExterior)}</p>
         <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
           <span>Bolsa <strong className="text-fg">{formatarMoeda(t.valorAtual)}</strong></span>
           <span>Renda fixa e fundos <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
           {planos.length > 0 && <span>Previdência <strong className="text-fg">{formatarMoeda(totalPrevidencia)}</strong></span>}
+          {exterior.length > 0 && <span>Em dólar <strong className="text-fg">{formatarMoeda(totalExterior)}</strong></span>}
         </p>
       </section>
 
@@ -270,6 +279,53 @@ async function Conteudo() {
         )}
       </section>
 
+      <section className="flex flex-col gap-3" aria-label="Investimentos em dólar">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
+            Investimentos em dólar
+            <Ajuda titulo="Investimentos em dólar">
+              O que você tem no exterior ou em dólar: ações, ETF, REIT, fundos, Tesouro americano, bonds, CD, money market e
+              dólar em conta. Você informa o saldo em dólar e o app converte para reais pelo dólar do Banco Central (PTAX,
+              venda). BDR e ETF comprados na B3 são em reais: cadastre em &quot;+ Novo ativo&quot;.
+            </Ajuda>
+          </h2>
+          <Link href="/patrimonio/investimentos/exterior/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+            + Investimento em dólar
+          </Link>
+        </div>
+        {exteriorAtivos.some((x) => x.situacao.get(hoje)?.semIndice) && (
+          <p className="rounded-lg bg-neg/10 px-3 py-2 text-sm text-neg" role="alert">
+            Não foi possível buscar o dólar no Banco Central agora: usamos o último dólar que você informou. Atualize a página mais tarde.
+          </p>
+        )}
+        {exteriorAtivos.length > 0 && (
+          <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
+            <span>Em dólar <strong className="text-fg">{formatarDolar(totalEmDolar)}</strong></span>
+            <span>Em reais <strong className="text-fg">{formatarMoeda(totalExterior)}</strong></span>
+            <span>Resultado em reais <strong><Resultado valor={rendimentoExterior} /></strong></span>
+          </p>
+        )}
+        {exteriorAtivos.length === 0 ? (
+          <p className="text-sm text-muted">{exterior.length === 0 ? "Nenhum investimento em dólar cadastrado ainda." : "Nenhum investimento em dólar com saldo."}</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {exteriorAtivos.map((x) => (
+              <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
+            ))}
+          </ul>
+        )}
+        {exteriorEncerrados.length > 0 && (
+          <details className="rounded-xl border border-line p-4">
+            <summary className="cursor-pointer font-semibold text-muted">Resgatados ({exteriorEncerrados.length})</summary>
+            <ul className="mt-3 grid gap-3 opacity-70 sm:grid-cols-2">
+              {exteriorEncerrados.map((x) => (
+                <CartaoTitulo key={x.id} titulo={x} hoje={hoje} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
       <section className="flex flex-col gap-3" aria-label="Previdência">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
           <h2 className="flex items-center gap-2 font-display text-xl font-bold">
@@ -321,7 +377,7 @@ async function Aviso({ searchParams }: { searchParams: Busca }) {
   if (!excluido) return null;
   return (
     <p className="rounded-lg bg-pos/10 px-4 py-3 font-semibold text-pos" role="status">
-      {excluido === "renda-fixa" ? "Título de renda fixa excluído." : excluido === "previdencia" ? "Plano de previdência excluído." : "Ativo excluído."}
+      {excluido === "renda-fixa" ? "Título de renda fixa excluído." : excluido === "previdencia" ? "Plano de previdência excluído." : excluido === "dolar" ? "Investimento em dólar excluído." : "Ativo excluído."}
     </p>
   );
 }
