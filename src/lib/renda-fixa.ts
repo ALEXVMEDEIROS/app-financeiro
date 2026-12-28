@@ -21,6 +21,7 @@ export const TIPOS_RENDA_FIXA = [
   { valor: "tesouro", rotulo: "Tesouro Direto" },
   { valor: "debenture", rotulo: "Debênture" },
   { valor: "cri_cra", rotulo: "CRI ou CRA" },
+  { valor: "fundo", rotulo: "Fundo de investimento" },
   { valor: "outro", rotulo: "Outro título de renda fixa" },
 ] as const;
 
@@ -29,6 +30,8 @@ export const INDEXADORES = [
   { valor: "selic", rotulo: "% da Selic (ex.: Tesouro Selic)" },
   { valor: "ipca", rotulo: "IPCA + taxa (ex.: Tesouro IPCA+)" },
   { valor: "prefixado", rotulo: "Prefixado (taxa ao ano)" },
+  // Pedido do dono em 28/12/2026: quem não sabe como rende acompanha pelo valor do extrato.
+  { valor: "informado", rotulo: "Não sei (uso o valor do extrato)" },
 ] as const;
 
 /**
@@ -37,6 +40,8 @@ export const INDEXADORES = [
  * um rendimento aproximado (% do CDI ou taxa ao ano). Decisão do dono em 10/12/2026.
  */
 export const TIPO_PREVIDENCIA = "previdencia";
+/** Fundo: o valor segue a cota, sem taxa combinada; por isso começa em "uso o valor do extrato". */
+export const TIPO_FUNDO = "fundo";
 export const INDEXADORES_PREVIDENCIA = [
   { valor: "informado", rotulo: "Só pelo extrato (sem estimativa)" },
   { valor: "cdi", rotulo: "Estimar por % do CDI" },
@@ -54,7 +59,7 @@ export type Plano = (typeof PLANOS)[number]["valor"];
 export type TabelaIr = (typeof TABELAS_IR)[number]["valor"];
 
 export type TipoRendaFixa = (typeof TIPOS_RENDA_FIXA)[number]["valor"] | typeof TIPO_PREVIDENCIA;
-export type Indexador = (typeof INDEXADORES)[number]["valor"] | "informado";
+export type Indexador = (typeof INDEXADORES)[number]["valor"];
 export type TipoMovimento = "saldo_inicial" | "aplicacao" | "resgate" | "valor_informado";
 
 const ROTULO_CURTO: Record<string, string> = {
@@ -63,6 +68,7 @@ const ROTULO_CURTO: Record<string, string> = {
   tesouro: "Tesouro",
   debenture: "Debênture",
   cri_cra: "CRI/CRA",
+  fundo: "Fundo",
   outro: "Renda fixa",
   previdencia: "Previdência",
 };
@@ -411,11 +417,11 @@ export function validarTitulo(campos: {
   if (!previdencia && !TIPOS_RENDA_FIXA.some((t) => t.valor === tipo)) erros.tipo = "Escolha o tipo.";
   const nome = campos.nome.trim().replace(/\s+/g, " ");
   if (!nome)
-    erros.nome = previdencia ? 'Dê um nome, como "Previdência Banco X".' : 'Dê um nome, como "CDB Banco X 2028" ou "Tesouro Selic 2029".';
+    erros.nome = previdencia ? 'Dê um nome, como "Previdência Banco X".' : 'Dê um nome, como "CDB Banco X 2028" ou "Fundo Banco X DI".';
   else if (nome.length > 120) erros.nome = "Use até 120 caracteres.";
   const indexador = campos.indexador as Indexador;
   const valido = (previdencia ? INDEXADORES_PREVIDENCIA : INDEXADORES).some((t) => t.valor === indexador);
-  if (!valido) erros.indexador = previdencia ? "Escolha como acompanhar o valor." : "Escolha como o título rende.";
+  if (!valido) erros.indexador = previdencia ? "Escolha como acompanhar o valor." : "Escolha como rende. Se não souber, marque \"Não sei\".";
   const plano = (campos.plano ?? "") as Plano;
   const tabelaIr = (campos.tabelaIr ?? "") as TabelaIr;
   if (previdencia && !PLANOS.some((p) => p.valor === plano)) erros.plano = "Escolha PGBL ou VGBL (está no extrato ou no contrato).";

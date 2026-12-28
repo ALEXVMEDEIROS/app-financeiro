@@ -8,7 +8,7 @@ import { Ajuda } from "@/components/ui/ajuda";
 import { Botao } from "@/components/ui/botao";
 import { CampoData, CampoValor, SelecaoAgrupada, type GrupoDeOpcoes } from "@/components/ui/campos";
 import { lerValor } from "@/lib/dinheiro";
-import { INDEXADORES, INDEXADORES_PREVIDENCIA, PLANOS, TABELAS_IR, TIPOS_RENDA_FIXA, type TipoMovimento } from "@/lib/renda-fixa";
+import { INDEXADORES, INDEXADORES_PREVIDENCIA, PLANOS, TABELAS_IR, TIPO_FUNDO, TIPOS_RENDA_FIXA, type TipoMovimento } from "@/lib/renda-fixa";
 import { excluirTitulo, salvarMovimento, salvarTitulo, type EstadoRendaFixa } from "./acoes";
 import { Radio } from "@/components/ui/radio";
 
@@ -79,7 +79,11 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
   const editando = Boolean(inicial.id);
   const temContas = contas[0]?.opcoes.length > 0;
   const previdencia = (v?.tipo || inicial.tipo) === "previdencia";
-  const [indexador, setIndexador] = useState(v?.indexador || inicial.indexador || (previdencia ? "informado" : "cdi"));
+  const [tipo, setTipo] = useState(v?.tipo || inicial.tipo || "");
+  const fundo = tipo === TIPO_FUNDO;
+  // Enquanto a pessoa não escolhe como rende, o fundo começa pelo extrato e os títulos pelo CDI.
+  const [escolhido, setIndexador] = useState(v?.indexador || inicial.indexador || "");
+  const indexador = escolhido || (previdencia || fundo ? "informado" : "cdi");
   const taxa = (previdencia ? TAXA_PREVIDENCIA[indexador] : ROTULO_TAXA[indexador]) ?? ROTULO_TAXA.cdi;
   const [plano, setPlano] = useState(v?.plano || inicial.plano || "");
   const [tabelaIr, setTabelaIr] = useState(v?.tabela_ir ?? inicial.tabelaIr ?? "");
@@ -96,6 +100,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
           grupos={[{ grupo: "", opcoes: [...TIPOS_RENDA_FIXA] }]}
           valorInicial={v?.tipo ?? inicial.tipo}
           erro={e?.tipo}
+          aoMudar={setTipo}
         />
       )}
       <Campo
@@ -105,7 +110,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
         autoComplete="off"
         valorInicial={v?.nome ?? inicial.nome}
         erro={e?.nome}
-        dica={previdencia ? 'Do jeito que você reconhece, como "Previdência Banco X".' : 'Do jeito que você reconhece, como "CDB Banco X 2028" ou "Tesouro IPCA+ 2035".'}
+        dica={previdencia ? 'Do jeito que você reconhece, como "Previdência Banco X".' : fundo ? 'Do jeito que você reconhece, como "Fundo Banco X DI" ou "Fundo Multimercado Y".' : 'Do jeito que você reconhece, como "CDB Banco X 2028" ou "Tesouro IPCA+ 2035".'}
       />
       {previdencia && (
         <>
@@ -205,7 +210,8 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
           <Ajuda titulo="Como rende">
             Está no comprovante da aplicação ou no app do banco ou da corretora. Pós-fixado acompanha o CDI ou a Selic
             (ex.: 100% do CDI); o atrelado à inflação paga o IPCA mais uma taxa; o prefixado paga uma taxa ao ano
-            definida na compra.
+            definida na compra. Fundos não têm taxa combinada: o valor segue a cota, que pode subir ou cair. Se for um
+            fundo, ou se você não souber como rende, marque &quot;Não sei&quot; e informe o valor do extrato.
           </Ajuda>
           )}
         </legend>
@@ -217,6 +223,17 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
             </label>
           ))}
         </div>
+        {!previdencia && indexador === "informado" && (
+          <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">
+            Sem problema: o app mostra o último valor que você informar, sem estimar rendimento. De vez em quando, abra
+            {fundo ? " o fundo" : " o título"} e registre o &quot;Valor do extrato&quot;. Se descobrir como rende, é só mudar aqui depois.
+          </p>
+        )}
+        {!previdencia && fundo && indexador !== "informado" && (
+          <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">
+            Em fundos, esse rendimento é só uma aproximação para o app estimar entre um extrato e outro. O valor que vale é o do extrato.
+          </p>
+        )}
         {e?.indexador && <p className="text-sm text-neg">{e.indexador}</p>}
       </fieldset>
       {indexador === "informado" ? (
@@ -257,11 +274,13 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
       )}
       {!editando && (
         <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-4">
-          <legend className="px-1 text-sm font-semibold">{previdencia ? "Saldo do plano hoje (opcional)" : "Já tenho este título (opcional)"}</legend>
+          <legend className="px-1 text-sm font-semibold">{previdencia ? "Saldo do plano hoje (opcional)" : fundo ? "Já tenho este fundo (opcional)" : "Já tenho este título (opcional)"}</legend>
           <p className="text-sm text-muted">
             {previdencia
               ? "Informe o saldo do último extrato e a data dele. Se o plano ainda vai começar, deixe em branco e registre a primeira contribuição depois."
-              : "Se a aplicação já existe, informe o valor bruto do extrato e a data dele: o app começa a calcular daí. Se ainda vai aplicar, deixe em branco e registre a aplicação depois."}
+              : indexador === "informado"
+                ? "Se a aplicação já existe, informe o valor bruto do extrato e a data dele. Se ainda vai aplicar, deixe em branco e registre a aplicação depois."
+                : "Se a aplicação já existe, informe o valor bruto do extrato e a data dele: o app começa a calcular daí. Se ainda vai aplicar, deixe em branco e registre a aplicação depois."}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <CampoValor
@@ -294,7 +313,7 @@ export function FormTitulo({ inicial = {}, contas, hoje }: { inicial?: DadosTitu
       <AvisoErro mensagem={estado.mensagem} />
       <div className="flex flex-wrap gap-3 pt-2">
         <Botao type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : editando ? "Salvar alterações" : previdencia ? "Cadastrar plano" : "Cadastrar título"}
+          {salvando ? "Salvando…" : editando ? "Salvar alterações" : previdencia ? "Cadastrar plano" : fundo ? "Cadastrar fundo" : "Cadastrar título"}
         </Botao>
         <Link
           href={editando ? `/patrimonio/investimentos/renda-fixa/${inicial.id}` : "/patrimonio/investimentos"}
@@ -332,6 +351,7 @@ export function FormMovimento({
   semMovimentos = false,
   inicial,
   previdencia,
+  soExtrato = false,
 }: {
   tituloId: string;
   hoje: string;
@@ -341,6 +361,8 @@ export function FormMovimento({
   inicial?: { tipo: TipoMovimento; valor?: number; data?: string; investido?: number };
   /** Plano de previdência: contribuição em vez de aplicação, com a despesa em Lançamentos. */
   previdencia?: OpcoesDespesa;
+  /** Sem estimativa: o valor é o do último extrato. */
+  soExtrato?: boolean;
 }) {
   const [estado, acao, salvando] = useActionState(salvarMovimento, {} as EstadoRendaFixa);
   const v = estado.valores;
@@ -374,14 +396,18 @@ export function FormMovimento({
         <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">
           {previdencia
             ? "Para o plano que você já tem: o saldo que aparece no extrato numa data. Se souber, informe também quanto já contribuiu no total, para ver o rendimento."
-            : "Para o título que você já tem: o valor bruto que aparece no extrato numa data. Daí em diante o app calcula o rendimento. Se souber, informe também quanto aplicou no começo, para ver o rendimento total."}
+            : soExtrato
+              ? "Para a aplicação que você já tem: o valor bruto que aparece no extrato numa data. Se souber, informe também quanto aplicou no começo, para ver o rendimento."
+              : "Para o título que você já tem: o valor bruto que aparece no extrato numa data. Daí em diante o app calcula o rendimento. Se souber, informe também quanto aplicou no começo, para ver o rendimento total."}
         </p>
       )}
       {tipo === "valor_informado" && (
         <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">
           {previdencia
             ? "Digite o saldo que aparece no extrato do plano: ele passa a valer a partir daquela data."
-            : "O cálculo do app é uma estimativa. Quando quiser acertar, digite o valor bruto (antes do imposto) que aparece no extrato: ele substitui o calculado naquela data, e o rendimento continua a partir dele."}
+            : soExtrato
+              ? "Digite o valor bruto (antes do imposto) que aparece no extrato: ele passa a valer a partir daquela data."
+              : "O cálculo do app é uma estimativa. Quando quiser acertar, digite o valor bruto (antes do imposto) que aparece no extrato: ele substitui o calculado naquela data, e o rendimento continua a partir dele."}
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">

@@ -324,9 +324,9 @@ async function Conteudo() {
             Investimentos
             <Ajuda titulo="Investimentos">
               Ações, fundos imobiliários (FII), ETFs e BDRs: você registra as compras, vendas e
-              proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro):
+              proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro) e fundos de investimento:
               você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
-              prefixada. Tudo entra no patrimônio.
+              prefixada, ou usa o valor do extrato. Tudo entra no patrimônio.
             </Ajuda>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -335,7 +335,7 @@ async function Conteudo() {
               + Ação, FII ou ETF
             </Link>
             <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
-              + Nova renda fixa
+              + Renda fixa ou fundo
             </Link>
             <Link href="/patrimonio/investimentos/previdencia/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Nova previdência
@@ -356,7 +356,7 @@ async function Conteudo() {
             </Link>{" "}
             ou{" "}
             <Link href="/patrimonio/investimentos/renda-fixa/nova" className="font-semibold text-accent underline-offset-4 hover:underline">
-              renda fixa
+              renda fixa ou fundo
             </Link>
           </p>
         ) : (
