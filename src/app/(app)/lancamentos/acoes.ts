@@ -353,9 +353,10 @@ export async function excluirLancamento(
   const supabase = await createClient();
   const { data: atual } = await supabase
     .from("lancamentos")
-    .select("id, grupo_parcelas_id, parcela_num")
+    .select("id, grupo_parcelas_id, parcela_num, imovel_id")
     .eq("id", id)
     .maybeSingle();
+  if (atual?.imovel_id) return { mensagem: "Este lançamento é de um investimento em imóvel. Apague o pagamento na tela do imóvel." };
   if (!atual) return { mensagem: "Não encontramos esse lançamento. Ele pode ter sido removido." };
 
   let consulta = supabase.from("lancamentos").delete({ count: "exact" });

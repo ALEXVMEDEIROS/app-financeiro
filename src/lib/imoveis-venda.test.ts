@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { apurar, nomeDaEtapa, totaisAcumulados, validarGasto, validarImovel, validarVenda, type Gasto, type Imovel } from "./imoveis-venda";
+import { apurar, nomeDaEtapa, totaisAcumulados, validarBem, validarGasto, validarImovel, validarVenda, type Gasto, type Imovel } from "./imoveis-venda";
 
 const HOJE = "2026-12-28";
-const casa: Imovel = { unidades: 1, saldo_inicial: 0, data_saldo_inicial: "2026-12-01", valor_previsto: 280000 };
+const casa: Imovel = { unidades: 1, saldo_inicial: 0, data_saldo_inicial: "2026-12-01", valor_previsto: 280000, total_previsto: null };
 const g = (etapa: string, data: string, valor: number, venda_id: string | null = null): Gasto => ({ etapa, data, valor, venda_id });
 const gastos = [g("terreno", "2025-11-20", 100000), g("material", "2026-02-10", 80000.1), g("material", "2026-03-10", 19999.9), g("venda", "2026-12-20", 12000)];
 const venda = (id: string, data: string, valor: number, unidades = 1) => ({ id, data, valor, unidades });
@@ -19,6 +19,12 @@ describe("apurar", () => {
     const a = apurar({ ...casa, saldo_inicial: 450000, valor_previsto: 700000 }, [g("material", HOJE, 1500.5)], []);
     expect([a.investido, a.pagamentos, a.emAberto, a.lucroPrevisto, a.lucro, a.vendido]).toEqual([451500.5, 1500.5, 451500.5, 248499.5, null, false]);
     expect(a.porEtapa[0].etapa).toBe("saldo_inicial");
+  });
+  it("terreno parcelado: quanto falta e lucro já contando o que falta", () => {
+    const t = { ...casa, saldo_inicial: 30000, valor_previsto: 100000, total_previsto: 80000 };
+    expect(apurar(t, [g("terreno", HOJE, 5000)], [])).toMatchObject({ investido: 35000, faltaInvestir: 45000, lucroPrevisto: 20000 });
+    // Passou do previsto: não falta nada e vale o que gastou de verdade.
+    expect(apurar(t, [g("terreno", HOJE, 60000)], [])).toMatchObject({ faltaInvestir: 0, lucroPrevisto: 10000 });
   });
   it("prédio: cada venda leva a parte do custo e só os custos dela", () => {
     const predio = { ...casa, unidades: 3, saldo_inicial: 100, valor_previsto: null };
@@ -41,15 +47,15 @@ describe("apurar", () => {
 });
 
 describe("validações", () => {
-  const imovel = { nome: "Casa", unidades: "1", saldoInicial: "", dataSaldo: HOJE, valorPrevisto: "", observacao: "" };
+  const imovel = { nome: "Casa", unidades: "1", saldoInicial: "", dataSaldo: HOJE, valorPrevisto: "", plano: "decidir", totalPrevisto: "", observacao: "" };
   it("imóvel: saldo em branco ou zero vale zero", () => {
-    expect(validarImovel(imovel, HOJE).imovel).toEqual({ nome: "Casa", unidades: 1, saldo_inicial: 0, data_saldo_inicial: HOJE, valor_previsto: null, observacao: null });
+    expect(validarImovel(imovel, HOJE).imovel).toEqual({ nome: "Casa", unidades: 1, saldo_inicial: 0, data_saldo_inicial: HOJE, plano: "decidir", total_previsto: null, valor_previsto: null, observacao: null });
     expect(validarImovel({ ...imovel, saldoInicial: "0" }, HOJE).imovel?.saldo_inicial).toBe(0);
     expect(validarImovel({ ...imovel, unidades: "4", saldoInicial: "450.000,00", valorPrevisto: "760.000,00" }, HOJE).imovel).toMatchObject({ unidades: 4, saldo_inicial: 450000, valor_previsto: 760000 });
   });
   it("imóvel: aponta cada erro", () => {
-    const r = validarImovel({ ...imovel, nome: " ", unidades: "0", saldoInicial: "-5", dataSaldo: "2027-01-01", valorPrevisto: "0" }, HOJE);
-    expect(Object.keys(r.erros).sort()).toEqual(["data_saldo_inicial", "nome", "saldo_inicial", "unidades", "valor_previsto"]);
+    const r = validarImovel({ ...imovel, nome: " ", unidades: "0", saldoInicial: "-5", dataSaldo: "2027-01-01", valorPrevisto: "0", plano: "x", totalPrevisto: "0" }, HOJE);
+    expect(Object.keys(r.erros).sort()).toEqual(["data_saldo_inicial", "nome", "plano", "saldo_inicial", "total_previsto", "unidades", "valor_previsto"]);
   });
   it("pagamento: etapa, data até hoje e valor", () => {
     const r = validarGasto({ etapa: "x", data: "2027-01-01", valor: "", credor: "", descricao: "" }, HOJE);
@@ -61,6 +67,10 @@ describe("validações", () => {
   it("venda: data, valor e unidades que restam", () => {
     expect(Object.keys(validarVenda({ data: "", valor: "0", unidades: "3", descricao: "" }, HOJE, 2).erros).sort()).toEqual(["data_venda", "unidades_venda", "valor_venda"]);
     expect(validarVenda({ data: HOJE, valor: "190000", unidades: "1", descricao: "Apto 01" }, HOJE, 2).venda).toEqual({ data: HOJE, valor: 190000, unidades: 1, descricao: "Apto 01" });
+  });
+  it("ficar com o imóvel: data e valor", () => {
+    expect(Object.keys(validarBem({ data: "", valor: "" }, HOJE).erros).sort()).toEqual(["data_bem", "valor_bem"]);
+    expect(validarBem({ data: HOJE, valor: "120000" }, HOJE).bem).toEqual({ data: HOJE, valor: 120000 });
   });
   it("nome curto da etapa", () => expect([nomeDaEtapa("regularizacao"), nomeDaEtapa("saldo_inicial")]).toEqual(["Regularização", "Saldo inicial"]));
 });

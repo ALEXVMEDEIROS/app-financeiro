@@ -56,7 +56,7 @@ export async function carregarMistura(supabase: Cliente, empresaId: string, hoje
 
   const porConta = new Map((contas ?? []).map((c) => [c.id, c]));
   const itens: ItemMistura[] = (data ?? []).map((l) => {
-    const conta = porConta.get(l.conta_id);
+    const conta = porConta.get(l.conta_id ?? "");
     const donoDaConta = conta?.empresa_id ?? null;
     const tipo = l.tipo === "receita" ? "receita" : "despesa";
     const lados = ladosDaMistura(tipo, donoDaConta, l.dono_empresa_id);

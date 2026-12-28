@@ -173,7 +173,7 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
             ["renda-fixa/nova", "+ Renda fixa ou fundo"],
             ["novo", "+ Ação, FII ou ETF"],
             ["exterior/novo", "+ Investimento em dólar"],
-            ["imoveis/novo", "+ Imóvel para venda"],
+            ["imoveis/novo", "+ Investimento em imóvel"],
           ] as const
         ).map(([caminho, rotulo]) => (
           <Link

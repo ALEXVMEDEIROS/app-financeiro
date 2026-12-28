@@ -94,7 +94,7 @@ async function Ficha({ params, searchParams }: Props) {
       vencimento: l.data_vencimento,
       pagamento: l.data_pagamento,
       categoria: (l.categoria_id && nomeCategoria.get(l.categoria_id)) || "Sem categoria",
-      detalhe: [nomeConta.get(l.conta_id), l.observacao].filter(Boolean).join(" · "),
+      detalhe: [nomeConta.get(l.conta_id ?? ""), l.observacao].filter(Boolean).join(" · "),
       parcela: l.parcela_num && l.parcela_total ? `${l.parcela_num}/${l.parcela_total}` : null,
       situacao: situacao(l.data_vencimento, l.data_pagamento, hoje),
     }));

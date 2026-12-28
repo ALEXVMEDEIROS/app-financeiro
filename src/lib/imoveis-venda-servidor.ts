@@ -1,4 +1,4 @@
-// Leitura dos imóveis para venda, com os gastos e a apuração de cada um.
+// Leitura dos investimentos em imóveis, com os pagamentos e a apuração de cada um.
 
 import { apurar, type Apuracao, type Gasto, type Venda } from "./imoveis-venda";
 import type { createClient } from "./supabase/server";
@@ -10,6 +10,9 @@ export type ImovelCarregado = {
   nome: string;
   empresa_id: string | null;
   unidades: number;
+  plano: string;
+  /** Ficou com a pessoa: agora conta em Bens materiais, e aqui não soma mais. */
+  bem_id: string | null;
   apuracao: Apuracao;
 };
 
@@ -31,7 +34,7 @@ export async function lerTudo<T>(consulta: (de: number, ate: number) => Pagina<T
 export async function carregarImoveis(supabase: Cliente): Promise<ImovelCarregado[]> {
   const { data, error } = await supabase
     .from("imoveis_venda")
-    .select("id, nome, empresa_id, unidades, saldo_inicial, data_saldo_inicial, valor_previsto")
+    .select("id, nome, empresa_id, unidades, saldo_inicial, data_saldo_inicial, valor_previsto, total_previsto, plano, bem_id")
     .order("nome");
   if (error) throw new Error(`imoveis_venda: ${error.code}`);
   if (!data?.length) return [];
@@ -43,14 +46,22 @@ export async function carregarImoveis(supabase: Cliente): Promise<ImovelCarregad
       supabase.from("vendas_imoveis").select("id, imovel_id, data, valor, unidades").order("id").range(de, ate),
     ),
   ]);
-  return data.map((i) => ({
+  return data.map((i) => {
+    const apuracao = apurar(i, gastos.filter((g) => g.imovel_id === i.id), vendas.filter((v) => v.imovel_id === i.id));
+    return {
     id: i.id,
     nome: i.nome,
     empresa_id: i.empresa_id,
     unidades: i.unidades,
-    apuracao: apurar(i, gastos.filter((g) => g.imovel_id === i.id), vendas.filter((v) => v.imovel_id === i.id)),
-  }));
+    plano: i.plano,
+    bem_id: i.bem_id,
+    apuracao: i.bem_id ? { ...apuracao, emAberto: 0 } : apuracao,
+  };
+  });
 }
+
+/** Vendido por inteiro ou já nos bens materiais. */
+export const encerrado = (i: ImovelCarregado) => i.apuracao.vendido || Boolean(i.bem_id);
 
 /** "2 de 4 unidades vendidas"; vazio se for uma só. */
 export const textoDasUnidades = (i: ImovelCarregado) =>

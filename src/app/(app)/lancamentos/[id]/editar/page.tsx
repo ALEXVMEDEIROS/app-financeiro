@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { destinoSeguro } from "@/components/campo";
 import { hojeEmSaoPaulo } from "@/lib/datas";
@@ -20,13 +20,15 @@ async function Edicao({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, data_vencimento, data_pagamento, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao, parcela_num, parcela_total, tipo_retirada, misturado, dono_empresa_id",
+      "id, tipo, valor, data_vencimento, data_pagamento, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao, parcela_num, parcela_total, tipo_retirada, misturado, dono_empresa_id, investimento_imovel",
     )
     .eq("id", id)
     .maybeSingle();
 
   // A proteção por usuário faz o lançamento de outra pessoa simplesmente não aparecer.
   if (!l) notFound();
+  // Dinheiro posto em imóvel: só muda na tela do imóvel.
+  if (l.investimento_imovel || !l.conta_id) redirect(`/lancamentos/${id}`);
 
   const voltar = destinoSeguro(textoVoltar, `/lancamentos?mes=${l.data_vencimento.slice(0, 7)}`);
   const [opcoes, pessoa] = await Promise.all([

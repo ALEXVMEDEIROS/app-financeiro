@@ -642,12 +642,16 @@ export type Database = {
       imoveis_venda: {
         Row: {
           criado_em: string
+          bem_id: string | null
+          data_bem: string | null
           data_saldo_inicial: string
           empresa_id: string | null
           id: string
           nome: string
           observacao: string | null
+          plano: string
           saldo_inicial: number
+          total_previsto: number | null
           unidades: number
           usuario_id: string
           valor_previsto: number | null
@@ -655,29 +659,44 @@ export type Database = {
         ComputedFields: never
         Insert: {
           criado_em?: string
+          bem_id?: string | null
+          data_bem?: string | null
           data_saldo_inicial?: string
           empresa_id?: string | null
           id?: string
           nome: string
           observacao?: string | null
+          plano?: string
           saldo_inicial?: number
+          total_previsto?: number | null
           unidades?: number
           usuario_id?: string
           valor_previsto?: number | null
         }
         Update: {
           criado_em?: string
+          bem_id?: string | null
+          data_bem?: string | null
           data_saldo_inicial?: string
           empresa_id?: string | null
           id?: string
           nome?: string
           observacao?: string | null
+          plano?: string
           saldo_inicial?: number
+          total_previsto?: number | null
           unidades?: number
           usuario_id?: string
           valor_previsto?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "imoveis_venda_bem_fkey"
+            columns: ["usuario_id", "bem_id"]
+            isOneToOne: false
+            referencedRelation: "bens"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "imoveis_venda_empresa_fkey"
             columns: ["usuario_id", "empresa_id"]
@@ -786,7 +805,7 @@ export type Database = {
           centro_custo_id: string | null
           conta_destino_id: string | null
           conta_fixa_id: string | null
-          conta_id: string
+          conta_id: string | null
           criado_em: string
           data_lancamento: string
           data_pagamento: string | null
@@ -797,6 +816,8 @@ export type Database = {
           forma_pagamento_id: string | null
           grupo_parcelas_id: string | null
           id: string
+          imovel_id: string | null
+          investimento_imovel: boolean
           importacao_id: string | null
           juros: number
           juros_embutidos: number
@@ -818,7 +839,7 @@ export type Database = {
           centro_custo_id?: string | null
           conta_destino_id?: string | null
           conta_fixa_id?: string | null
-          conta_id: string
+          conta_id?: string | null
           criado_em?: string
           data_lancamento?: string
           data_pagamento?: string | null
@@ -829,6 +850,8 @@ export type Database = {
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
+          imovel_id?: string | null
+          investimento_imovel?: boolean
           importacao_id?: string | null
           juros?: number
           juros_embutidos?: number
@@ -849,7 +872,7 @@ export type Database = {
           centro_custo_id?: string | null
           conta_destino_id?: string | null
           conta_fixa_id?: string | null
-          conta_id?: string
+          conta_id?: string | null
           criado_em?: string
           data_lancamento?: string
           data_pagamento?: string | null
@@ -860,6 +883,8 @@ export type Database = {
           forma_pagamento_id?: string | null
           grupo_parcelas_id?: string | null
           id?: string
+          imovel_id?: string | null
+          investimento_imovel?: boolean
           importacao_id?: string | null
           juros?: number
           juros_embutidos?: number
@@ -875,6 +900,13 @@ export type Database = {
           valor?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "lancamentos_imovel_fkey"
+            columns: ["usuario_id", "imovel_id"]
+            isOneToOne: false
+            referencedRelation: "imoveis_venda"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "lancamentos_conta_fixa_fkey"
             columns: ["usuario_id", "conta_fixa_id"]

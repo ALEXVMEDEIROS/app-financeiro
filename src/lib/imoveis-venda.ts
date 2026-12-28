@@ -1,4 +1,5 @@
-// Imóveis para venda: a pessoa (ou a empresa dela) compra o terreno, constrói, regulariza e vende.
+// Investimento em imóveis: a pessoa (ou a empresa dela) compra, constrói ou reforma, para vender ou
+// para ficar com o imóvel. Pagar não é despesa: o dinheiro sai da conta e vira valor do imóvel.
 // O que ela põe no imóvel é um investimento: saldo inicial (o que já tinha investido ao cadastrar)
 // + cada pagamento. O custo é dividido por igual entre as unidades; o resultado de cada venda é
 // preço − custo das unidades vendidas − custos só daquela venda (corretagem, por exemplo).
@@ -8,7 +9,7 @@ import { dataValida } from "./datas";
 import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "./dinheiro";
 
 export const ETAPAS = [
-  { valor: "terreno", rotulo: "Terreno (compra, ITBI, escritura)" },
+  { valor: "terreno", rotulo: "Terreno ou compra do imóvel (parcelas, ITBI, escritura)" },
   { valor: "projeto", rotulo: "Projetos e licenças" },
   { valor: "material", rotulo: "Material de construção" },
   { valor: "mao_de_obra", rotulo: "Mão de obra" },
@@ -21,7 +22,23 @@ export const ETAPAS = [
 
 export const nomeDaEtapa = (e: string) => e === "saldo_inicial" ? "Saldo inicial" : (ETAPAS.find((x) => x.valor === e)?.rotulo ?? "Outros gastos").replace(/ \(.*\)$/, "");
 
-export type Imovel = { unidades: number; saldo_inicial: number; data_saldo_inicial: string; valor_previsto: number | null };
+export const PLANOS = [
+  { valor: "decidir", rotulo: "Ainda não decidi" },
+  { valor: "vender", rotulo: "Vender" },
+  { valor: "ficar", rotulo: "Ficar com o imóvel" },
+] as const;
+const FRASE_DO_PLANO: Record<string, string> = { vender: "para vender", ficar: "para ficar" };
+/** "para vender", "para ficar" ou vazio, se ainda não decidiu. */
+export const fraseDoPlano = (p: string) => FRASE_DO_PLANO[p] ?? "";
+
+export type Imovel = {
+  unidades: number;
+  saldo_inicial: number;
+  data_saldo_inicial: string;
+  valor_previsto: number | null;
+  /** Quanto pretende investir ao todo: o preço do terreno parcelado ou o orçamento da obra. */
+  total_previsto: number | null;
+};
 /** venda_id: custo só daquela venda; sem ele, o gasto é dividido entre todas as unidades. */
 export type Gasto = { etapa: string; data: string; valor: number; venda_id: string | null };
 export type Venda = { id: string; data: string; valor: number; unidades: number };
@@ -58,7 +75,9 @@ export type Apuracao = {
   retorno: number | null;
   /** Meses do início do investimento até a última venda, com tudo vendido. */
   meses: number | null;
-  /** Previsto para o imóvel inteiro − investido, enquanto há unidade à venda. */
+  /** Total que pretende investir − investido; nulo sem previsão ou depois de vender tudo. */
+  faltaInvestir: number | null;
+  /** Valor esperado do imóvel inteiro − o investido (ou o total previsto, se maior), enquanto há unidade à venda. */
   lucroPrevisto: number | null;
 };
 
@@ -96,6 +115,7 @@ export function apurar(imovel: Imovel, gastos: Gasto[], vendas: Venda[]): Apurac
     const [a2, m2, d2] = ultimaVenda!.split("-").map(Number);
     meses = (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
   }
+  const previsto = imovel.total_previsto === null ? 0 : centavos(imovel.total_previsto);
   return {
     investido: investido / 100,
     pagamentos: pagamentos / 100,
@@ -110,7 +130,8 @@ export function apurar(imovel: Imovel, gastos: Gasto[], vendas: Venda[]): Apurac
     lucro: vendas.length ? lucro / 100 : null,
     retorno: vendas.length && custoDoVendido > 0 ? (lucro / custoDoVendido) * 100 : null,
     meses,
-    lucroPrevisto: !vendido && imovel.valor_previsto !== null ? (centavos(imovel.valor_previsto) - investido) / 100 : null,
+    faltaInvestir: !vendido && previsto > 0 ? Math.max(0, previsto - investido) / 100 : null,
+    lucroPrevisto: !vendido && imovel.valor_previsto !== null ? (centavos(imovel.valor_previsto) - Math.max(investido, previsto)) / 100 : null,
   };
 }
 
@@ -120,6 +141,10 @@ export type ErrosImovel = {
   saldo_inicial?: string;
   data_saldo_inicial?: string;
   valor_previsto?: string;
+  plano?: string;
+  total_previsto?: string;
+  valor_bem?: string;
+  data_bem?: string;
   observacao?: string;
   etapa?: string;
   data?: string;
@@ -147,7 +172,7 @@ const conferirData = (data: string, hoje: string, falta: string): string | undef
 const inteiro = (t: string) => (/^\d{1,4}$/.test(t.trim()) ? Number(t) : NaN);
 
 export function validarImovel(
-  e: { nome: string; unidades: string; saldoInicial: string; dataSaldo: string; valorPrevisto: string; observacao: string },
+  e: { nome: string; unidades: string; saldoInicial: string; dataSaldo: string; valorPrevisto: string; plano: string; totalPrevisto: string; observacao: string },
   hoje: string,
 ) {
   const erros: ErrosImovel = {};
@@ -161,6 +186,13 @@ export function validarImovel(
   if (saldo === null || saldo < 0) erros.saldo_inicial = "Digite o valor já investido, ou zero se está começando agora.";
   else if (saldo > VALOR_MAXIMO) erros.saldo_inicial = TEXTO_VALOR_MAXIMO;
   erros.data_saldo_inicial = conferirData(e.dataSaldo, hoje, "Informe a data do saldo inicial.");
+  if (!PLANOS.some((p) => p.valor === e.plano)) erros.plano = "Escolha o que pretende fazer com o imóvel.";
+  let totalPrevisto: number | null = null;
+  if (e.totalPrevisto.trim()) {
+    const r = valorObrigatorio(e.totalPrevisto, "Digite um valor maior que zero ou deixe em branco.");
+    erros.total_previsto = r.erro;
+    totalPrevisto = r.valor ?? null;
+  }
   let previsto: number | null = null;
   if (e.valorPrevisto.trim()) {
     const r = valorObrigatorio(e.valorPrevisto, "Digite um valor maior que zero ou deixe em branco.");
@@ -171,7 +203,7 @@ export function validarImovel(
   if (observacao.length > 500) erros.observacao = "Use até 500 letras.";
   for (const c of Object.keys(erros) as (keyof ErrosImovel)[]) if (!erros[c]) delete erros[c];
   if (Object.keys(erros).length) return { erros };
-  return { erros, imovel: { nome, unidades, saldo_inicial: saldo!, data_saldo_inicial: e.dataSaldo, valor_previsto: previsto, observacao: observacao || null } };
+  return { erros, imovel: { nome, unidades, saldo_inicial: saldo!, data_saldo_inicial: e.dataSaldo, plano: e.plano, total_previsto: totalPrevisto, valor_previsto: previsto, observacao: observacao || null } };
 }
 
 export function validarGasto(e: { etapa: string; data: string; valor: string; credor: string; descricao: string }, hoje: string) {
@@ -187,6 +219,17 @@ export function validarGasto(e: { etapa: string; data: string; valor: string; cr
   if (descricao.length > 200) erros.descricao = "Use até 200 letras.";
   if (Object.keys(erros).length) return { erros };
   return { erros, gasto: { etapa: e.etapa, data: e.data, valor: v.valor!, credor: credor || null, descricao: descricao || null } };
+}
+
+/** O imóvel ficou com a pessoa e passa para os bens materiais. */
+export function validarBem(e: { data: string; valor: string }, hoje: string) {
+  const erros: ErrosImovel = {};
+  const data = conferirData(e.data, hoje, "Informe a data.");
+  if (data) erros.data_bem = data;
+  const v = valorObrigatorio(e.valor, "Digite quanto o imóvel vale.");
+  if (v.erro) erros.valor_bem = v.erro;
+  if (Object.keys(erros).length) return { erros };
+  return { erros, bem: { data: e.data, valor: v.valor! } };
 }
 
 /** restantes: unidades ainda à venda. */

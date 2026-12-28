@@ -13,7 +13,7 @@ import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from
 import { comRendaFixa, contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
 import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
 import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
-import { carregarImoveis } from "@/lib/imoveis-venda-servidor";
+import { carregarImoveis, encerrado } from "@/lib/imoveis-venda-servidor";
 import { carregarInvestimentosDasEmpresas } from "@/lib/investimentos-empresas";
 import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
@@ -163,7 +163,7 @@ async function Conteudo() {
   const titulos = rendaFixa.titulos.filter((t) => (t.situacao.get(hoje)?.valor ?? 0) > 0);
   const agora = serie[serie.length - 1];
   const itens = await carregarComposicao(supabase, hoje, rendaFixa);
-  const imoveis = todosImoveis.filter((i) => !i.empresa_id && !i.apuracao.vendido);
+  const imoveis = todosImoveis.filter((i) => !i.empresa_id && !encerrado(i));
   const dasEmpresas = await carregarInvestimentosDasEmpresas(supabase, hoje, { titulos: rendaFixa.dasEmpresas, imoveis: todosImoveis });
   const nomeDoBem = new Map((bensR.data ?? []).map((b) => [b.id, b.nome]));
 
@@ -334,7 +334,7 @@ async function Conteudo() {
               proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro) e fundos de investimento:
               você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
               prefixada, ou usa o valor do extrato. Em dólar: você
-              informa o saldo em dólar e o app converte para reais. Imóveis para venda contam pelo que já
+              informa o saldo em dólar e o app converte para reais. Imóveis em que você investe contam pelo que já
               foi investido. O que é da empresa fica de fora.
             </Ajuda>
           </h2>
@@ -353,7 +353,7 @@ async function Conteudo() {
               + Nova previdência
             </Link>
             <Link href="/patrimonio/investimentos/imoveis/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
-              + Imóvel para venda
+              + Investimento em imóvel
             </Link>
             <Link href="/patrimonio/investimentos/importar-proventos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               Importar proventos da B3
@@ -402,7 +402,7 @@ async function Conteudo() {
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold" title={i.nome}>{i.nome}</p>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">Imóvel para venda</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">Investimento em imóvel</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
                     <span className="font-semibold tabular-nums">{formatarMoeda(i.apuracao.emAberto)}</span>

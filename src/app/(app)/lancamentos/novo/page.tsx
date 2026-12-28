@@ -30,6 +30,8 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
       .from("lancamentos")
       .select("categoria_id, conta_id, conta_destino_id")
       .eq("tipo", tipo)
+      // O dinheiro posto em imóvel é registrado na tela do imóvel, não por aqui.
+      .eq("investimento_imovel", false)
       .order("criado_em", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -75,11 +77,11 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
   // Só sugere o que ainda está ativo (conta ou categoria desativada não volta).
   const contasAtivas = new Set(listaContas.map((c) => c.id));
   const categoriasAtivas = new Set(listaCategorias.map((c) => c.id));
-  const sugerir = (l: { categoria_id: string | null; conta_id: string; conta_destino_id: string | null } | null) =>
+  const sugerir = (l: { categoria_id: string | null; conta_id: string | null; conta_destino_id: string | null } | null) =>
     l
       ? {
           categoria: l.categoria_id && categoriasAtivas.has(l.categoria_id) ? l.categoria_id : undefined,
-          conta: contasAtivas.has(l.conta_id) ? l.conta_id : undefined,
+          conta: l.conta_id && contasAtivas.has(l.conta_id) ? l.conta_id : undefined,
           destino: l.conta_destino_id && contasAtivas.has(l.conta_destino_id) ? l.conta_destino_id : undefined,
         }
       : undefined;
@@ -90,6 +92,7 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
       .from("lancamentos")
       .select("tipo, valor, categoria_id, conta_id, conta_destino_id, centro_custo_id, forma_pagamento_id, pessoa_id, observacao")
       .eq("id", params.duplicar)
+      .eq("investimento_imovel", false)
       .maybeSingle();
     if (o) {
       const pessoa = o.pessoa_id
@@ -99,7 +102,7 @@ async function Conteudo({ searchParams }: { searchParams: Parametros }) {
       modelo = {
         valor: Number(o.valor),
         categoria: o.categoria_id && categoriasAtivas.has(o.categoria_id) ? o.categoria_id : undefined,
-        conta: contasAtivas.has(o.conta_id) ? o.conta_id : "",
+        conta: o.conta_id && contasAtivas.has(o.conta_id) ? o.conta_id : "",
         destino: o.conta_destino_id && contasAtivas.has(o.conta_destino_id) ? o.conta_destino_id : undefined,
         centro: o.centro_custo_id ?? undefined,
         forma: o.forma_pagamento_id ?? undefined,

@@ -144,7 +144,7 @@ const ALEM_DO_MES = [
     chamada: "Quanto você tem de verdade.",
     itens: [
       "Contas, bens materiais, sua parte nas empresas, investimentos e dívidas num número só, com gráfico mês a mês.",
-      "Ações, fundos imobiliários, ETF, BDR, renda fixa (CDB, LCI, LCA, Tesouro), fundos de investimento, previdência (PGBL e VGBL), investimentos em dólar e imóveis que você constrói para vender, com o resultado de cada venda.",
+      "Ações, fundos imobiliários, ETF, BDR, renda fixa (CDB, LCI, LCA, Tesouro), fundos de investimento, previdência (PGBL e VGBL), investimentos em dólar e imóveis que você compra ou constrói, para vender ou para ficar.",
       "Importa os proventos da planilha da B3. O Sobra Vida só organiza: não indica investimento.",
     ],
   },
