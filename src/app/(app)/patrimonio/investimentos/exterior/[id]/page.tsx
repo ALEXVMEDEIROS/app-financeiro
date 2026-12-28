@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { SeloDaEmpresa } from "@/components/de-quem";
 import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
@@ -10,6 +11,7 @@ import { dolarNaData, evoluirEmDolar, formatarCotacao, formatarDolar, nomeDoTipo
 import { carregarDolar } from "@/lib/indices-bcb";
 import { nomeDoMovimento, ordenarPeloRegistro, primeiraData } from "@/lib/renda-fixa";
 import { createClient } from "@/lib/supabase/server";
+import { carregarEmpresasDonas } from "../../dados";
 import { apagarMovimentoExterior } from "../acoes";
 import { ExcluirExterior, FormExterior, FormMovimentoExterior } from "../formularios";
 
@@ -43,10 +45,10 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const busca = await searchParams;
   const hoje = hojeEmSaoPaulo();
   const supabase = await createClient();
-  const [{ data: titulo }, movimentosR] = await Promise.all([
+  const [{ data: titulo }, movimentosR, empresas] = await Promise.all([
     supabase
       .from("titulos_renda_fixa")
-      .select("id, tipo, nome, instituicao, indexador, taxa, vencimento, observacao")
+      .select("id, tipo, nome, instituicao, indexador, taxa, vencimento, observacao, empresa_id")
       .eq("id", id)
       .eq("moeda", "USD")
       .maybeSingle(),
@@ -54,6 +56,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
       .from("movimentos_renda_fixa")
       .select("id, tipo, data, valor, investido, resgate_total, observacao, criado_em, cotacao, cotacao_compra")
       .eq("titulo_id", id),
+    carregarEmpresasDonas(supabase),
   ]);
   if (!titulo) notFound();
   const movimentos = (movimentosR.data ?? []) as (MovimentoDolar & { id: string; observacao: string | null })[];
@@ -90,6 +93,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
           {titulo.indexador === "prefixado" && <> · {Number(titulo.taxa).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}% ao ano em dólar</>}
           {titulo.vencimento && <> · vence em {formatarData(titulo.vencimento)}</>}
         </p>
+        <SeloDaEmpresa empresa={empresas.find((e) => e.id === titulo.empresa_id)} />
       </div>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Valor">
@@ -197,6 +201,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         <summary className="cursor-pointer font-semibold">Editar investimento</summary>
         <div className="mt-3 flex flex-col gap-4">
           <FormExterior
+            empresas={empresas}
             inicial={{ ...titulo, taxa: Number(titulo.taxa) > 0 ? String(Number(titulo.taxa)).replace(".", ",") : "" }}
             hoje={hoje}
             dolar={null}

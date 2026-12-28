@@ -37,7 +37,7 @@ export async function dolarDoDia(data: string): Promise<Dolar | null> {
 export async function salvarExterior(_anterior: EstadoExterior, formData: FormData): Promise<EstadoExterior> {
   const id = texto(formData, "id");
   const valores = ler(formData, [
-    "tipo", "nome", "instituicao", "indexador", "taxa", "vencimento", "observacao", "valor", "data", "cotacao", "investido", "cotacao_compra",
+    "tipo", "nome", "instituicao", "indexador", "taxa", "vencimento", "observacao", "valor", "data", "cotacao", "investido", "cotacao_compra", "empresa_id",
   ]);
   const { erros, titulo } = validarExterior({
     tipo: valores.tipo,
@@ -71,10 +71,11 @@ export async function salvarExterior(_anterior: EstadoExterior, formData: FormDa
     saldo = r.movimento;
   }
   if (!titulo || Object.keys(todos).length) return { erros: todos, valores };
+  const campos = { ...titulo, empresa_id: valores.empresa_id || null };
   const supabase = await createClient();
   const { data, error } = await (id
-    ? supabase.from("titulos_renda_fixa").update(titulo).eq("id", id).eq("moeda", "USD").select("id").single()
-    : supabase.from("titulos_renda_fixa").insert(titulo).select("id").single());
+    ? supabase.from("titulos_renda_fixa").update(campos).eq("id", id).eq("moeda", "USD").select("id").single()
+    : supabase.from("titulos_renda_fixa").insert(campos).select("id").single());
   if (error || !data) return { mensagem: mensagemDeErro(error), valores };
   if (saldo) {
     const { error: erroSaldo } = await supabase.from("movimentos_renda_fixa").insert({ ...saldo, titulo_id: data.id });

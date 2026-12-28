@@ -2,19 +2,20 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { carregarContas } from "../dados";
+import { carregarContas, carregarEmpresasDonas } from "../dados";
 import { FormAtivo } from "../formularios";
 
 export const metadata: Metadata = { title: "Novo ativo · Sobra Vida", robots: { index: false } };
 
-type Busca = Promise<{ conta?: string; tipo?: string; codigo?: string; nome?: string }>;
+type Busca = Promise<{ conta?: string; tipo?: string; codigo?: string; nome?: string; empresa_id?: string }>;
 
 async function Formulario({ searchParams }: { searchParams: Busca }) {
   await connection();
   const supabase = await createClient();
   const b = await searchParams;
   const curto = (v?: string) => (v ?? "").slice(0, 120);
-  const contas = await carregarContas(supabase);
+  const [contas, empresas] = await Promise.all([carregarContas(supabase), carregarEmpresasDonas(supabase)]);
+  const empresaId = empresas.find((e) => e.id === b.empresa_id)?.id;
   const conta = contas[0]?.opcoes.some((o) => o.valor === b.conta) ? b.conta : undefined;
   return (
     <>
@@ -25,8 +26,9 @@ async function Formulario({ searchParams }: { searchParams: Busca }) {
       )}
       <FormAtivo
         key={conta ?? ""}
-        inicial={{ tipo: curto(b.tipo), codigo: curto(b.codigo), nome: curto(b.nome), contaId: conta }}
+        inicial={{ tipo: curto(b.tipo), codigo: curto(b.codigo), nome: curto(b.nome), contaId: conta, empresaId }}
         contas={contas}
+        empresas={empresas}
       />
     </>
   );

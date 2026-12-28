@@ -224,7 +224,7 @@ export function ExcluirEmpresa({ empresaId, temParticipacao }: { empresaId: stri
     <form action={acao} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={empresaId} />
       <p className="text-sm text-muted">
-        As contas da empresa continuam, com todos os lançamentos, e voltam a contar como suas. Se você só saiu da
+        As contas e os investimentos da empresa continuam, com todos os lançamentos, e voltam a contar como seus. Se você só saiu da
         sociedade, prefira marcar isso em &ldquo;Editar&rdquo;.
       </p>
       {temParticipacao && (

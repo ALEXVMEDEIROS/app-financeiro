@@ -95,7 +95,12 @@ export async function excluirEmpresa(_anterior: EstadoEmpresa, formData: FormDat
     if (r.error) return { mensagem: mensagemDeErro(r.error) };
   }
   const { error } = await supabase.from("empresas").delete().eq("id", id);
-  if (error) return { mensagem: mensagemDeErro(error) };
+  if (error)
+    return {
+      mensagem: mensagemDeErro(error, {
+        "23505": "Você e a empresa têm um ativo da bolsa com o mesmo código. Exclua um dos dois em Investimentos e tente de novo.",
+      }),
+    };
   revalidar();
   redirect("/empresas?excluida=1");
 }

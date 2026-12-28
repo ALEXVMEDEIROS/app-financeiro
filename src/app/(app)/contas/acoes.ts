@@ -113,7 +113,7 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     const de = new URLSearchParams(String(formData.get("volta_dados") ?? ""));
     const ativo = de.get("ativo") ?? "";
     const volta = new URLSearchParams({ conta: salva.id });
-    for (const c of ["tipo", "codigo", "nome"]) {
+    for (const c of ["tipo", "codigo", "nome", "empresa_id"]) {
       const v = (de.get(c) ?? "").slice(0, 120);
       if (v) volta.set(c, v);
     }
@@ -128,7 +128,7 @@ export async function salvarConta(_anterior: EstadoConta, formData: FormData): P
     const de = new URLSearchParams(String(formData.get("volta_dados") ?? ""));
     const titulo = de.get("titulo") ?? "";
     const volta = new URLSearchParams({ conta: salva.id });
-    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "investido", "plano", "tabela_ir"]) {
+    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "investido", "plano", "tabela_ir", "empresa_id"]) {
       const v = (de.get(c) ?? "").slice(0, 120);
       if (v) volta.set(c, v);
     }

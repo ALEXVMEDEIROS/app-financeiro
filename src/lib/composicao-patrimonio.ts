@@ -1,6 +1,7 @@
 import { ehEmDolar, formatarDolar } from "@/lib/dolar";
 import { calcularPosicao, type Operacao } from "@/lib/investimentos";
 import { formatarPercentual, valorDaParte } from "@/lib/empresas";
+import { carregarImoveis } from "@/lib/imoveis-venda-servidor";
 import { contaNaData, valorNaData } from "@/lib/patrimonio";
 import type { RendaFixa } from "@/lib/renda-fixa-servidor";
 import type { createClient } from "@/lib/supabase/server";
@@ -37,7 +38,7 @@ export async function carregarComposicao(
   hoje: string,
   rendaFixa: RendaFixa,
 ): Promise<Composicao> {
-  const [bensR, avaliacoesR, dividasR, saldosDividasR, contasR, saldosContasR, ativosR, operacoesR, cotacoesR, empresasR] =
+  const [bensR, avaliacoesR, dividasR, saldosDividasR, contasR, saldosContasR, ativosR, operacoesR, cotacoesR, empresasR, imoveis] =
     await Promise.all([
       supabase.from("bens").select("id, nome, tipo, empresa_id, data_saida"),
       supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
@@ -45,10 +46,12 @@ export async function carregarComposicao(
       supabase.rpc("saldos_das_dividas", { p_hoje: hoje }),
       supabase.from("contas_financeiras").select("id, exclusiva_investimento, fora_do_saldo, data_saldo_inicial, empresa_id"),
       supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: hoje }),
-      supabase.from("ativos").select("id, codigo, nome"),
+      // Só os investimentos da pessoa: os da empresa ficam fora (R24).
+      supabase.from("ativos").select("id, codigo, nome").is("empresa_id", null),
       supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
       supabase.from("cotacoes_ativos").select("ativo_id, data, preco"),
       supabase.from("empresas").select("id, nome, capital_social, participacao, data_saida"),
+      carregarImoveis(supabase),
     ]);
 
   const valorDoBem = (id: string) =>
@@ -112,10 +115,15 @@ export async function carregarComposicao(
     .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: ehEmDolar(t) ? formatarDolar(t.situacao.get(hoje)?.dolar?.valor ?? 0) : t.tipo === "fundo" ? "fundo" : "renda fixa" }))
     .filter((t) => t.valor !== 0);
 
+  // Imóveis para venda da pessoa, pelo que já foi gasto, até a venda.
+  const obras = imoveis
+    .filter((i) => !i.empresa_id && !i.apuracao.vendido && i.apuracao.gasto > 0)
+    .map((i) => ({ nome: i.nome, valor: i.apuracao.gasto, nota: "imóvel para venda, pelo custo" }));
+
   return {
     bens: bens.sort(maiorPrimeiro),
     contas: contas.sort(maiorPrimeiro),
-    investimentos: [...ativos, ...titulos].sort(maiorPrimeiro),
+    investimentos: [...ativos, ...titulos, ...obras].sort(maiorPrimeiro),
     empresas: empresas.sort(maiorPrimeiro),
     dividas: dividas.sort(maiorPrimeiro),
   };

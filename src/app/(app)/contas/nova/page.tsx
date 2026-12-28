@@ -23,6 +23,8 @@ type Parametros = Promise<{
   investido?: string;
   plano?: string;
   tabela_ir?: string;
+  /** Dono escolhido no investimento, para voltar com ele (R24). */
+  empresa_id?: string;
   /** Conta nova de uma empresa (R24). */
   empresa?: string;
 }>;
@@ -35,7 +37,7 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
   if (busca.de === "investimentos") {
     // Vindo do cadastro de um ativo (R14): conta de investimentos e, depois, volta ao ativo.
     const dados = new URLSearchParams();
-    for (const c of ["tipo", "codigo", "nome", "ativo"] as const) {
+    for (const c of ["tipo", "codigo", "nome", "ativo", "empresa_id"] as const) {
       const v = (busca[c] ?? "").slice(0, 120);
       if (v) dados.set(c, v);
     }
@@ -57,7 +59,7 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
   if (busca.de === "renda-fixa") {
     // Vindo do cadastro de um título de renda fixa (R14): depois de salvar, volta ao título.
     const dados = new URLSearchParams();
-    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "titulo", "investido", "plano", "tabela_ir"] as const) {
+    for (const c of ["tipo", "nome", "indexador", "taxa", "vencimento", "titulo", "investido", "plano", "tabela_ir", "empresa_id"] as const) {
       const v = (busca[c] ?? "").slice(0, 120);
       if (v) dados.set(c, v);
     }

@@ -50,6 +50,8 @@ const ORDEM = [
   "cotacoes_ativos",
   "titulos_renda_fixa", // renda fixa (R14, etapa 3)
   "movimentos_renda_fixa",
+  "imoveis_venda", // imóveis para venda (depois das empresas e dos lançamentos)
+  "gastos_imoveis",
   "planos_futuro", // Pensando no futuro (R18, etapa 2)
 ];
 

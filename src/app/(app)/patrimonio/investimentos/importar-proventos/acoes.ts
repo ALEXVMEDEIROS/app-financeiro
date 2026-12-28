@@ -80,13 +80,17 @@ async function lerEConferir(formData: FormData): Promise<Conferido> {
   if (!claims?.claims?.sub) return { erro: { valores, erroGeral: "Sua sessão expirou. Entre de novo para importar." } };
 
   const [ativosR, proventosR] = await Promise.all([
-    supabase.from("ativos").select("id, codigo"),
+    supabase.from("ativos").select("id, codigo, empresa_id").order("id"),
     supabase.from("operacoes_ativos").select("ativo_id, data, tipo_provento, valor").eq("tipo", "provento"),
   ]);
   if (ativosR.error || proventosR.error) {
     return { erro: { valores, arquivo: nome, erroGeral: "Não foi possível ler a sua carteira agora. Tente de novo em alguns instantes." } };
   }
-  const codigoDoAtivo = new Map((ativosR.data ?? []).map((a) => [a.id, a.codigo]));
+  // Mesmo código na carteira da pessoa e na da empresa: os proventos são do ativo da pessoa (igual ao banco).
+  const ordenados = [...(ativosR.data ?? [])].sort((a, b) => (a.empresa_id ?? "").localeCompare(b.empresa_id ?? ""));
+  const escolhido = new Map<string, string>();
+  for (const a of ordenados) if (!escolhido.has(a.codigo)) escolhido.set(a.codigo, a.id);
+  const codigoDoAtivo = new Map([...escolhido].map(([codigo, id]) => [id, codigo]));
   const existentes = new Set(
     (proventosR.data ?? []).map((o) => chaveDoProvento(codigoDoAtivo.get(o.ativo_id) ?? "", o.data, o.tipo_provento ?? "", Number(o.valor))),
   );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { InvestimentosDasEmpresas } from "@/components/investimentos-da-empresa";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
 import { formatarData, hojeEmSaoPaulo, nomeDoMes } from "@/lib/datas";
@@ -10,6 +11,9 @@ import { formatarMoeda } from "@/lib/dinheiro";
 import { carregarMistura, type ItemMistura } from "@/lib/mistura";
 import { formatarCnpj, formatarPercentual, nomeDoRegime } from "@/lib/empresas";
 import { carregarEmpresas } from "@/lib/empresas-servidor";
+import { carregarImoveis } from "@/lib/imoveis-venda-servidor";
+import { carregarInvestimentosDasEmpresas } from "@/lib/investimentos-empresas";
+import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 import { AcertarMistura, ExcluirEmpresa, LigarContas, type ContaParaLigar } from "../formularios";
 
@@ -22,12 +26,15 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
   const [{ id }, busca] = await Promise.all([params, searchParams]);
   const hoje = hojeEmSaoPaulo();
   const supabase = await createClient();
-  const [[e], todasR, empresasR] = await Promise.all([
+  const [[e], todasR, empresasR, rendaFixa, imoveis] = await Promise.all([
     carregarEmpresas(supabase, hoje, id),
     supabase.from("contas_financeiras").select("id, instituicao, nome, ativa, empresa_id, exclusiva_investimento").order("nome"),
     supabase.from("empresas").select("id, nome"),
+    carregarRendaFixa(supabase, [hoje], hoje),
+    carregarImoveis(supabase),
   ]);
   if (!e) notFound();
+  const investimentos = (await carregarInvestimentosDasEmpresas(supabase, hoje, { titulos: rendaFixa.dasEmpresas, imoveis })).filter((x) => x.id === id);
   const mistura = await carregarMistura(supabase, id, hoje);
   const r = mistura.resumo;
   const linhasResumo = (
@@ -149,6 +156,35 @@ async function Detalhe({ params, searchParams }: { params: Promise<{ id: string 
           + Cadastrar uma conta nova da empresa
         </Link>
       </section>
+
+      {investimentos.length > 0 ? (
+        <InvestimentosDasEmpresas empresas={investimentos} naEmpresa />
+      ) : (
+        <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5">
+          <h2 className="font-display text-lg font-bold">Investimentos da empresa</h2>
+          <p className="text-sm text-muted">
+            Nenhum ainda. Cadastre abaixo o que é da empresa, ou abra um investimento que já existe e mude &ldquo;De quem é&rdquo;.
+          </p>
+        </section>
+      )}
+      <div className="-mt-3 flex flex-wrap gap-2">
+        {(
+          [
+            ["renda-fixa/nova", "+ Renda fixa ou fundo"],
+            ["novo", "+ Ação, FII ou ETF"],
+            ["exterior/novo", "+ Investimento em dólar"],
+            ["imoveis/novo", "+ Imóvel para venda"],
+          ] as const
+        ).map(([caminho, rotulo]) => (
+          <Link
+            key={caminho}
+            href={`/patrimonio/investimentos/${caminho}?empresa_id=${id}`}
+            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted"
+          >
+            {rotulo}
+          </Link>
+        ))}
+      </div>
 
       <section id="mistura" className="flex scroll-mt-20 flex-col gap-3 rounded-xl border border-line bg-surface p-5">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { InvestimentosDasEmpresas } from "@/components/investimentos-da-empresa";
 import { Ajuda } from "@/components/ui/ajuda";
 import { BalaoComposicao } from "@/components/balao-composicao";
 import { Valor } from "@/components/ui/valor";
@@ -12,6 +13,8 @@ import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from
 import { comRendaFixa, contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
 import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
 import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
+import { carregarImoveis } from "@/lib/imoveis-venda-servidor";
+import { carregarInvestimentosDasEmpresas } from "@/lib/investimentos-empresas";
 import { carregarRendaFixa } from "@/lib/renda-fixa-servidor";
 import { createClient } from "@/lib/supabase/server";
 import { GraficoPatrimonio } from "./grafico-patrimonio";
@@ -131,7 +134,7 @@ async function Conteudo() {
   await connection();
   const hoje = hojeEmSaoPaulo();
   const supabase = await createClient();
-  const [serieR, bensR, avaliacoesR, dividasR, saldosR, ativosR, operacoesR, cotacoesR] = await Promise.all([
+  const [serieR, bensR, avaliacoesR, dividasR, saldosR, ativosR, operacoesR, cotacoesR, todosImoveis] = await Promise.all([
     supabase.rpc("patrimonio_mensal", { p_meses: MESES_GRAFICO, p_hoje: hoje }),
     supabase.from("bens").select("id, nome, tipo, data_saida").order("nome"),
     supabase.from("avaliacoes_bens").select("bem_id, data, valor"),
@@ -139,9 +142,10 @@ async function Conteudo() {
     // Saldo de hoje já descontando as prestações pagas (R22).
     supabase.rpc("saldos_das_dividas", { p_hoje: hoje }),
     // Carteira (R14): cada ativo com a posição de hoje.
-    supabase.from("ativos").select("id, codigo, nome, tipo").order("codigo"),
+    supabase.from("ativos").select("id, codigo, nome, tipo").is("empresa_id", null).order("codigo"),
     supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
     supabase.from("cotacoes_ativos").select("ativo_id, data, preco"),
+    carregarImoveis(supabase),
   ]);
 
   if (serieR.error || bensR.error || avaliacoesR.error || dividasR.error || saldosR.error) {
@@ -159,6 +163,8 @@ async function Conteudo() {
   const titulos = rendaFixa.titulos.filter((t) => (t.situacao.get(hoje)?.valor ?? 0) > 0);
   const agora = serie[serie.length - 1];
   const itens = await carregarComposicao(supabase, hoje, rendaFixa);
+  const imoveis = todosImoveis.filter((i) => !i.empresa_id && !i.apuracao.vendido);
+  const dasEmpresas = await carregarInvestimentosDasEmpresas(supabase, hoje, { titulos: rendaFixa.dasEmpresas, imoveis: todosImoveis });
   const nomeDoBem = new Map((bensR.data ?? []).map((b) => [b.id, b.nome]));
 
   const bens: Linha[] = (bensR.data ?? []).map((b) => {
@@ -328,7 +334,8 @@ async function Conteudo() {
               proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro) e fundos de investimento:
               você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
               prefixada, ou usa o valor do extrato. Em dólar: você
-              informa o saldo em dólar e o app converte para reais. Tudo entra no patrimônio.
+              informa o saldo em dólar e o app converte para reais. Imóveis para venda contam pelo que já
+              foi gasto. O que é da empresa fica de fora.
             </Ajuda>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -345,6 +352,9 @@ async function Conteudo() {
             <Link href="/patrimonio/investimentos/previdencia/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Nova previdência
             </Link>
+            <Link href="/patrimonio/investimentos/imoveis/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Imóvel para venda
+            </Link>
             <Link href="/patrimonio/investimentos/importar-proventos" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               Importar proventos da B3
             </Link>
@@ -353,7 +363,7 @@ async function Conteudo() {
             </Link>
           </div>
         </div>
-        {ativos.length === 0 && titulos.length === 0 ? (
+        {ativos.length === 0 && titulos.length === 0 && imoveis.length === 0 ? (
           <p className="text-sm text-muted">
             Nenhum investimento cadastrado.{" "}
             <Link href="/patrimonio/investimentos/novo" className="font-semibold text-accent underline-offset-4 hover:underline">
@@ -380,6 +390,23 @@ async function Conteudo() {
                   <div className="flex shrink-0 flex-col items-end">
                     <span className="font-semibold tabular-nums">{formatarMoeda(t.situacao.get(hoje)!.valor)}</span>
                     <span className="text-xs text-muted">{ehEmDolar(t) ? "em reais hoje" : t.indexador === "informado" ? "pelo extrato" : "estimado hoje"}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+            {imoveis.map((i) => (
+              <li key={i.id} className="min-w-0">
+                <Link
+                  href={`/patrimonio/investimentos/imoveis/${i.id}`}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold" title={i.nome}>{i.nome}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">Imóvel para venda</p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span className="font-semibold tabular-nums">{formatarMoeda(i.apuracao.gasto)}</span>
+                    <span className="text-xs text-muted">gasto até agora</span>
                   </div>
                 </Link>
               </li>
@@ -414,6 +441,7 @@ async function Conteudo() {
             ))}
           </ul>
         )}
+        <InvestimentosDasEmpresas empresas={dasEmpresas} />
       </section>
 
       <Secao

@@ -29,7 +29,7 @@ const BASE = "/patrimonio/investimentos/renda-fixa";
 export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormData): Promise<EstadoRendaFixa> {
   const id = texto(formData, "id");
   const valores = Object.fromEntries(
-    ["tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "observacao", "saldo_valor", "saldo_data", "saldo_investido", "plano", "tabela_ir"].map((c) => [
+    ["tipo", "nome", "indexador", "taxa", "vencimento", "conta_id", "empresa_id", "observacao", "saldo_valor", "saldo_data", "saldo_investido", "plano", "tabela_ir"].map((c) => [
       c,
       texto(formData, c),
     ]),
@@ -71,7 +71,8 @@ export async function salvarTitulo(_anterior: EstadoRendaFixa, formData: FormDat
     saldo = r.movimento;
   }
   if (!titulo || Object.keys(todos).length) return { erros: todos, valores };
-  const campos = { ...titulo, conta_id: valores.conta_id };
+  // Previdência é sempre da pessoa.
+  const campos = { ...titulo, conta_id: valores.conta_id, empresa_id: previdencia ? null : valores.empresa_id || null };
   const supabase = await createClient();
   const { data, error } = await (id
     ? supabase.from("titulos_renda_fixa").update(campos).eq("id", id).select("id").single()

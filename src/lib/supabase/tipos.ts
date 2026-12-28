@@ -19,6 +19,7 @@ export type Database = {
           codigo: string
           conta_id: string | null
           criado_em: string
+          empresa_id: string | null
           id: string
           nome: string | null
           observacao: string | null
@@ -30,6 +31,7 @@ export type Database = {
           codigo: string
           conta_id?: string | null
           criado_em?: string
+          empresa_id?: string | null
           id?: string
           nome?: string | null
           observacao?: string | null
@@ -40,6 +42,7 @@ export type Database = {
           codigo?: string
           conta_id?: string | null
           criado_em?: string
+          empresa_id?: string | null
           id?: string
           nome?: string | null
           observacao?: string | null
@@ -47,6 +50,13 @@ export type Database = {
           usuario_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "ativos_usuario_id_empresa_id_fkey"
+            columns: ["usuario_id", "empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "ativos_usuario_id_conta_id_fkey"
             columns: ["usuario_id", "conta_id"]
@@ -533,6 +543,58 @@ export type Database = {
         }
         Relationships: []
       }
+      gastos_imoveis: {
+        Row: {
+          criado_em: string
+          data: string
+          descricao: string | null
+          etapa: string
+          id: string
+          imovel_id: string
+          lancamento_id: string | null
+          usuario_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          data: string
+          descricao?: string | null
+          etapa: string
+          id?: string
+          imovel_id: string
+          lancamento_id?: string | null
+          usuario_id?: string
+          valor: number
+        }
+        Update: {
+          criado_em?: string
+          data?: string
+          descricao?: string | null
+          etapa?: string
+          id?: string
+          imovel_id?: string
+          lancamento_id?: string | null
+          usuario_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gastos_imoveis_imovel_fkey"
+            columns: ["usuario_id", "imovel_id"]
+            isOneToOne: false
+            referencedRelation: "imoveis_venda"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "gastos_imoveis_lancamento_fkey"
+            columns: ["usuario_id", "lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "lancamentos"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
+      }
       grupos: {
         Row: {
           ativo: boolean
@@ -563,6 +625,61 @@ export type Database = {
           usuario_id?: string
         }
         Relationships: []
+      }
+      imoveis_venda: {
+        Row: {
+          criado_em: string
+          data_venda: string | null
+          empresa_id: string | null
+          id: string
+          nome: string
+          observacao: string | null
+          usuario_id: string
+          valor_previsto: number | null
+          valor_venda: number | null
+          venda_lancamento_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          data_venda?: string | null
+          empresa_id?: string | null
+          id?: string
+          nome: string
+          observacao?: string | null
+          usuario_id?: string
+          valor_previsto?: number | null
+          valor_venda?: number | null
+          venda_lancamento_id?: string | null
+        }
+        Update: {
+          criado_em?: string
+          data_venda?: string | null
+          empresa_id?: string | null
+          id?: string
+          nome?: string
+          observacao?: string | null
+          usuario_id?: string
+          valor_previsto?: number | null
+          valor_venda?: number | null
+          venda_lancamento_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "imoveis_venda_empresa_fkey"
+            columns: ["usuario_id", "empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["usuario_id", "id"]
+          },
+          {
+            foreignKeyName: "imoveis_venda_lancamento_fkey"
+            columns: ["usuario_id", "venda_lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "lancamentos"
+            referencedColumns: ["usuario_id", "id"]
+          },
+        ]
       }
       importacoes: {
         Row: {
@@ -1136,6 +1253,7 @@ export type Database = {
         Row: {
           conta_id: string | null
           criado_em: string
+          empresa_id: string | null
           id: string
           indexador: string
           instituicao: string | null
@@ -1153,6 +1271,7 @@ export type Database = {
         Insert: {
           conta_id?: string | null
           criado_em?: string
+          empresa_id?: string | null
           id?: string
           indexador: string
           instituicao?: string | null
@@ -1169,6 +1288,7 @@ export type Database = {
         Update: {
           conta_id?: string | null
           criado_em?: string
+          empresa_id?: string | null
           id?: string
           indexador?: string
           instituicao?: string | null
@@ -1183,6 +1303,13 @@ export type Database = {
           vencimento?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "titulos_renda_fixa_usuario_id_empresa_id_fkey"
+            columns: ["usuario_id", "empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["usuario_id", "id"]
+          },
           {
             foreignKeyName: "titulos_renda_fixa_usuario_id_conta_id_fkey"
             columns: ["usuario_id", "conta_id"]
