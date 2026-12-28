@@ -98,7 +98,7 @@ export async function carregarComposicao(
     })
     .filter((a) => a.valor !== 0);
   const titulos = rendaFixa.titulos
-    .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: "renda fixa" }))
+    .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: t.tipo === "fundo" ? "fundo" : "renda fixa" }))
     .filter((t) => t.valor !== 0);
 
   return {

@@ -95,6 +95,8 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
     : { data: null };
   const rotulos = previdencia ? AVISOS_PREVIDENCIA : AVISOS;
   const nomeMov = (tipo: string) => (previdencia && tipo === "aplicacao" ? "Contribuição" : nomeDoMovimento(tipo));
+  // Sem estimativa ("Não sei"): vale o último valor do extrato.
+  const soExtrato = titulo.indexador === "informado";
   const indices = await carregarIndices(new Set([titulo.indexador]), primeiraData(movimentos), hoje);
   const s = situacaoNaData(titulo, movimentos, indices, hoje);
   const historico = ordenarMovimentos(movimentos).reverse();
@@ -105,7 +107,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
   const aviso = contaNova
     ? "Conta cadastrada. Ela já está escolhida em \"Editar título\": salve para ligar ao título." +
       (aplicado ? " O valor que você informou está pronto em \"Registrar\", abaixo: confira e registre." : "")
-    : busca.erro ? null : busca.novo ? (previdencia ? "Plano cadastrado. Registre o saldo do último extrato ou a primeira contribuição." : "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial.") : busca.apagado ? "Registro apagado." : busca.salvo ? rotulos[busca.salvo] : null;
+    : busca.erro ? null : busca.novo ? (previdencia ? "Plano cadastrado. Registre o saldo do último extrato ou a primeira contribuição." : "Título cadastrado. Registre a aplicação ou, se você já tem o título, o saldo inicial.") : busca.apagado ? "Registro apagado." : busca.salvo === "saldo_inicial" && soExtrato ? "Saldo inicial registrado. De vez em quando, atualize pelo valor do extrato." : busca.salvo ? rotulos[busca.salvo] : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -135,18 +137,24 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Valor">
         <p className="flex items-center gap-2 text-sm font-semibold text-muted">
-          {previdencia ? (titulo.indexador === "informado" ? "Saldo pelo extrato" : "Saldo estimado hoje") : "Valor estimado hoje"}
+          {previdencia ? (titulo.indexador === "informado" ? "Saldo pelo extrato" : "Saldo estimado hoje") : soExtrato ? "Valor pelo extrato" : "Valor estimado hoje"}
           {previdencia ? (
             <Ajuda titulo="Saldo do plano">
               É o saldo do último extrato que você registrou, mais as contribuições e menos os resgates depois dele
               {titulo.indexador === "informado" ? "" : ", com o rendimento aproximado que você escolheu"}. Valor bruto, antes do
               imposto de renda e das taxas do plano. O saldo de verdade é o do extrato da seguradora ou do banco.
             </Ajuda>
+          ) : soExtrato ? (
+            <Ajuda titulo="Valor pelo extrato">
+              É o último valor do extrato que você registrou, mais as aplicações e menos os resgates depois dele. O app não estima
+              rendimento, porque ainda não sabe como esta aplicação rende. Valor bruto, antes do imposto de renda. Para o app
+              estimar, escolha como rende em &quot;Editar título&quot;.
+            </Ajuda>
           ) : (
           <Ajuda titulo="Valor estimado">
             Calculado pelo rendimento contratado, dia útil a dia útil, com o CDI, a Selic ou o IPCA publicados pelo Banco
             Central. É o valor bruto, antes do imposto de renda e de outras taxas. No Tesouro e em títulos vendidos antes
-            do vencimento, o valor de venda pode ser diferente. Para acertar, registre o valor do extrato.
+            do vencimento, e nos fundos, o valor de venda pode ser diferente. Para acertar, registre o valor do extrato.
           </Ajuda>
           )}
         </p>
@@ -198,6 +206,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
           hoje={hoje}
           temSaldoInicial={movimentos.some((m) => m.tipo === "saldo_inicial")}
           semMovimentos={movimentos.length === 0}
+          soExtrato={soExtrato}
           previdencia={
             categoriasDespesa
               ? {

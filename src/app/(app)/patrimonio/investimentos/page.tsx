@@ -139,7 +139,7 @@ async function Conteudo() {
         <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa + totalPrevidencia)}</p>
         <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
           <span>Bolsa <strong className="text-fg">{formatarMoeda(t.valorAtual)}</strong></span>
-          <span>Renda fixa <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
+          <span>Renda fixa e fundos <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
           {planos.length > 0 && <span>Previdência <strong className="text-fg">{formatarMoeda(totalPrevidencia)}</strong></span>}
         </p>
       </section>
@@ -218,18 +218,19 @@ async function Conteudo() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3" aria-label="Renda fixa">
+      <section className="flex flex-col gap-3" aria-label="Renda fixa e fundos">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
           <h2 className="flex items-center gap-2 font-display text-xl font-bold">
-            Renda fixa
-            <Ajuda titulo="Renda fixa">
-              CDB, LCI, LCA, Tesouro Direto e outros títulos. O app calcula o valor de cada um pelo rendimento contratado
+            Renda fixa e fundos
+            <Ajuda titulo="Renda fixa e fundos">
+              CDB, LCI, LCA, Tesouro Direto, fundos de investimento e outros títulos. O app calcula o valor de cada um pelo rendimento contratado
               (CDI, Selic, IPCA ou taxa prefixada), com os índices publicados pelo Banco Central. É uma estimativa bruta,
               antes do imposto de renda; para acertar, registre de vez em quando o valor do extrato.
+              Nos fundos, e quando você não souber como a aplicação rende, vale o último valor do extrato informado.
             </Ajuda>
           </h2>
           <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
-            + Nova renda fixa
+            + Renda fixa ou fundo
           </Link>
         </div>
         {rendaFixa.erro && (
@@ -248,7 +249,7 @@ async function Conteudo() {
         )}
         {titulosAtivos.length === 0 ? (
           <p className="text-sm text-muted">
-            {titulos.length === 0 ? "Nenhum título de renda fixa cadastrado ainda." : "Nenhum título com saldo."}
+            {titulos.length === 0 ? "Nenhuma renda fixa ou fundo cadastrado ainda." : "Nenhum título com saldo."}
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">

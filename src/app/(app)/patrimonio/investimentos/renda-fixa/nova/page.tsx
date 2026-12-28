@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { carregarContas } from "../../dados";
 import { FormTitulo } from "../formularios";
 
-export const metadata: Metadata = { title: "Nova renda fixa · Sobra Vida", robots: { index: false } };
+export const metadata: Metadata = { title: "Nova renda fixa ou fundo · Sobra Vida", robots: { index: false } };
 
 // Pode voltar do cadastro de conta (+ Cadastrar nova conta) com o que já tinha sido digitado.
 type Busca = Promise<{
@@ -75,11 +75,11 @@ async function Cabecalho({ searchParams }: { searchParams: Busca }) {
     );
   return (
     <>
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">Nova renda fixa</h1>
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">Nova renda fixa ou fundo</h1>
       <p className="text-sm text-muted">
-        CDB, LCI, LCA, Tesouro Direto, debêntures e outros títulos. Cadastre onde está e como o título rende; depois
+        CDB, LCI, LCA, Tesouro Direto, debêntures, fundos de investimento e outros títulos. Cadastre onde está e como o título rende; depois
         registre a aplicação (ou o saldo de hoje, se você já tem o título). O app calcula o valor sozinho pelo CDI, pela
-        Selic, pelo IPCA ou pela taxa prefixada.
+        Selic, pelo IPCA ou pela taxa prefixada. Não sabe como rende? Marque &quot;Não sei&quot; e acompanhe pelo extrato.
       </p>
     </>
   );

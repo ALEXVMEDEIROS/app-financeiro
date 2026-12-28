@@ -5,6 +5,7 @@ import {
   diaUtil,
   evoluir,
   feriadosNacionais,
+  nomeDoTipoRendaFixa,
   situacaoNaData,
   somarDias,
   validarMovimento,
@@ -188,6 +189,30 @@ describe("validação", () => {
   });
 });
 
+describe('fundos e "Não sei" como rende', () => {
+  const fundo = { tipo: "fundo", nome: "Fundo Banco X DI", indexador: "informado", taxa: "", vencimento: "", observacao: "" };
+
+  it("aceita fundo pelo extrato, sem pedir taxa", () => {
+    expect(validarTitulo(fundo).titulo).toMatchObject({ tipo: "fundo", indexador: "informado", taxa: 0, vencimento: null, plano: null });
+    expect(nomeDoTipoRendaFixa("fundo")).toBe("Fundo");
+  });
+
+  it("fundo também pode ser estimado pelo CDI, e aí a taxa é obrigatória", () => {
+    expect(validarTitulo({ ...fundo, indexador: "cdi", taxa: "98" }).titulo?.taxa).toBe(98);
+    expect(validarTitulo({ ...fundo, indexador: "cdi" }).erros.taxa).toBeTruthy();
+  });
+
+  it("fundo que caiu mostra o rendimento negativo", () => {
+    const s = situacaoNaData(
+      { indexador: "informado", taxa: 0 },
+      [aplicacao("2026-01-05", 1000), { tipo: "valor_informado", data: "2026-06-01", valor: 950 }],
+      {},
+      "2026-12-01",
+    );
+    expect(s).toMatchObject({ valor: 950, investido: 1000, rendimento: -50, estimado: false });
+  });
+});
+
 describe("previdência (PGBL/VGBL)", () => {
   const prev = { tipo: "previdencia", nome: "Previdência Banco X", indexador: "informado", taxa: "", vencimento: "2030-01-01", observacao: "", plano: "pgbl", tabelaIr: "regressiva" };
 
@@ -203,8 +228,8 @@ describe("previdência (PGBL/VGBL)", () => {
     expect(validarTitulo({ ...prev, indexador: "ipca", taxa: "5" }).erros.indexador).toBeTruthy();
     expect(validarTitulo({ ...prev, indexador: "cdi", taxa: "" }).erros.taxa).toBeTruthy();
     expect(validarTitulo({ ...prev, indexador: "cdi", taxa: "95" }).titulo?.taxa).toBe(95);
-    // Título comum não aceita "só pelo extrato" nem plano.
-    expect(validarTitulo({ ...prev, tipo: "cdb" }).erros.indexador).toBeTruthy();
+    // Título comum aceita "Não sei" (só pelo extrato), mas não leva o plano.
+    expect(validarTitulo({ ...prev, tipo: "cdb" }).titulo).toMatchObject({ indexador: "informado", taxa: 0, plano: null, tabela_ir: null, vencimento: "2030-01-01" });
     expect(validarTitulo({ ...prev, tipo: "cdb", indexador: "cdi", taxa: "100" }).titulo?.plano).toBeNull();
   });
 
