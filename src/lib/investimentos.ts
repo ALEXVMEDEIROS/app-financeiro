@@ -1,17 +1,18 @@
-// Carteira de investimentos (R14, etapa 1: ações, FII, ETF e BDR).
+// Carteira de investimentos (R14, etapa 1: ações, FII, ETF, BDR e criptomoedas).
 // Funções puras: validação dos formulários e cálculo da posição de cada ativo.
 // Preço médio pelo custo médio ponderado (compras somam quantidade e custo, com as
 // taxas; vendas baixam o custo pela média e o que passar disso é ganho realizado).
 // Este código não indica nem avalia investimentos: só organiza o que a pessoa digitou.
 
 import { dataValida } from "./datas";
-import { lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "./dinheiro";
+import { formatarMoeda, lerValor, TEXTO_VALOR_MAXIMO, VALOR_MAXIMO } from "./dinheiro";
 
 export const TIPOS_ATIVO = [
   { valor: "acao", rotulo: "Ação" },
   { valor: "fii", rotulo: "Fundo imobiliário (FII)" },
   { valor: "etf", rotulo: "ETF (fundo de índice)" },
   { valor: "bdr", rotulo: "BDR" },
+  { valor: "cripto", rotulo: "Criptomoeda" },
   { valor: "outro", rotulo: "Outro negociado em bolsa" },
 ] as const;
 
@@ -27,7 +28,9 @@ export type TipoProvento = (typeof TIPOS_PROVENTO)[number]["valor"];
 /** saldo_inicial: o que a pessoa já tinha, pela quantidade e o preço médio (conta como uma compra). */
 export type TipoOperacao = "saldo_inicial" | "compra" | "venda" | "provento";
 
-const ROTULO_CURTO: Record<string, string> = { acao: "Ação", fii: "FII", etf: "ETF", bdr: "BDR", outro: "Outro" };
+const ROTULO_CURTO: Record<string, string> = { acao: "Ação", fii: "FII", etf: "ETF", bdr: "BDR", cripto: "Criptomoeda", outro: "Outro" };
+/** Criptomoeda usa os mesmos cálculos da bolsa, mas aparece num bloco próprio. */
+export const ehCripto = (a: { tipo: string }) => a.tipo === "cripto";
 export const nomeDoTipoAtivo = (tipo: string) => ROTULO_CURTO[tipo] ?? tipo;
 export const nomeDoProvento = (tipo: string) =>
   TIPOS_PROVENTO.find((t) => t.valor === tipo)?.rotulo ?? tipo;
@@ -66,6 +69,9 @@ export function formatarDecimal(n: number, minimoCasas = 0): string {
   return casas ? `${milhar},${casas}` : milhar;
 }
 
+/** Preço por unidade: abaixo de R$ 1,00 mostra todas as casas (uma cripto pode custar R$ 0,00012). */
+export const formatarPreco = (n: number) => (n > 0 && n < 1 ? `R$ ${formatarDecimal(n, 2)}` : formatarMoeda(n));
+
 // ---------------------------------------------------------------- validação
 
 export type ErrosAtivo = { tipo?: string; codigo?: string; nome?: string; observacao?: string };
@@ -79,7 +85,7 @@ export function validarAtivo(campos: { tipo: string; codigo: string; nome: strin
   const tipo = campos.tipo as TipoAtivo;
   if (!TIPOS_ATIVO.some((t) => t.valor === tipo)) erros.tipo = "Escolha o tipo do ativo.";
   const codigo = campos.codigo.trim().toUpperCase().replace(/\s+/g, "");
-  if (codigo === "") erros.codigo = "Digite o código de negociação (por exemplo, o que aparece na nota da corretora).";
+  if (codigo === "") erros.codigo = tipo === "cripto" ? "Digite a sigla da moeda, como aparece na corretora." : "Digite o código de negociação (por exemplo, o que aparece na nota da corretora).";
   else if (!/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(codigo))
     erros.codigo = "Use só letras, números, ponto ou hífen (até 20 caracteres).";
   const nome = campos.nome.trim().replace(/\s+/g, " ");

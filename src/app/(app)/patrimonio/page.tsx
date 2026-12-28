@@ -9,7 +9,7 @@ import { Valor } from "@/components/ui/valor";
 import { carregarComposicao } from "@/lib/composicao-patrimonio";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, type Operacao } from "@/lib/investimentos";
+import { calcularPosicao, formatarDecimal, formatarPreco, nomeDoTipoAtivo, type Operacao } from "@/lib/investimentos";
 import { comRendaFixa, contaNaData, nomeDoTipo, serieDoPatrimonio, valorNaData, variacao } from "@/lib/patrimonio";
 import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
 import { descreverTaxa, nomeDoTipoRendaFixa } from "@/lib/renda-fixa";
@@ -271,7 +271,7 @@ async function Conteudo() {
             O que você tem e dá para ver e tocar: imóveis, veículos, joias, equipamentos e outros
             bens de valor. Atualize o valor de vez em quando (o carro desvaloriza, o imóvel
             valoriza): o histórico fica guardado e aparece no gráfico. O dinheiro em contas entra
-            pelas Contas; ações, FII e ETF, pelos Investimentos; a sua parte nas empresas, por
+            pelas Contas; ações, FII, ETF e criptomoedas, pelos Investimentos; a sua parte nas empresas, por
             Empresas.
           </Ajuda>
         }
@@ -330,7 +330,7 @@ async function Conteudo() {
           <h2 className="flex items-center gap-2 font-display text-lg font-bold">
             Investimentos
             <Ajuda titulo="Investimentos">
-              Ações, fundos imobiliários (FII), ETFs e BDRs: você registra as compras, vendas e
+              Ações, fundos imobiliários (FII), ETFs, BDRs e criptomoedas: você registra as compras, vendas e
               proventos e informa o preço de vez em quando. Renda fixa (CDB, LCI, LCA, Tesouro) e fundos de investimento:
               você registra as aplicações e o app calcula o valor pelo CDI, Selic, IPCA ou taxa
               prefixada, ou usa o valor do extrato. Em dólar: você
@@ -342,6 +342,9 @@ async function Conteudo() {
             <span className="whitespace-nowrap font-semibold tabular-nums">{formatarMoeda(agora.investimentos)}</span>
             <Link href="/patrimonio/investimentos/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Ação, FII ou ETF
+            </Link>
+            <Link href="/patrimonio/investimentos/novo?tipo=cripto" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+              + Criptomoeda
             </Link>
             <Link href="/patrimonio/investimentos/renda-fixa/nova" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
               + Renda fixa ou fundo
@@ -425,7 +428,7 @@ async function Conteudo() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted">{nomeDoTipoAtivo(a.tipo)}</p>
                     <p className="text-xs text-muted tabular-nums">
                       {formatarDecimal(a.posicao.quantidade)} {a.posicao.quantidade === 1 ? "unidade" : "unidades"}
-                      {a.posicao.precoMedio !== null && <> · preço médio {formatarMoeda(a.posicao.precoMedio)}</>}
+                      {a.posicao.precoMedio !== null && <> · preço médio {formatarPreco(a.posicao.precoMedio)}</>}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">

@@ -7,7 +7,7 @@ import { SeloDaEmpresa } from "@/components/de-quem";
 import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { calcularPosicao, formatarDecimal, nomeDoProvento, nomeDoTipoAtivo, ordenarOperacoes, type Operacao } from "@/lib/investimentos";
+import { calcularPosicao, ehCripto, formatarDecimal, formatarPreco, nomeDoProvento, nomeDoTipoAtivo, ordenarOperacoes, type Operacao } from "@/lib/investimentos";
 import { createClient } from "@/lib/supabase/server";
 import { apagarCotacao, apagarOperacao } from "../acoes";
 import { carregarCategoriasDeReceita, carregarContas, carregarEmpresasDonas } from "../dados";
@@ -59,6 +59,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
     carregarEmpresasDonas(supabase),
   ]);
   const operacoes = operacoesR.data ?? [];
+  const cripto = ehCripto(ativo);
   const cotacoes = cotacoesR.data ?? [];
   const p = calcularPosicao(operacoes as Operacao[], cotacoes);
   const historico = ordenarOperacoes(operacoes as (Operacao & (typeof operacoes)[number])[]).reverse();
@@ -94,7 +95,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
         <p className="font-display text-3xl font-bold tabular-nums">{p.valorAtual === null ? "—" : formatarMoeda(p.valorAtual)}</p>
         {p.ultimoPreco && (
           <p className="text-sm text-muted">
-            {formatarDecimal(p.quantidade)} × {formatarMoeda(p.ultimoPreco.preco)} (
+            {formatarDecimal(p.quantidade)} × {formatarPreco(p.ultimoPreco.preco)} (
             {p.ultimoPreco.origem === "cotacao" ? "preço informado" : "preço da última compra ou venda"} em {formatarData(p.ultimoPreco.data)})
           </p>
         )}
@@ -107,7 +108,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
                 não muda: sai do custo a parte vendida.
               </Ajuda>
             </dt>
-            <dd className="font-semibold">{p.precoMedio === null ? "—" : formatarMoeda(p.precoMedio)}</dd>
+            <dd className="font-semibold">{p.precoMedio === null ? "—" : formatarPreco(p.precoMedio)}</dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
             <dt className="text-xs text-muted">Custo do que você tem</dt>
@@ -122,7 +123,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
             <dd className="font-semibold"><Sinal valor={p.ganhoRealizado} /></dd>
           </div>
           <div className="flex items-baseline justify-between sm:block">
-            <dt className="text-xs text-muted">Proventos recebidos</dt>
+            <dt className="text-xs text-muted">{cripto ? "Rendimentos recebidos" : "Proventos recebidos"}</dt>
             <dd className="font-semibold">{formatarMoeda(p.proventos)}</dd>
           </div>
         </dl>
@@ -132,11 +133,12 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Registrar">
-        <h2 className="font-display text-lg font-bold">Registrar saldo inicial, compra, venda ou provento</h2>
+        <h2 className="font-display text-lg font-bold">Registrar saldo inicial, compra, venda ou {cripto ? "rendimento" : "provento"}</h2>
         <FormOperacao
           key={`op-${busca.n ?? ""}`}
           ativoId={ativo.id}
           hoje={hoje}
+          cripto={cripto}
           temSaldoInicial={operacoes.some((o) => o.tipo === "saldo_inicial")}
           semOperacoes={operacoes.length === 0}
           opcoes={{ contas, categorias: receita.categorias, sugerida: receita.sugerida, contaDoAtivo: ativo.conta_id }}
@@ -145,7 +147,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Atualizar preço">
         <h2 className="font-display text-lg font-bold">Atualizar preço</h2>
-        <FormCotacao key={`cot-${busca.n ?? ""}`} ativoId={ativo.id} hoje={hoje} />
+        <FormCotacao key={`cot-${busca.n ?? ""}`} ativoId={ativo.id} hoje={hoje} cripto={cripto} />
         {cotacoes.length > 0 && (
           <details>
             <summary className="cursor-pointer text-sm font-semibold text-accent">Preços informados ({cotacoes.length})</summary>
@@ -153,7 +155,7 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
               {cotacoes.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 border-t border-line py-1 text-sm tabular-nums">
                   <span>{formatarData(c.data)}</span>
-                  <span className="ml-auto font-semibold">{formatarMoeda(Number(c.preco))}</span>
+                  <span className="ml-auto font-semibold">{formatarPreco(Number(c.preco))}</span>
                   <form action={apagarCotacao.bind(null, ativo.id, c.id)}>
                     <BotaoApagar rotulo={`Apagar o preço de ${formatarData(c.data)}`} />
                   </form>
@@ -175,11 +177,11 @@ async function Detalhe({ params, searchParams }: { params: Parametros; searchPar
                 <span className="w-24 shrink-0 tabular-nums text-muted">{formatarData(o.data)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">
-                    {o.tipo === "saldo_inicial" ? "Saldo inicial" : o.tipo === "compra" ? "Compra" : o.tipo === "venda" ? "Venda" : nomeDoProvento(o.tipo_provento ?? "")}
+                    {o.tipo === "saldo_inicial" ? "Saldo inicial" : o.tipo === "compra" ? "Compra" : o.tipo === "venda" ? "Venda" : cripto ? "Rendimento" : nomeDoProvento(o.tipo_provento ?? "")}
                   </span>
                   {o.tipo !== "provento" && (
                     <span className="block text-xs text-muted tabular-nums">
-                      {formatarDecimal(Number(o.quantidade))} × {formatarMoeda(Number(o.preco))}
+                      {formatarDecimal(Number(o.quantidade))} × {formatarPreco(Number(o.preco))}
                       {o.tipo === "saldo_inicial" && " (preço médio)"}
                       {Number(o.custos) > 0 && <> · taxas {formatarMoeda(Number(o.custos))}</>}
                     </span>

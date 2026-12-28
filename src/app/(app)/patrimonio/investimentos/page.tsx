@@ -9,7 +9,7 @@ import { formatarMoeda } from "@/lib/dinheiro";
 import { carregarImoveis, encerrado, textoDasUnidades, type ImovelCarregado } from "@/lib/imoveis-venda-servidor";
 import { fraseDoPlano } from "@/lib/imoveis-venda";
 import { carregarInvestimentosDasEmpresas } from "@/lib/investimentos-empresas";
-import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
+import { calcularPosicao, ehCripto, formatarDecimal, formatarPreco, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
 import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
 import { descreverTaxa, nomeDoTipoRendaFixa, TIPO_PREVIDENCIA } from "@/lib/renda-fixa";
 import { carregarRendaFixa, type TituloCarregado } from "@/lib/renda-fixa-servidor";
@@ -45,7 +45,7 @@ function CartaoAtivo({ item }: { item: Item }) {
           {item.nome && <p className="truncate text-xs text-muted" title={item.nome}>{item.nome}</p>}
           <p className="text-xs text-muted tabular-nums">
             {formatarDecimal(p.quantidade)} {p.quantidade === 1 ? "unidade" : "unidades"}
-            {p.precoMedio !== null && <> · preço médio {formatarMoeda(p.precoMedio)}</>}
+            {p.precoMedio !== null && <> · preço médio {formatarPreco(p.precoMedio)}</>}
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end text-right">
@@ -141,13 +141,19 @@ async function Conteudo() {
   const emObra = imoveis.filter((i) => !encerrado(i));
   const imoveisVendidos = imoveis.filter(encerrado);
   const totalImoveis = Math.round(emObra.reduce((soma, i) => soma + i.apuracao.emAberto * 100, 0)) / 100;
-  const itens: Item[] = (ativosR.data ?? []).map((a) => ({
+  const todos: Item[] = (ativosR.data ?? []).map((a) => ({
     ...a,
     posicao: calcularPosicao(
       (operacoesR.data ?? []).filter((o) => o.ativo_id === a.id) as Parameters<typeof calcularPosicao>[0],
       (cotacoesR.data ?? []).filter((c) => c.ativo_id === a.id),
     ),
   }));
+  // Criptomoedas: mesmo cálculo, em bloco próprio, fora do total da bolsa.
+  const criptos = todos.filter(ehCripto);
+  const criptosEmCarteira = criptos.filter((i) => i.posicao.quantidade > 0);
+  const criptosZeradas = criptos.filter((i) => i.posicao.quantidade === 0);
+  const tc = totaisDaCarteira(criptos.map((i) => i.posicao));
+  const itens = todos.filter((i) => !ehCripto(i));
   const emCarteira = itens.filter((i) => i.posicao.quantidade > 0);
   const zerados = itens.filter((i) => i.posicao.quantidade === 0);
   const t = totaisDaCarteira(itens.map((i) => i.posicao));
@@ -177,9 +183,10 @@ async function Conteudo() {
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5" aria-label="Total dos investimentos">
         <p className="text-sm font-semibold text-muted">{dasEmpresas.length > 0 ? "Total dos seus investimentos (pessoa física)" : "Total dos investimentos"}</p>
-        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + totalRendaFixa + totalPrevidencia + totalExterior + totalImoveis)}</p>
+        <p className="font-display text-3xl font-bold tabular-nums">{formatarMoeda(t.valorAtual + tc.valorAtual + totalRendaFixa + totalPrevidencia + totalExterior + totalImoveis)}</p>
         <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
           <span>Bolsa <strong className="text-fg">{formatarMoeda(t.valorAtual)}</strong></span>
+          {criptos.length > 0 && <span>Criptomoedas <strong className="text-fg">{formatarMoeda(tc.valorAtual)}</strong></span>}
           <span>Renda fixa e fundos <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
           {planos.length > 0 && <span>Previdência <strong className="text-fg">{formatarMoeda(totalPrevidencia)}</strong></span>}
           {exterior.length > 0 && <span>Em dólar <strong className="text-fg">{formatarMoeda(totalExterior)}</strong></span>}
@@ -263,6 +270,51 @@ async function Conteudo() {
         )}
       </section>
 
+      <section className="flex flex-col gap-3" aria-label="Criptomoedas">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
+            Criptomoedas
+            <Ajuda titulo="Criptomoedas">
+              A quantidade de cada moeda, com até 8 casas decimais, vezes o último preço em reais que você informou. O app não
+              busca cotações sozinho, e o preço muda o dia todo: atualize de vez em quando. Esse valor entra no seu patrimônio.
+            </Ajuda>
+          </h2>
+          <Link href="/patrimonio/investimentos/novo?tipo=cripto" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
+            + Criptomoeda
+          </Link>
+        </div>
+        {criptos.length > 0 && (
+          <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted">
+            <span>Valor <strong className="text-fg">{formatarMoeda(tc.valorAtual)}</strong></span>
+            <span>Custo <strong className="text-fg">{formatarMoeda(tc.custo)}</strong></span>
+            <span>Resultado em aberto <strong><Resultado valor={tc.resultadoAberto} /></strong></span>
+            {tc.ganhoRealizado !== 0 && <span>Ganho nas vendas <strong><Resultado valor={tc.ganhoRealizado} /></strong></span>}
+            {tc.proventos > 0 && <span>Rendimentos <strong className="text-fg">{formatarMoeda(tc.proventos)}</strong></span>}
+          </p>
+        )}
+        {criptosEmCarteira.length === 0 ? (
+          <p className="text-sm text-muted">
+            {criptos.length === 0 ? "Nenhuma criptomoeda cadastrada ainda." : "Nenhuma criptomoeda com quantidade em carteira."}
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {criptosEmCarteira.map((i) => (
+              <CartaoAtivo key={i.id} item={i} />
+            ))}
+          </ul>
+        )}
+        {criptosZeradas.length > 0 && (
+          <details className="rounded-xl border border-line p-4">
+            <summary className="cursor-pointer font-semibold text-muted">Sem quantidade (vendidas ou ainda sem compra) ({criptosZeradas.length})</summary>
+            <ul className="mt-3 grid gap-3 opacity-70 sm:grid-cols-2">
+              {criptosZeradas.map((i) => (
+                <CartaoAtivo key={i.id} item={i} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
       <section className="flex flex-col gap-3" aria-label="Renda fixa e fundos">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
           <h2 className="flex items-center gap-2 font-display text-xl font-bold">
@@ -322,7 +374,7 @@ async function Conteudo() {
             <Ajuda titulo="Investimentos em dólar">
               O que você tem no exterior ou em dólar: ações, ETF, REIT, fundos, Tesouro americano, bonds, CD, money market e
               dólar em conta. Você informa o saldo em dólar e o app converte para reais pelo dólar do Banco Central (PTAX,
-              venda). BDR e ETF comprados na B3 são em reais: cadastre em &quot;+ Novo ativo&quot;.
+              venda). BDR e ETF comprados na B3 são em reais: cadastre em &quot;+ Novo ativo&quot;. Criptomoeda tem bloco próprio.
             </Ajuda>
           </h2>
           <Link href="/patrimonio/investimentos/exterior/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
