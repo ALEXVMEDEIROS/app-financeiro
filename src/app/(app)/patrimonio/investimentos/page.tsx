@@ -6,7 +6,8 @@ import { InvestimentosDasEmpresas } from "@/components/investimentos-da-empresa"
 import { Ajuda } from "@/components/ui/ajuda";
 import { formatarData, hojeEmSaoPaulo, somarMeses } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/dinheiro";
-import { carregarImoveis, textoDasUnidades, type ImovelCarregado } from "@/lib/imoveis-venda-servidor";
+import { carregarImoveis, encerrado, textoDasUnidades, type ImovelCarregado } from "@/lib/imoveis-venda-servidor";
+import { fraseDoPlano } from "@/lib/imoveis-venda";
 import { carregarInvestimentosDasEmpresas } from "@/lib/investimentos-empresas";
 import { calcularPosicao, formatarDecimal, nomeDoTipoAtivo, totaisDaCarteira, type Posicao } from "@/lib/investimentos";
 import { caminhoDoTitulo, ehEmDolar, formatarDolar, nomeDoTipoExterior } from "@/lib/dolar";
@@ -104,11 +105,11 @@ function CartaoImovel({ imovel }: { imovel: ImovelCarregado }) {
       >
         <div className="min-w-0">
           <p className="truncate font-semibold" title={imovel.nome}>{imovel.nome}</p>
-          <p className="text-xs text-muted">{a.vendido ? `vendido em ${formatarData(a.ultimaVenda!)}` : ["em andamento", textoDasUnidades(imovel)].filter(Boolean).join(" · ")}</p>
+          <p className="text-xs text-muted">{a.vendido ? `vendido em ${formatarData(a.ultimaVenda!)}` : [imovel.bem_id ? "está em Bens materiais" : "em andamento", !imovel.bem_id && fraseDoPlano(imovel.plano), textoDasUnidades(imovel)].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end text-right">
-          <span className="font-semibold tabular-nums">{a.vendido ? <Resultado valor={a.lucro!} /> : formatarMoeda(a.emAberto)}</span>
-          <span className="text-xs text-muted">{a.vendido ? (a.lucro! < 0 ? "prejuízo" : "lucro") : a.unidadesVendidas ? "investido no que falta vender" : "investido até agora"}</span>
+          <span className="font-semibold tabular-nums">{a.vendido ? <Resultado valor={a.lucro!} /> : formatarMoeda(imovel.bem_id ? a.investido : a.emAberto)}</span>
+          <span className="text-xs text-muted">{a.vendido ? (a.lucro! < 0 ? "prejuízo" : "lucro") : imovel.bem_id ? "investido ao todo" : a.unidadesVendidas ? "investido no que falta vender" : "investido até agora"}</span>
         </div>
       </Link>
     </li>
@@ -135,10 +136,10 @@ async function Conteudo() {
     );
   }
   const dasEmpresas = await carregarInvestimentosDasEmpresas(supabase, hoje, { titulos: rendaFixa.dasEmpresas, imoveis: todosImoveis });
-  // Imóveis para venda da pessoa: contam pelo que foi investido no que ainda não foi vendido.
+  // Investimento em imóveis da pessoa: contam pelo que foi investido no que ainda não foi vendido.
   const imoveis = todosImoveis.filter((i) => !i.empresa_id);
-  const emObra = imoveis.filter((i) => !i.apuracao.vendido);
-  const imoveisVendidos = imoveis.filter((i) => i.apuracao.vendido);
+  const emObra = imoveis.filter((i) => !encerrado(i));
+  const imoveisVendidos = imoveis.filter(encerrado);
   const totalImoveis = Math.round(emObra.reduce((soma, i) => soma + i.apuracao.emAberto * 100, 0)) / 100;
   const itens: Item[] = (ativosR.data ?? []).map((a) => ({
     ...a,
@@ -182,7 +183,7 @@ async function Conteudo() {
           <span>Renda fixa e fundos <strong className="text-fg">{formatarMoeda(totalRendaFixa)}</strong></span>
           {planos.length > 0 && <span>Previdência <strong className="text-fg">{formatarMoeda(totalPrevidencia)}</strong></span>}
           {exterior.length > 0 && <span>Em dólar <strong className="text-fg">{formatarMoeda(totalExterior)}</strong></span>}
-          {emObra.length > 0 && <span>Imóveis para venda <strong className="text-fg">{formatarMoeda(totalImoveis)}</strong></span>}
+          {emObra.length > 0 && <span>Imóveis <strong className="text-fg">{formatarMoeda(totalImoveis)}</strong></span>}
         </p>
       </section>
 
@@ -361,24 +362,25 @@ async function Conteudo() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3" aria-label="Imóveis para venda">
+      <section className="flex flex-col gap-3" aria-label="Investimento em imóveis">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
           <h2 className="flex items-center gap-2 font-display text-xl font-bold">
-            Imóveis para venda
-            <Ajuda titulo="Imóveis para venda">
-              Para quem constrói ou reforma para vender. Informe quanto já investiu e registre cada pagamento novo (material, mão de obra,
-              regularização): tudo vira o valor investido. Na venda, inteira ou por unidade, o app mostra o resultado. Enquanto não vende, conta pelo valor investido. Se ele
+            Investimento em imóveis
+            <Ajuda titulo="Investimento em imóveis">
+              Terreno que está pagando, casa ou prédio em construção, para vender ou para ficar. Informe quanto já investiu e registre cada pagamento novo (material, mão de obra,
+              regularização): tudo vira o valor investido. Pagar não é despesa: o dinheiro sai da conta e vira valor do imóvel. Na venda, o app mostra o resultado; se ficar com ele,
+              passa para Bens materiais. Se ele
               também estiver em Bens materiais, contaria duas vezes: escolha um dos dois lugares.
             </Ajuda>
           </h2>
           <Link href="/patrimonio/investimentos/imoveis/novo" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:border-muted">
-            + Imóvel para venda
+            + Investimento em imóvel
           </Link>
         </div>
         {emObra.length === 0 ? (
           <p className="text-sm text-muted">
             {todosImoveis.length === 0
-              ? "Nenhum imóvel para venda cadastrado ainda."
+              ? "Nenhum investimento em imóvel cadastrado ainda."
               : todosImoveis.some((i) => i.empresa_id)
                 ? "Nenhum imóvel seu em andamento. Os da empresa estão no quadro dela, acima."
                 : "Nenhum imóvel em andamento."}
@@ -392,7 +394,7 @@ async function Conteudo() {
         )}
         {imoveisVendidos.length > 0 && (
           <details className="rounded-xl border border-line p-4">
-            <summary className="cursor-pointer font-semibold text-muted">Vendidos ({imoveisVendidos.length})</summary>
+            <summary className="cursor-pointer font-semibold text-muted">Vendidos ou que ficaram com você ({imoveisVendidos.length})</summary>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2">
               {imoveisVendidos.map((i) => (
                 <CartaoImovel key={i.id} imovel={i} />
@@ -438,7 +440,7 @@ async function Conteudo() {
       </section>
 
       <p className="rounded-lg bg-bg px-4 py-3 text-sm text-muted">
-        Compras, vendas, aplicações e resgates registrados aqui não mexem no saldo das contas (só o que você marcar para lançar em Lançamentos). Se você já acompanha o valor dos investimentos
+        Compras, vendas, aplicações e resgates registrados aqui não mexem no saldo das contas (só o que você marcar no próprio registro). Se você já acompanha o valor dos investimentos
         pelo saldo de uma conta da corretora, ele contaria duas vezes no patrimônio: escolha um dos dois jeitos. O Sobra
         Vida só organiza o que você informa; não recomenda nem avalia investimentos.
       </p>

@@ -19,7 +19,7 @@ export const TABELAS = {
   avaliacoes_de_bens: ["id", "bem_id", "data", "valor", "criado_em"],
   dividas: ["id", "nome", "tipo", "bem_id", "data_quitacao", "observacao", "ativo", "valor_divida", "prestacoes_total", "prestacao_inicial", "valor_prestacao", "primeiro_vencimento", "conta_id", "categoria_id", "tipo_credito", "data_contrato", "taxa_contrato", "taxa_contrato_periodo", "criado_em"],
   saldos_de_dividas: ["id", "divida_id", "data", "saldo", "criado_em"],
-  lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "conta_fixa_id", "divida_id", "juros_embutidos", "tipo_retirada", "misturado", "dono_empresa_id", "criado_em", "atualizado_em"],
+  lancamentos: ["id", "tipo", "data_lancamento", "data_vencimento", "data_pagamento", "valor", "juros", "multa", "desconto", "categoria_id", "conta_id", "conta_destino_id", "investimento_imovel", "imovel_id", "centro_custo_id", "pessoa_id", "forma_pagamento_id", "observacao", "parcela_num", "parcela_total", "grupo_parcelas_id", "importacao_id", "conta_fixa_id", "divida_id", "juros_embutidos", "tipo_retirada", "misturado", "dono_empresa_id", "criado_em", "atualizado_em"],
   importacoes: ["id", "arquivo", "quantidade", "pessoas_criadas", "assinatura", "criado_em", "desfeita_em"],
   limites_de_gastos: ["id", "categoria_id", "tipo", "valor", "criado_em", "atualizado_em"],
   contas_fixas: ["id", "categoria_id", "conta_id", "valor", "dia", "inicio", "meses", "gerado_ate", "criado_em", "atualizado_em"],
@@ -28,7 +28,7 @@ export const TABELAS = {
   cotacoes_de_ativos: ["id", "ativo_id", "data", "preco", "origem", "criado_em"],
   titulos_de_renda_fixa: ["id", "tipo", "nome", "indexador", "taxa", "vencimento", "plano", "tabela_ir", "conta_id", "empresa_id", "moeda", "instituicao", "observacao", "criado_em"],
   movimentos_de_renda_fixa: ["id", "titulo_id", "tipo", "data", "valor", "investido", "cotacao", "cotacao_compra", "resgate_total", "lancamento_id", "observacao", "criado_em"],
-  imoveis_para_venda: ["id", "nome", "empresa_id", "unidades", "saldo_inicial", "data_saldo_inicial", "valor_previsto", "observacao", "criado_em"],
+  investimento_em_imoveis: ["id", "nome", "empresa_id", "unidades", "saldo_inicial", "data_saldo_inicial", "plano", "total_previsto", "valor_previsto", "bem_id", "data_bem", "observacao", "criado_em"],
   vendas_dos_imoveis: ["id", "imovel_id", "descricao", "unidades", "data", "valor", "lancamento_id", "criado_em"],
   gastos_dos_imoveis: ["id", "imovel_id", "etapa", "data", "valor", "credor", "descricao", "venda_id", "lancamento_id", "criado_em"],
   // Um por pessoa, sem coluna id: a primeira coluna é a da ordem.

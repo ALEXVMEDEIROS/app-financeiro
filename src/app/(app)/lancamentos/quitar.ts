@@ -85,6 +85,7 @@ export async function desfazerPagamento(id: string, voltar: string) {
   await supabase
     .from("lancamentos")
     .update({ data_pagamento: null, juros: 0, multa: 0, desconto: 0 })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("investimento_imovel", false);
   voltarCom(voltar, "desfeito");
 }

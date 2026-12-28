@@ -69,7 +69,7 @@ export async function carregarInvestimentosDasEmpresas(
     ...dados.imoveis.map((i) => ({
       id: i.id,
       nome: i.nome,
-      tipo: "Imóvel para venda",
+      tipo: "Investimento em imóvel",
       href: `/patrimonio/investimentos/imoveis/${i.id}`,
       valor: i.apuracao.emAberto,
       nota: i.apuracao.vendido ? "vendido" : [i.apuracao.unidadesVendidas ? "investido no que falta vender" : "investido até agora", textoDasUnidades(i)].filter(Boolean).join(" · "),

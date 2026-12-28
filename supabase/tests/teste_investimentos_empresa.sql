@@ -1,7 +1,7 @@
 -- Teste dos investimentos da empresa e dos imóveis para venda. Termina com um erro proposital
 -- que desfaz tudo (rollback): nada fica gravado no banco.
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); e uuid; atp uuid; ate uuid; im uuid; ime uuid; pr uuid; ve uuid; cta uuid; cat uuid; lid uuid; n int; v numeric; r text := '';
+declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); e uuid; atp uuid; ate uuid; im uuid; ime uuid; pr uuid; ve uuid; bm uuid; ctae uuid; ctp uuid; cta uuid; cat uuid; lid uuid; n int; v numeric; r text := '';
 begin
   insert into auth.users (id, email) values (a, 'inv-a@exemplo.invalid'), (b, 'inv-b@exemplo.invalid');
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
@@ -53,7 +53,35 @@ begin
   exception when check_violation then r := r || ' 22-material_nao_e_custo_de_venda=true'; end;
   delete from public.vendas_imoveis where id = ve;
   r := r || ' 23-desfazer_devolve_e_o_custo_continua=' || (public.valor_investimentos_na_data('2026-09-05') = 1350);
+  -- Pagamento é transferência da conta para o imóvel: mexe no saldo, não no resultado.
+  insert into public.contas_financeiras (nome, tipo, saldo_inicial, data_saldo_inicial) values ('P', 'banco', 1000, '2026-01-01') returning id into ctp;
+  insert into public.contas_financeiras (nome, tipo, saldo_inicial, data_saldo_inicial, empresa_id) values ('E', 'banco', 1000, '2026-01-01', e) returning id into ctae;
+  insert into public.lancamentos (tipo, data_vencimento, data_pagamento, valor, conta_id, investimento_imovel, imovel_id) values ('transferencia', '2026-09-10', '2026-09-10', 300, ctp, true, pr);
+  insert into public.lancamentos (tipo, data_vencimento, data_pagamento, valor, conta_destino_id, investimento_imovel, imovel_id) values ('transferencia', '2026-09-11', '2026-09-11', 50, ctp, true, pr);
+  select saldo_atual into v from public.saldos_contas('2026-09-30', '2026-09-30') where conta_id = ctp; r := r || ' 24-saldo_da_conta=' || (v = 750);
+  -- (só o provento de 7 lançado acima)
+  select sum(valor) into v from public.resultado_mensal(2026); r := r || ' 25-nao_e_despesa_nem_receita=' || (v = 7);
+  select saidas into v from public.fluxo_diario('2026-09-10', '2026-09-10', '2026-09-30'); r := r || ' 26-aparece_no_fluxo=' || (v = 300);
+  select count(*) into n from public.extrato_conta(ctp, '2026-09-01', '2026-09-30') where outra_conta = 'Prédio'; r := r || ' 27-extrato_diz_o_imovel=' || (n = 2);
+  insert into public.lancamentos (tipo, data_vencimento, data_pagamento, valor, conta_id, investimento_imovel, imovel_id, tipo_retirada) values ('transferencia', '2026-09-12', '2026-09-12', 70, ctae, true, pr, 'lucros');
+  select sum(valor) into v from public.resultado_mensal(2026) where natureza = 'receita' and categoria like 'Distribuição de lucros%'; r := r || ' 28-empresa_paga_imovel_da_pessoa=' || (v = 70);
+  begin insert into public.lancamentos (tipo, data_vencimento, valor, conta_id) values ('transferencia', '2026-09-10', 1, ctp); r := r || ' 29=false';
+  exception when check_violation then r := r || ' 29-transferencia_comum_ainda_exige_destino=true'; end;
+  begin insert into public.lancamentos (tipo, data_vencimento, valor, conta_id, conta_destino_id, investimento_imovel, imovel_id) values ('transferencia', '2026-09-10', 1, ctp, ctae, true, pr); r := r || ' 30=false';
+  exception when check_violation then r := r || ' 30-imovel_so_com_uma_conta=true'; end;
+  -- O imóvel fica com a pessoa: sai dos investimentos na data; apagar o bem devolve.
+  insert into public.bens (nome, tipo) values ('Prédio', 'imovel') returning id into bm;
+  update public.imoveis_venda set bem_id = bm, data_bem = '2026-10-01' where id = pr;
+  r := r || ' 31-virou_bem=' || (public.valor_investimentos_na_data('2026-09-30') = 1350 and public.valor_investimentos_na_data('2026-10-01') = 100);
+  begin update public.imoveis_venda set empresa_id = e where id = pr; r := r || ' 32=false';
+  exception when check_violation then r := r || ' 32-bem_e_so_da_pessoa=true'; end;
+  delete from public.bens where id = bm;
+  r := r || ' 33-apagar_o_bem_devolve=' || (public.valor_investimentos_na_data('2026-10-01') = 1350);
   delete from public.imoveis_venda where id = pr;
+  select saldo_atual into v from public.saldos_contas('2026-09-30', '2026-09-30') where conta_id = ctp; r := r || ' 34-excluir_o_imovel_nao_muda_o_saldo=' || (v = 750);
+  select sum(valor) into v from public.resultado_mensal(2026); r := r || ' 35-sem_imovel_nada_no_resultado=' || (v = 7);
+  delete from public.lancamentos where investimento_imovel;
+  delete from public.contas_financeiras where id in (ctp, ctae);
   -- Apagar a despesa só desliga o gasto; apagar o imóvel leva os gastos.
   insert into public.lancamentos (tipo, data_lancamento, data_vencimento, data_pagamento, valor, conta_id, categoria_id) values ('despesa', '2026-07-01', '2026-07-01', '2026-07-01', 5, cta, (select c.id from public.categorias c join public.grupos g on g.id = c.grupo_id where g.natureza = 'despesa' limit 1)) returning id into lid;
   insert into public.gastos_imoveis (imovel_id, etapa, data, valor, lancamento_id) values (ime, 'outros', '2026-07-01', 5, lid);

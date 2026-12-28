@@ -39,7 +39,7 @@ async function Detalhe({ params, searchParams }: Props) {
   const { data: l } = await supabase
     .from("lancamentos")
     .select(
-      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos, tipo_retirada, misturado, dono_empresa_id",
+      "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, grupo_parcelas_id, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, conta_fixa_id, divida_id, juros_embutidos, tipo_retirada, misturado, dono_empresa_id, investimento_imovel, imovel_id, imoveis_venda!lancamentos_imovel_fkey(nome)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -94,13 +94,24 @@ async function Detalhe({ params, searchParams }: Props) {
   const textoPagar = tipo === "receita" ? "Marcar como recebido" : tipo === "despesa" ? "Marcar como pago" : "Marcar como feita";
   const desfazer = desfazerPagamento.bind(null, l.id, voltar);
 
+  // Dinheiro posto num imóvel (ou recebido na venda dele): o outro lado é o imóvel.
+  const doImovel = l.imovel_id ? (
+    <Link href={`/patrimonio/investimentos/imoveis/${l.imovel_id}`} className="text-accent underline underline-offset-4">
+      {l.imoveis_venda?.nome ?? "Imóvel"}
+    </Link>
+  ) : (
+    "Imóvel excluído"
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">{NOME_TIPO[tipo]}</p>
         <p className="font-display text-xl font-bold">
           {tipo === "transferencia"
-            ? l.tipo_retirada === "pro_labore"
+            ? l.investimento_imovel
+              ? l.conta_id ? "Investimento em imóvel" : "Venda de imóvel"
+              : l.tipo_retirada === "pro_labore"
               ? "Transferência · pró-labore"
               : l.tipo_retirada === "lucros"
                 ? "Transferência · distribuição de lucros"
@@ -130,13 +141,14 @@ async function Detalhe({ params, searchParams }: Props) {
         <dl className="mt-2 divide-y divide-line">
           {tipo === "transferencia" ? (
             <>
-              <Linha rotulo="Saiu de">{nomeConta.get(l.conta_id) ?? "—"}</Linha>
-              <Linha rotulo="Entrou em">{(l.conta_destino_id && nomeConta.get(l.conta_destino_id)) ?? "—"}</Linha>
+              <Linha rotulo="Saiu de">{l.conta_id ? (nomeConta.get(l.conta_id) ?? "—") : doImovel}</Linha>
+              <Linha rotulo={l.investimento_imovel && l.conta_id ? "Foi para" : "Entrou em"}>{l.conta_destino_id ? (nomeConta.get(l.conta_destino_id) ?? "—") : doImovel}</Linha>
+              {l.investimento_imovel && l.tipo_retirada && <Linha rotulo="Entre os donos">{nomeDoAcerto(l.tipo_retirada, false)}</Linha>}
             </>
           ) : (
             <>
               <Linha rotulo={tipo === "receita" ? "Entrou na conta" : "Saiu da conta"}>
-                {nomeConta.get(l.conta_id) ?? "—"}
+                {nomeConta.get(l.conta_id ?? "") ?? "—"}
               </Linha>
               {l.misturado && (
                 <Linha rotulo="De quem é">
@@ -179,7 +191,13 @@ async function Detalhe({ params, searchParams }: Props) {
         </dl>
       </section>
 
-      {l.data_pagamento ? (
+      {l.investimento_imovel ? (
+        <p className="rounded-xl border border-line p-5 text-sm text-muted">
+          {l.imovel_id
+            ? "Não é despesa nem receita: o dinheiro passou entre a conta e o imóvel. Para corrigir ou apagar, abra o imóvel acima; o saldo da conta acompanha."
+            : "O imóvel deste lançamento foi excluído. O lançamento ficou para o saldo da conta não mudar; se ele foi um engano, exclua abaixo."}
+        </p>
+      ) : l.data_pagamento ? (
         <section className="flex flex-col gap-3 rounded-xl border border-line p-5">
           <h2 className="font-display text-lg font-bold">Desfazer pagamento</h2>
           <p className="text-sm text-muted">
@@ -204,7 +222,7 @@ async function Detalhe({ params, searchParams }: Props) {
         </section>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      {!l.investimento_imovel && <div className="flex flex-wrap gap-3">
         <Link
           href={`/lancamentos/${l.id}/editar?voltar=${encodeURIComponent(voltar)}`}
           className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line bg-surface px-4 font-semibold hover:border-muted"
@@ -217,8 +235,8 @@ async function Detalhe({ params, searchParams }: Props) {
         >
           Duplicar
         </Link>
-      </div>
-      <ExcluirLancamento id={l.id} voltar={voltar} parcelas={resumoParcelas} />
+      </div>}
+      {!l.imovel_id && <ExcluirLancamento id={l.id} voltar={voltar} parcelas={resumoParcelas} />}
 
       <Link href={voltar} className="inline-flex min-h-11 items-center font-semibold text-accent">
         ← Voltar para a lista

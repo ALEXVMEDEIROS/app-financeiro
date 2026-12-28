@@ -60,7 +60,7 @@ const SELO: Record<Situacao, { texto: string; classe: string }> = {
 };
 
 const COLUNAS =
-  "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, misturado, dono_empresa_id";
+  "id, tipo, valor, juros, multa, desconto, data_vencimento, data_pagamento, parcela_num, parcela_total, categoria_id, conta_id, conta_destino_id, pessoa_id, observacao, misturado, dono_empresa_id, investimento_imovel, imoveis_venda!lancamentos_imovel_fkey(nome)";
 
 /** "2026-11-01" → "2026-11", para o endereço. */
 const mesNoEndereco = (iso: string) => iso.slice(0, 7);
@@ -326,11 +326,13 @@ async function ListaDoMes({ searchParams }: { searchParams: Parametros }) {
 
   const montar = (l: NonNullable<typeof lancamentos.data>[number]): Linha => {
     const tipo = l.tipo as Linha["tipo"];
-    const conta = nomeConta.get(l.conta_id) ?? "Conta";
-    const destino = l.conta_destino_id ? nomeConta.get(l.conta_destino_id) : undefined;
+    // Investimento em imóvel: um dos lados é o imóvel, não uma conta.
+    const imovel = l.investimento_imovel ? (l.imoveis_venda?.nome ?? "imóvel excluído") : undefined;
+    const conta = l.conta_id ? (nomeConta.get(l.conta_id) ?? "Conta") : (imovel ?? "Conta");
+    const destino = l.conta_destino_id ? nomeConta.get(l.conta_destino_id) : imovel;
     const pessoa = l.pessoa_id ? nomePessoa.get(l.pessoa_id) : undefined;
     const categoria = l.categoria_id ? nomeCategoria.get(l.categoria_id) : undefined;
-    const titulo = tipo === "transferencia" ? "Transferência" : categoria || "Sem categoria";
+    const titulo = imovel ? (l.conta_id ? "Investimento em imóvel" : "Venda de imóvel") : tipo === "transferencia" ? "Transferência" : categoria || "Sem categoria";
     // Conta de uma empresa (R24): o nome da empresa aparece junto.
     const empresaOrigem = daEmpresa(l.conta_id);
     const empresaDestino = daEmpresa(l.conta_destino_id);

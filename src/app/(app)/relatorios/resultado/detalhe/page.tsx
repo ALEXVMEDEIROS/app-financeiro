@@ -94,7 +94,7 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
       .order(campoData),
     supabase
       .from("lancamentos")
-      .select("id, valor, data_vencimento, data_pagamento, conta_id, conta_destino_id, tipo_retirada, observacao")
+      .select("id, valor, data_vencimento, data_pagamento, conta_id, conta_destino_id, tipo_retirada, observacao, investimento_imovel, imoveis_venda!lancamentos_imovel_fkey(nome, empresa_id)")
       .eq("tipo", "transferencia")
       .gte(campoData, inicio)
       .lte(campoData, fim)
@@ -117,7 +117,7 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
   // De quem são os números (R24): o dono do lançamento é o da conta, ou o informado na mistura.
   const lancs = {
     data: (lancsTodos.data ?? []).filter(
-      (l) => (l.misturado ? l.dono_empresa_id : (empresaDaConta.get(l.conta_id) ?? null)) === visaoId,
+      (l) => (l.misturado ? l.dono_empresa_id : (empresaDaConta.get(l.conta_id ?? "") ?? null)) === visaoId,
     ),
   };
 
@@ -188,8 +188,12 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
     }
   }
   for (const l of transf.data ?? []) {
-    const de = empresaDaConta.get(l.conta_id) ?? null;
-    const para = l.conta_destino_id ? (empresaDaConta.get(l.conta_destino_id) ?? null) : null;
+    // Investimento em imóvel: o lado sem conta é o imóvel, e vale o dono dele (excluído: o da conta).
+    const donoDoLado = (conta: string | null, outra: string | null) =>
+      conta ? (empresaDaConta.get(conta) ?? null) : l.imoveis_venda ? l.imoveis_venda.empresa_id : (empresaDaConta.get(outra ?? "") ?? null);
+    const de = donoDoLado(l.conta_id, l.conta_destino_id);
+    const para = donoDoLado(l.conta_destino_id, l.conta_id);
+    const lado = (conta: string | null) => (conta ? nomeConta.get(conta) : l.imoveis_venda?.nome) ?? "";
     if (de === para) continue;
     const nat = de === visaoId ? "despesa" : para === visaoId ? "receita" : null;
     if (nat !== natureza) continue;
@@ -200,13 +204,13 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
       id: l.id,
       data: (visao === "caixa" ? l.data_pagamento : l.data_vencimento) as string,
       titulo: r.categoria,
-      detalhe: [`${nomeConta.get(l.conta_id) ?? ""} → ${nomeConta.get(l.conta_destino_id ?? "") ?? ""}`, l.observacao].filter(Boolean).join(" · "),
+      detalhe: [`${lado(l.conta_id)} → ${lado(l.conta_destino_id)}`, l.observacao].filter(Boolean).join(" · "),
       valor: Number(l.valor),
     });
   }
   // Mistura: o que a conta de um pagou ou recebeu pelo outro vira transferência entre os dois.
   for (const l of mistos.data ?? []) {
-    const daConta = empresaDaConta.get(l.conta_id) ?? null;
+    const daConta = empresaDaConta.get(l.conta_id ?? "") ?? null;
     const { de, para } = ladosDaMistura(l.tipo === "receita" ? "receita" : "despesa", daConta, l.dono_empresa_id);
     if (de === para) continue;
     const nat = de === visaoId ? "despesa" : para === visaoId ? "receita" : null;
@@ -219,7 +223,7 @@ async function Detalhe({ searchParams }: { searchParams: Parametros }) {
       id: l.id,
       data: (visao === "caixa" ? l.data_pagamento : l.data_vencimento) as string,
       titulo: r.categoria,
-      detalhe: [`${l.tipo} paga na conta ${nomeConta.get(l.conta_id) ?? ""}`, l.observacao].filter(Boolean).join(" · "),
+      detalhe: [`${l.tipo} paga na conta ${nomeConta.get(l.conta_id ?? "") ?? ""}`, l.observacao].filter(Boolean).join(" · "),
       valor: pago ? Number(l.valor) - Number(l.desconto) + Number(l.juros) + Number(l.multa) : Number(l.valor),
     });
   }
