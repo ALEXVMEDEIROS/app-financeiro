@@ -48,6 +48,22 @@ async function serieMensal(serie: number, desdeAno: number): Promise<Ponto[]> {
 }
 
 /**
+ * Dólar do Banco Central (PTAX, venda; série 1), em reais por dólar, desde o ano pedido.
+ * Se a consulta falhar, devolve vazio: a tela usa o dólar digitado e avisa.
+ */
+export async function carregarDolar(desde: string | null, hoje: string): Promise<Map<string, number>> {
+  if (!desde) return new Map();
+  const anoHoje = Number(hoje.slice(0, 4));
+  // Desde o ano anterior: nos primeiros dias de janeiro vale a última cotação de dezembro.
+  const desdeAno = Math.min(anoHoje - 1, Math.max(1995, Number(desde.slice(0, 4)) - 1));
+  try {
+    return new Map(await serieDiaria(1, desdeAno, anoHoje));
+  } catch {
+    return new Map();
+  }
+}
+
+/**
  * Busca só os índices usados, desde o ano do movimento mais antigo (no mínimo 2000).
  * O que falhar fica de fora (o cálculo avisa que o índice faltou).
  */

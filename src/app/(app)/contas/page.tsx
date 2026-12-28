@@ -3,9 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { AvisoLimite } from "@/components/aviso-limite";
+import { BalaoComposicao } from "@/components/balao-composicao";
 import { Ajuda } from "@/components/ui/ajuda";
 import { ProgressoMeta } from "@/components/meta";
 import { Valor } from "@/components/ui/valor";
+import { itensDasContas } from "@/lib/composicao-patrimonio";
 import { nomeDaMeta } from "@/lib/metas";
 import { resumoDadosBancarios } from "@/lib/bancos";
 import { formatarData, hojeEmSaoPaulo, intervaloDoMes } from "@/lib/datas";
@@ -53,8 +55,10 @@ function agruparPorInstituicao(contas: LinhaSaldo[]) {
 
 // A conta exclusiva de um investimento fica fora dos totais: o dinheiro está aplicado
 // e já entra no patrimônio pelo investimento.
+const noSaldo = (c: LinhaSaldo) => !c.exclusiva && !c.reserva && !c.empresa;
+const corDoSaldo = (v: number) => `font-display text-2xl font-semibold tabular-nums ${v < 0 ? "text-neg" : v > 0 ? "text-pos" : "text-fg"}`;
 const soma = (contas: LinhaSaldo[], campo: "saldo_atual" | "saldo_previsto") =>
-  contas.filter((c) => !c.exclusiva && !c.reserva && !c.empresa).reduce((s, c) => s + Number(c[campo]), 0);
+  contas.filter(noSaldo).reduce((s, c) => s + Number(c[campo]), 0);
 
 function CartaoConta({
   conta,
@@ -67,7 +71,7 @@ function CartaoConta({
 }) {
   const titulo = comInstituicao && conta.instituicao ? `${conta.instituicao} · ${conta.nome}` : conta.nome;
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         href={`/contas/${conta.conta_id}`}
         className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
@@ -81,7 +85,7 @@ function CartaoConta({
           {conta.reserva && <p className="text-xs font-semibold text-accent">Reserva · fora do saldo do dia a dia</p>}
           {conta.empresa && <p className="truncate text-xs font-semibold text-accent">Da empresa {conta.empresa} · fora do seu saldo</p>}
         </div>
-        <Valor valor={Number(conta.saldo_atual)} className="text-lg" />
+        <Valor valor={Number(conta.saldo_atual)} className="shrink-0 text-lg" />
       </div>
       <p className="flex items-center justify-between gap-3 border-t border-line pt-2 text-sm text-muted">
         <span>Previsto em {formatarData(fimDoMes).slice(0, 5)}</span>
@@ -167,7 +171,7 @@ async function ListaDeContas() {
               contas das suas empresas. O dinheiro das reservas aparece no patrimônio; o das empresas entra pela sua parte nelas.
             </Ajuda>
           </p>
-          <Valor valor={totalHoje} className="font-display text-2xl" />
+          <BalaoComposicao titulo="Saldo de hoje, por conta" total={totalHoje} itens={itensDasContas(ativas.filter(noSaldo), "saldo_atual")} maximo={30} className={corDoSaldo(totalHoje)} />
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-muted">
@@ -176,7 +180,7 @@ async function ListaDeContas() {
               O saldo de hoje mais o que está em aberto até o fim do mês, incluindo contas atrasadas.
             </Ajuda>
           </p>
-          <Valor valor={totalPrevisto} className="font-display text-2xl" />
+          <BalaoComposicao titulo={`Previsto em ${formatarData(fim).slice(0, 5)}, por conta`} total={totalPrevisto} itens={itensDasContas(ativas.filter(noSaldo), "saldo_previsto")} maximo={30} className={corDoSaldo(totalPrevisto)} />
         </div>
       </section>
 

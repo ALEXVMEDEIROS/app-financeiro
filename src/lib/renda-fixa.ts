@@ -207,6 +207,9 @@ export type Movimento = {
   investido?: number | string | null;
   resgate_total?: boolean | null;
   criado_em?: string;
+  /** Investimento em dólar: reais por dólar no registro e, no saldo inicial, o dólar médio pago. */
+  cotacao?: number | string | null;
+  cotacao_compra?: number | string | null;
 };
 
 export type SituacaoTitulo = {
@@ -230,9 +233,19 @@ export type SituacaoTitulo = {
   valorInformadoEm: string | null;
   /** Tem algum movimento até a data. */
   comecou: boolean;
+  /** Investimento em dólar: investido e resgates em reais, pelo dólar de cada registro (src/lib/dolar.ts). */
+  emReais: { investido: number; resgatado: number; ganhoResgatado: number };
 };
 
 const peso = (t: TipoMovimento) => (t === "saldo_inicial" ? 0 : t === "aplicacao" ? 1 : t === "resgate" ? 2 : 3);
+
+/** Na ordem em que a pessoa registrou, dentro do mesmo dia (o saldo inicial sempre primeiro). */
+export function ordenarPeloRegistro<T extends Movimento>(movimentos: T[]): T[] {
+  const inicial = (m: T) => (m.tipo === "saldo_inicial" ? 0 : 1);
+  return [...movimentos].sort(
+    (a, b) => a.data.localeCompare(b.data) || inicial(a) - inicial(b) || (a.criado_em ?? "").localeCompare(b.criado_em ?? "") || peso(a.tipo) - peso(b.tipo),
+  );
+}
 
 /** Por data; no mesmo dia: saldo inicial, aplicações, resgates e, por último, o valor do extrato. */
 export function ordenarMovimentos<T extends Movimento>(movimentos: T[]): T[] {
@@ -274,13 +287,14 @@ function fatorDoDia(titulo: Titulo, indices: Indices) {
  * um dia valem desde aquele dia; o rendimento do dia útil entra na passagem para o
  * seguinte. Depois do vencimento, o valor para de render.
  */
-export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indices, datas: string[]): Map<string, SituacaoTitulo> {
+export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indices, datas: string[], ordenar = ordenarMovimentos<Movimento>): Map<string, SituacaoTitulo> {
   const resposta = new Map<string, SituacaoTitulo>();
   const pedidas = [...new Set(datas)].sort();
-  const ordem = ordenarMovimentos(movimentos);
+  const ordem = ordenar(movimentos);
   const vazio = (): SituacaoTitulo => ({
     valor: 0, investido: 0, rendimento: 0, resgatado: 0, ganhoResgatado: 0,
     estimado: false, semIndice: false, encerrado: false, valorInformadoEm: null, comecou: false,
+    emReais: { investido: 0, resgatado: 0, ganhoResgatado: 0 },
   });
   if (pedidas.length === 0) return resposta;
   if (ordem.length === 0) {
@@ -294,6 +308,7 @@ export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indice
   let investido = 0;
   let resgatado = 0;
   let ganhoResgatado = 0;
+  const reais = { investido: 0, resgatado: 0, ganhoResgatado: 0 };
   let estimado = false;
   let semIndice = false;
   let encerrado = false;
@@ -310,9 +325,12 @@ export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indice
     while (i < ordem.length && ordem[i].data === dia) {
       const m = ordem[i++];
       const v = num(m.valor);
+      const cotacao = m.cotacao === undefined ? 1 : num(m.cotacao);
       if (m.tipo === "saldo_inicial" || m.tipo === "aplicacao") {
         valor += v;
-        investido += m.tipo === "saldo_inicial" && num(m.investido) > 0 ? num(m.investido) : v;
+        const base = m.tipo === "saldo_inicial" && num(m.investido) > 0 ? num(m.investido) : v;
+        investido += base;
+        reais.investido += base * (num(m.cotacao_compra) || cotacao);
         encerrado = false;
       } else if (m.tipo === "resgate") {
         const tudo = Boolean(m.resgate_total) || v >= valor - 0.005;
@@ -321,9 +339,14 @@ export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indice
         resgatado += v;
         ganhoResgatado += v - saiInvestido;
         investido -= saiInvestido;
+        const saiReais = reais.investido * parte;
+        reais.resgatado += v * cotacao;
+        reais.ganhoResgatado += v * cotacao - saiReais;
+        reais.investido -= saiReais;
         valor = tudo ? 0 : valor - v;
         if (tudo) {
           investido = 0;
+          reais.investido = 0;
           encerrado = true;
         }
       } else {
@@ -331,7 +354,7 @@ export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indice
         valorInformadoEm = dia;
         encerrado = v === 0;
         // Extrato com o título zerado: o investido também sai.
-        if (v === 0) investido = 0;
+        if (v === 0) investido = reais.investido = 0;
       }
     }
     // 2) foto do dia, se pedida
@@ -347,6 +370,11 @@ export function evoluir(titulo: Titulo, movimentos: Movimento[], indices: Indice
         encerrado,
         valorInformadoEm,
         comecou: true,
+        emReais: {
+          investido: centavos(reais.investido),
+          resgatado: centavos(reais.resgatado),
+          ganhoResgatado: centavos(reais.ganhoResgatado),
+        },
       });
       p++;
     }

@@ -31,7 +31,7 @@ function Mensagem({ id, erro, dica }: { id: string; erro?: string; dica?: string
   );
 }
 
-/** Valor em reais: aceita "1.234,56" e formata ao sair do campo. */
+/** Valor em reais (ou em dólar, com "prefixo" e "ler"): aceita "1.234,56" e formata ao sair do campo. */
 export function CampoValor({
   id,
   rotulo,
@@ -40,9 +40,13 @@ export function CampoValor({
   dica,
   ajuda,
   aoMudar,
+  prefixo = "R$",
+  ler = lerValor,
 }: {
   id: string;
   rotulo: string;
+  prefixo?: string;
+  ler?: (texto: string) => number | null;
   valorInicial?: number;
   erro?: string;
   dica?: string;
@@ -55,7 +59,7 @@ export function CampoValor({
     <div className="flex flex-col gap-1.5">
       <Rotulo id={id} rotulo={rotulo} ajuda={ajuda} />
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">R$</span>
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">{prefixo}</span>
         <input
           id={id}
           name={id}
@@ -65,15 +69,15 @@ export function CampoValor({
           value={texto}
           onChange={(e) => {
             setTexto(e.target.value);
-            aoMudar?.(lerValor(e.target.value));
+            aoMudar?.(ler(e.target.value));
           }}
           onBlur={() => {
-            const v = lerValor(texto);
+            const v = ler(texto);
             if (v != null) setTexto(formatarNumero(v));
           }}
           aria-invalid={Boolean(erro)}
           aria-describedby={erro || dica ? `${id}-ajuda` : undefined}
-          className={`${estiloCampo(erro)} pl-10 text-right font-display text-lg font-bold tabular-nums`}
+          className={`${estiloCampo(erro)} ${prefixo.length > 2 ? "pl-14" : "pl-10"} text-right font-display text-lg font-bold tabular-nums`}
         />
       </div>
       <Mensagem id={id} erro={erro} dica={dica} />
@@ -89,9 +93,12 @@ export function CampoData({
   erro,
   dica,
   ajuda,
+  aoMudar,
 }: {
   id: string;
   rotulo: string;
+  /** Avisa a data escolhida. */
+  aoMudar?: (data: string) => void;
   valorInicial?: string;
   erro?: string;
   dica?: string;
@@ -105,6 +112,7 @@ export function CampoData({
         name={id}
         type="date"
         defaultValue={valorInicial}
+        onChange={aoMudar ? (e) => aoMudar(e.target.value) : undefined}
         min="2000-01-01"
         max="2100-12-31"
         aria-invalid={Boolean(erro)}

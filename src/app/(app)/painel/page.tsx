@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { BarraLimite } from "@/components/limite";
+import { BalaoComposicao } from "@/components/balao-composicao";
 import { ProgressoMeta } from "@/components/meta";
 import { Ajuda } from "@/components/ui/ajuda";
 import { Valor } from "@/components/ui/valor";
+import { itensDasContas } from "@/lib/composicao-patrimonio";
 import { precisaDeBoasVindas } from "@/lib/boas-vindas";
 import { ALERTA, type LinhaResultado } from "@/lib/limites";
 import { limitesDoMes, type LimiteDoMes } from "@/lib/limites-servidor";
@@ -91,24 +93,33 @@ function FaltaLancamento() {
   );
 }
 
-function Saldos({ hoje, previsto, fimDoMes, empresa }: { hoje: number; previsto: number; fimDoMes: string; empresa?: string }) {
-  const cartao = "flex flex-col gap-1 rounded-xl border border-line bg-surface p-4";
+type ContaDoSaldo = { nome: string; instituicao: string | null; saldo_atual: number; saldo_previsto: number };
+
+function Saldos({ hoje, previsto, fimDoMes, empresa, contas }: { hoje: number; previsto: number; fimDoMes: string; empresa?: string; contas: ContaDoSaldo[] }) {
+  // O cartão todo leva a Contas (link esticado); só o valor, por cima, abre o balão das contas.
+  const cartao = "relative flex flex-col gap-1 rounded-xl border border-line bg-surface p-4 hover:border-muted";
+  const esticado = "self-start text-sm font-semibold text-muted after:absolute after:inset-0 after:rounded-xl focus-visible:outline-2 focus-visible:outline-accent";
+  const cor = (v: number) => `font-display text-3xl font-semibold tabular-nums ${v < 0 ? "text-neg" : v > 0 ? "text-pos" : "text-fg"}`;
   return (
     <section className="grid gap-3 sm:grid-cols-2" aria-label="Saldos">
-      <Link href="/contas" className={`${cartao} hover:border-muted`}>
-        <span className="flex items-center gap-2 text-sm font-semibold text-muted">Saldo de hoje</span>
-        <Valor valor={hoje} className="font-display text-3xl" />
+      <div className={cartao}>
+        <Link href="/contas" className={esticado}>Saldo de hoje</Link>
+        <span className="relative z-20 self-start">
+          <BalaoComposicao titulo="Saldo de hoje, por conta" total={hoje} itens={itensDasContas(contas, "saldo_atual")} maximo={30} className={cor(hoje)} />
+        </span>
         <span className="text-xs text-muted">
           {empresa
             ? `Soma das contas ativas da ${empresa}, com o que já foi pago ou recebido.`
             : "Soma das contas ativas, com o que já foi pago ou recebido. Reservas, investimentos e contas das empresas ficam de fora."}
         </span>
-      </Link>
-      <Link href="/contas" className={`${cartao} hover:border-muted`}>
-        <span className="text-sm font-semibold text-muted">Previsto em {formatarData(fimDoMes).slice(0, 5)}</span>
-        <Valor valor={previsto} className="font-display text-3xl" />
+      </div>
+      <div className={cartao}>
+        <Link href="/contas" className={esticado}>Previsto em {formatarData(fimDoMes).slice(0, 5)}</Link>
+        <span className="relative z-10 self-start">
+          <BalaoComposicao titulo={`Previsto em ${formatarData(fimDoMes).slice(0, 5)}, por conta`} total={previsto} itens={itensDasContas(contas, "saldo_previsto")} maximo={30} className={cor(previsto)} />
+        </span>
         <span className="text-xs text-muted">Hoje mais o que está em aberto até o fim do mês, inclusive atrasados.</span>
-      </Link>
+      </div>
     </section>
   );
 }
@@ -339,8 +350,9 @@ async function Painel({ searchParams }: { searchParams: Promise<{ empresa?: stri
   ) {
     redirect("/boas-vindas");
   }
+  const contasDoSaldo = ativas.filter((c) => daVisao.has(c.conta_id) && !deInvestimento.has(c.conta_id));
   const soma = (campo: "saldo_atual" | "saldo_previsto") =>
-    ativas.filter((c) => daVisao.has(c.conta_id) && !deInvestimento.has(c.conta_id)).reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
+    contasDoSaldo.reduce((s, c) => s + Math.round(Number(c[campo]) * 100), 0) / 100;
   const saldoPorConta = new Map(ativas.map((c) => [c.conta_id, Number(c.saldo_atual)]));
   const metas: MetaDoPainel[] = (contasComMeta ?? [])
     .filter((c) => c.meta !== null && saldoPorConta.has(c.id) && daVisao.has(c.id))
@@ -368,7 +380,7 @@ async function Painel({ searchParams }: { searchParams: Promise<{ empresa?: stri
       {ativas.length === 0 && !erro && <PainelSemContas />}
       {ativas.length > 0 && (lancamentos ?? 0) === 0 && (
         <>
-          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} empresa={empresa?.nome} />
+          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} empresa={empresa?.nome} contas={contasDoSaldo} />
           {!empresa && (
             <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-line" />}>
               <CartaoPatrimonio hoje={hoje} />
@@ -385,7 +397,7 @@ async function Painel({ searchParams }: { searchParams: Promise<{ empresa?: stri
       )}
       {ativas.length > 0 && (lancamentos ?? 0) > 0 && (
         <>
-          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} empresa={empresa?.nome} />
+          <Saldos hoje={soma("saldo_atual")} previsto={soma("saldo_previsto")} fimDoMes={fim} empresa={empresa?.nome} contas={contasDoSaldo} />
           <Link href={empresa ? `/relatorios/fluxo?empresa=${empresa.id}` : "/relatorios/fluxo"} className="-mt-2 self-start text-sm font-semibold text-accent underline-offset-4 hover:underline">
             Ver o saldo dia a dia (fluxo de caixa)
           </Link>
