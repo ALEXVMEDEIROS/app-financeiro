@@ -1,7 +1,7 @@
+import { Pizza } from "@/components/pizza";
 import { Ajuda } from "@/components/ui/ajuda";
 import type { Composicao } from "@/lib/composicao-patrimonio";
-import { formatarMoeda } from "@/lib/dinheiro";
-import { distribuir, textoDoPercentual } from "@/lib/distribuicao";
+import { distribuir } from "@/lib/distribuicao";
 
 /** Quanto cada tipo representa do que a pessoa tem. No painel (compacta), só os percentuais. */
 export function DistribuicaoPatrimonio({
@@ -27,28 +27,7 @@ export function DistribuicaoPatrimonio({
           O percentual de cada tipo sobre tudo o que você tem hoje, antes de descontar as dívidas. Assim a soma dá 100%.
         </Ajuda>
       </Titulo>
-      <ul className={`grid text-sm ${compacta ? "gap-x-6 gap-y-2 sm:grid-cols-2" : "gap-3"}`}>
-        {fatias.map((f) => (
-          <li key={f.chave} className="flex min-w-0 flex-col gap-1">
-            <span className="flex justify-between gap-3">
-              <span>{f.nome}</span>
-              <span className="shrink-0 tabular-nums">
-                {!compacta && <span className="text-muted">{formatarMoeda(f.valor)} </span>}
-                <strong>{textoDoPercentual(f.percentual)}</strong>
-              </span>
-            </span>
-            <span className={`rounded-full bg-bg ${compacta ? "h-1.5" : "h-2"}`} aria-hidden="true">
-              <span className={`block rounded-full bg-accent ${compacta ? "h-1.5" : "h-2"}`} style={{ width: `${Math.max(1, f.percentual)}%` }} />
-            </span>
-          </li>
-        ))}
-        {!compacta && (
-          <li className="flex justify-between gap-3 border-t border-line pt-2 font-semibold">
-            <span>Tudo o que você tem</span>
-            <span className="tabular-nums">{formatarMoeda(total)}</span>
-          </li>
-        )}
-      </ul>
+      <Pizza fatias={fatias} total={total} comValores={!compacta} />
       {!compacta && (totais.contas < 0 || itens.dividas.length > 0) && (
         <p className="text-xs text-muted">
           {itens.dividas.length > 0 && "As dívidas não entram nesta conta. "}
