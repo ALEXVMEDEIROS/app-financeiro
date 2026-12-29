@@ -19,6 +19,16 @@
   --grafico-inv: #b07d2b;
   --grafico-emp: #6a5acd;
   --grafico-grade: #e8e5df;
+  /* Pizza do patrimônio: uma cor fixa por tipo (dataviz, conferidas nos dois temas); a legenda diz o nome. */
+  --pizza-bens: #257de0;
+  --pizza-previdencia: #f47230;
+  --pizza-empresas: #00b894;
+  --pizza-renda_variavel: #f2a600;
+  --pizza-cripto: #ee7fac;
+  --pizza-renda_fixa: #008a17;
+  --pizza-dolar: #6a4ce2;
+  --pizza-imoveis: #ec4647;
+  --pizza-contas: #8a8f9c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +49,15 @@
     --grafico-inv: #6fa8dc;
     --grafico-emp: #b39ddb;
     --grafico-grade: #262e40;
+    --pizza-bens: #338ced;
+    --pizza-previdencia: #e76624;
+    --pizza-empresas: #00a888;
+    --pizza-renda_variavel: #d28e05;
+    --pizza-cripto: #e24d8b;
+    --pizza-renda_fixa: #0aac23;
+    --pizza-dolar: #9887ef;
+    --pizza-imoveis: #eb6263;
+    --pizza-contas: #8d93a1;
     color-scheme: dark;
   }
 }
