@@ -36,8 +36,8 @@ export async function opcoesDoFormulario(manter: { contas?: string[]; categoria?
       .from("categorias")
       .select("id, nome, grupo_id")
       .or(ativasOu(manter.categoria ? [manter.categoria] : [])),
-    supabase.from("centros_custo").select("id, nome").eq("ativo", true),
-    supabase.from("formas_pagamento").select("id, nome").eq("ativa", true),
+    supabase.from("centros_custo").select("id, nome").eq("ativo", true).order("nome"),
+    supabase.from("formas_pagamento").select("id, nome").eq("ativa", true).order("nome"),
     supabase.from("pessoas").select("nome").eq("ativa", true).order("nome").limit(500),
     donosDoFormulario(supabase, manter.dono),
   ]);

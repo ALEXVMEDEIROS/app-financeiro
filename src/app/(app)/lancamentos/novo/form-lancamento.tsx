@@ -516,8 +516,7 @@ export function FormLancamento({
                 grupos={[{ grupo: "", opcoes: centros.map((c) => ({ valor: c.id, rotulo: c.rotulo })) }]}
                 ajuda={
                   <Ajuda titulo="Centro de custo">
-                    Separa o que é de casa e o que é do trabalho (ou de cada atividade). Os
-                    relatórios mostram o resultado de cada centro.
+                    Separa o que é da sua vida pessoal e o que é da sua atividade profissional.
                   </Ajuda>
                 }
               />
@@ -530,8 +529,8 @@ export function FormLancamento({
                 grupos={[{ grupo: "", opcoes: formas.map((f) => ({ valor: f.id, rotulo: f.rotulo })) }]}
                 ajuda={
                   <Ajuda titulo="Forma de pagamento">
-                    Pix, boleto, cartão, dinheiro. Opcional: serve para saber, por exemplo, quanto
-                    passou pelo cartão no mês.
+                    Pix, boleto, cartão, dinheiro, débito ou crédito em conta. Opcional: fica anotado no
+                    lançamento, para você lembrar como pagou ou recebeu.
                   </Ajuda>
                 }
               />
