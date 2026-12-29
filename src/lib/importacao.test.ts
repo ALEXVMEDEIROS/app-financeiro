@@ -31,7 +31,7 @@ const cadastro: Cadastro = {
     { id: "k-cart", nome: "Carteira", instituicao: null, ativa: true },
     { id: "k-fechada", nome: "Conta antiga", instituicao: null, ativa: false },
   ],
-  centros: [{ id: "cc-casa", nome: "Casa", ativo: true }, { id: "cc-trab", nome: "Trabalho", ativo: true }],
+  centros: [{ id: "cc-casa", nome: "Pessoal", ativo: true }, { id: "cc-trab", nome: "Profissional", ativo: true }],
   formas: [{ id: "f-pix", nome: "Pix", ativa: true }, { id: "f-boleto", nome: "Boleto", ativa: true }],
   pessoas: [{ id: "p-imob", nome: "Imobiliária Lar Feliz" }],
 };

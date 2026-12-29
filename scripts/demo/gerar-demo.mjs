@@ -43,69 +43,69 @@ const rec = (o) => lanc({ tipo: "receita", ...o });
 const CLIENTES = ["Clínica Bem Estar", "Studio Movimento", "Centro Esportivo Ondas"];
 for (let m = 1; m <= 12; m++) {
   // Receitas
-  rec({ venc: dt(2026, m, 5), valor: varia(7600, 0.12), grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[0], forma: "Transferência bancária", centro: "Trabalho", obs: "Atendimentos do mês anterior" });
-  rec({ venc: dt(2026, m, 10), valor: varia(4300, 0.2), grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[1], forma: "Pix", centro: "Trabalho" });
-  if (m % 2 === 0 || m === 11) rec({ venc: dt(2026, m, 18), valor: varia(2100, 0.25), grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[2], forma: "Pix", centro: "Trabalho" });
-  rec({ venc: dt(2026, m, 22), valor: varia(2500, 0.35), grupo: "Trabalho", cat: "Honorários e serviços", forma: "Pix", centro: "Trabalho", obs: "Atendimentos particulares" });
-  if (m < 12) rec({ venc: dt(2026, m, 28), valor: varia(310, 0.1), grupo: "Rendimentos", cat: "Rendimentos de aplicações", conta: "Investimentos", forma: "Transferência bancária", centro: "Casa" });
+  rec({ venc: dt(2026, m, 5), valor: varia(7600, 0.12), grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[0], forma: "Transferência bancária", centro: "Profissional", obs: "Atendimentos do mês anterior" });
+  rec({ venc: dt(2026, m, 10), valor: varia(4300, 0.2), grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[1], forma: "Pix", centro: "Profissional" });
+  if (m % 2 === 0 || m === 11) rec({ venc: dt(2026, m, 18), valor: varia(2100, 0.25), grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[2], forma: "Pix", centro: "Profissional" });
+  rec({ venc: dt(2026, m, 22), valor: varia(2500, 0.35), grupo: "Trabalho", cat: "Honorários e serviços", forma: "Pix", centro: "Profissional", obs: "Atendimentos particulares" });
+  if (m < 12) rec({ venc: dt(2026, m, 28), valor: varia(310, 0.1), grupo: "Rendimentos", cat: "Rendimentos de aplicações", conta: "Investimentos", forma: "Transferência bancária", centro: "Pessoal" });
 
   // Moradia
-  desp({ venc: dt(2026, m, 5), valor: 2800, grupo: "Moradia", cat: "Aluguel ou financiamento", pessoa: "Imobiliária Lar Feliz", forma: "Boleto", centro: "Casa" });
-  const condo = { venc: dt(2026, m, 10), valor: 650, grupo: "Moradia", cat: "Condomínio", forma: "Boleto", centro: "Casa" };
+  desp({ venc: dt(2026, m, 5), valor: 2800, grupo: "Moradia", cat: "Aluguel ou financiamento", pessoa: "Imobiliária Lar Feliz", forma: "Boleto", centro: "Pessoal" });
+  const condo = { venc: dt(2026, m, 10), valor: 650, grupo: "Moradia", cat: "Condomínio", forma: "Boleto", centro: "Pessoal" };
   if (m === 3) Object.assign(condo, { pago: "2026-03-17", juros: 6.5, multa: 13 });
   desp(condo);
-  const luz = { venc: dt(2026, m, 20), valor: varia(285, 0.18), grupo: "Moradia", cat: "Energia", forma: "Boleto", centro: "Casa" };
+  const luz = { venc: dt(2026, m, 20), valor: varia(285, 0.18), grupo: "Moradia", cat: "Energia", forma: "Boleto", centro: "Pessoal" };
   if (m === 7) Object.assign(luz, { pago: "2026-07-27", juros: 2.1, multa: 5.6 });
   if (m === 11) luz.pago = false; // em atraso
   desp(luz);
-  desp({ venc: dt(2026, m, 15), valor: varia(92, 0.15), grupo: "Moradia", cat: "Água", forma: "Boleto", centro: "Casa" });
-  desp({ venc: dt(2026, m, 12), valor: 149.9, grupo: "Moradia", cat: "Internet e telefone", forma: "Cartão de crédito", centro: "Casa" });
+  desp({ venc: dt(2026, m, 15), valor: varia(92, 0.15), grupo: "Moradia", cat: "Água", forma: "Boleto", centro: "Pessoal" });
+  desp({ venc: dt(2026, m, 12), valor: 149.9, grupo: "Moradia", cat: "Internet e telefone", forma: "Cartão de crédito", centro: "Pessoal" });
 
   // Alimentação e transporte
-  for (const d of [6, 16, 26]) desp({ venc: dt(2026, m, d), valor: varia(470, 0.25), grupo: "Alimentação", cat: "Supermercado", forma: "Cartão de débito", centro: "Casa" });
-  desp({ venc: dt(2026, m, 14), valor: varia(520, 0.4), grupo: "Alimentação", cat: "Restaurantes e delivery", forma: "Cartão de crédito", centro: "Casa" });
-  desp({ venc: dt(2026, m, 9), valor: varia(430, 0.2), grupo: "Transporte", cat: "Combustível", forma: "Cartão de crédito", centro: "Casa" });
+  for (const d of [6, 16, 26]) desp({ venc: dt(2026, m, d), valor: varia(470, 0.25), grupo: "Alimentação", cat: "Supermercado", forma: "Cartão de débito", centro: "Pessoal" });
+  desp({ venc: dt(2026, m, 14), valor: varia(520, 0.4), grupo: "Alimentação", cat: "Restaurantes e delivery", forma: "Cartão de crédito", centro: "Pessoal" });
+  desp({ venc: dt(2026, m, 9), valor: varia(430, 0.2), grupo: "Transporte", cat: "Combustível", forma: "Cartão de crédito", centro: "Pessoal" });
 
   // Saúde, educação, família
-  desp({ venc: dt(2026, m, 8), valor: 890, grupo: "Saúde", cat: "Plano de saúde", forma: "Boleto", centro: "Casa" });
-  if (m !== 1 && m !== 7) desp({ venc: dt(2026, m, 10), valor: 1150, grupo: "Educação", cat: "Escola e cursos", pessoa: "Escola Pequeno Saber", forma: "Boleto", centro: "Casa" });
-  if (m % 3 === 0) desp({ venc: dt(2026, m, 21), valor: varia(180, 0.3), grupo: "Família", cat: "Animais de estimação", forma: "Pix", centro: "Casa" });
+  desp({ venc: dt(2026, m, 8), valor: 890, grupo: "Saúde", cat: "Plano de saúde", forma: "Boleto", centro: "Pessoal" });
+  if (m !== 1 && m !== 7) desp({ venc: dt(2026, m, 10), valor: 1150, grupo: "Educação", cat: "Escola e cursos", pessoa: "Escola Pequeno Saber", forma: "Boleto", centro: "Pessoal" });
+  if (m % 3 === 0) desp({ venc: dt(2026, m, 21), valor: varia(180, 0.3), grupo: "Família", cat: "Animais de estimação", forma: "Pix", centro: "Pessoal" });
 
   // Trabalho e impostos
-  desp({ venc: dt(2026, m, 5), valor: 1500, grupo: "Trabalho", cat: "Aluguel de sala", pessoa: "Centro Comercial Aurora", forma: "Boleto", centro: "Trabalho" });
-  desp({ venc: dt(2026, m, 3), valor: 119, grupo: "Trabalho", cat: "Softwares e assinaturas", forma: "Cartão de crédito", centro: "Trabalho" });
-  desp({ venc: dt(2026, m, 15), valor: 350, grupo: "Trabalho", cat: "Contabilidade", pessoa: "Contabilidade Exata", forma: "Pix", centro: "Trabalho" });
-  const carne = { venc: dt(2026, m, 30), valor: varia(1250, 0.15), grupo: "Impostos e taxas", cat: "Imposto de renda e carnê-leão", forma: "Boleto", centro: "Trabalho" };
+  desp({ venc: dt(2026, m, 5), valor: 1500, grupo: "Trabalho", cat: "Aluguel de sala", pessoa: "Centro Comercial Aurora", forma: "Boleto", centro: "Profissional" });
+  desp({ venc: dt(2026, m, 3), valor: 119, grupo: "Trabalho", cat: "Softwares e assinaturas", forma: "Cartão de crédito", centro: "Profissional" });
+  desp({ venc: dt(2026, m, 15), valor: 350, grupo: "Trabalho", cat: "Contabilidade", pessoa: "Contabilidade Exata", forma: "Pix", centro: "Profissional" });
+  const carne = { venc: dt(2026, m, 30), valor: varia(1250, 0.15), grupo: "Impostos e taxas", cat: "Imposto de renda e carnê-leão", forma: "Boleto", centro: "Profissional" };
   if (m === 5) Object.assign(carne, { pago: "2026-06-08", juros: 18.4, multa: 24.0 });
   desp(carne);
-  desp({ venc: dt(2026, m, 28), valor: 29.9, grupo: "Despesas financeiras", cat: "Tarifas bancárias", forma: "Transferência bancária", centro: "Casa" });
+  desp({ venc: dt(2026, m, 28), valor: 29.9, grupo: "Despesas financeiras", cat: "Tarifas bancárias", forma: "Transferência bancária", centro: "Pessoal" });
 
   // Lazer
-  desp({ venc: dt(2026, m, 19), valor: varia(380, 0.5), grupo: "Pessoal e lazer", cat: "Lazer e viagens", forma: "Cartão de crédito", centro: "Casa" });
-  desp({ venc: dt(2026, m, 4), valor: 55.9, grupo: "Pessoal e lazer", cat: "Assinaturas pessoais", forma: "Cartão de crédito", centro: "Casa" });
+  desp({ venc: dt(2026, m, 19), valor: varia(380, 0.5), grupo: "Pessoal e lazer", cat: "Lazer e viagens", forma: "Cartão de crédito", centro: "Pessoal" });
+  desp({ venc: dt(2026, m, 4), valor: 55.9, grupo: "Pessoal e lazer", cat: "Assinaturas pessoais", forma: "Cartão de crédito", centro: "Pessoal" });
 
   // Guardar dinheiro: transferência para os investimentos
   if (m < 12) lanc({ tipo: "transferencia", venc: dt(2026, m, 25), valor: 1000, conta: "Conta corrente", destino: "Investimentos", obs: "Reserva do mês" });
 }
 // Despesas do ano
-desp({ venc: "2026-01-20", valor: 2650, grupo: "Pessoal e lazer", cat: "Lazer e viagens", forma: "Cartão de crédito", centro: "Casa", obs: "Férias de janeiro" });
-desp({ venc: "2026-03-31", valor: 690, grupo: "Trabalho", cat: "Anuidade do conselho de classe", forma: "Boleto", centro: "Trabalho" });
+desp({ venc: "2026-01-20", valor: 2650, grupo: "Pessoal e lazer", cat: "Lazer e viagens", forma: "Cartão de crédito", centro: "Pessoal", obs: "Férias de janeiro" });
+desp({ venc: "2026-03-31", valor: 690, grupo: "Trabalho", cat: "Anuidade do conselho de classe", forma: "Boleto", centro: "Profissional" });
 {
   const gp = randomUUID();
-  for (let i = 1; i <= 3; i++) desp({ venc: dt(2026, i, 25), valor: 612.4, grupo: "Impostos e taxas", cat: "IPVA", forma: "Boleto", centro: "Casa", pn: i, pt: 3, gp });
+  for (let i = 1; i <= 3; i++) desp({ venc: dt(2026, i, 25), valor: 612.4, grupo: "Impostos e taxas", cat: "IPVA", forma: "Boleto", centro: "Pessoal", pn: i, pt: 3, gp });
 }
 {
   const gp = randomUUID();
-  for (let i = 1; i <= 10; i++) desp({ venc: dt(2026, i + 1, 15), valor: 186.5, grupo: "Impostos e taxas", cat: "IPTU", forma: "Boleto", centro: "Casa", pn: i, pt: 10, gp });
+  for (let i = 1; i <= 10; i++) desp({ venc: dt(2026, i + 1, 15), valor: 186.5, grupo: "Impostos e taxas", cat: "IPTU", forma: "Boleto", centro: "Pessoal", pn: i, pt: 10, gp });
 }
 {
   const gp = randomUUID();
   for (let i = 1; i <= 10; i++) {
     const m = 8 + i - 1;
-    desp({ venc: dt(2026 + Math.floor((m - 1) / 12), ((m - 1) % 12) + 1, 12), dl: "2026-08-02", valor: 489, grupo: "Trabalho", cat: "Material de escritório", forma: "Cartão de crédito", centro: "Trabalho", obs: "Notebook novo", pn: i, pt: 10, gp });
+    desp({ venc: dt(2026 + Math.floor((m - 1) / 12), ((m - 1) % 12) + 1, 12), dl: "2026-08-02", valor: 489, grupo: "Trabalho", cat: "Material de escritório", forma: "Cartão de crédito", centro: "Profissional", obs: "Notebook novo", pn: i, pt: 10, gp });
   }
 }
-rec({ venc: "2026-12-20", valor: 2400, grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[0], forma: "Transferência bancária", centro: "Trabalho", obs: "Pacote de fim de ano" });
+rec({ venc: "2026-12-20", valor: 2400, grupo: "Trabalho", cat: "Honorários e serviços", pessoa: CLIENTES[0], forma: "Transferência bancária", centro: "Profissional", obs: "Pacote de fim de ano" });
 
 const CONTAS = [
   { nome: "Conta corrente", tipo: "banco", saldo: 6800, inst: "Banco Horizonte" },

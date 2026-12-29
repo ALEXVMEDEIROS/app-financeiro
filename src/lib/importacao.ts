@@ -174,6 +174,9 @@ function lerTipo(texto: string): TipoImportado | null {
 }
 
 /** Busca por nome; devolve o item, "ambiguo" se houver mais de um, ou null. */
+/** Planilhas antigas ainda trazem os nomes usados até 29/12/2026. */
+const NOME_NOVO_DO_CENTRO: Record<string, string> = { casa: "pessoal", trabalho: "profissional" };
+
 function acharUm<T>(itens: T[], combina: (item: T) => boolean): T | "ambiguo" | null {
   const achados = itens.filter(combina);
   if (achados.length === 1) return achados[0];
@@ -339,7 +342,10 @@ export function conferirImportacao(texto: string, cadastro: Cadastro, hoje: stri
     // Opcionais
     let centro_custo_id: string | null = null;
     if (v("centro_custo")) {
-      const achado = acharUm(cadastro.centros, (c) => chave(c.nome) === chave(v("centro_custo")));
+      const nomeCentro = chave(v("centro_custo"));
+      const achado =
+        acharUm(cadastro.centros, (c) => chave(c.nome) === nomeCentro) ??
+        acharUm(cadastro.centros, (c) => chave(c.nome) === NOME_NOVO_DO_CENTRO[nomeCentro]);
       if (achado === null || achado === "ambiguo" || !achado.ativo) msgs.push(`Centro de custo "${v("centro_custo")}" não existe ou está desativado.`);
       else centro_custo_id = achado.id;
     }
@@ -442,21 +448,21 @@ export function modeloCsv(): string {
     {
       tipo: "despesa", vencimento: "05/03/2026", pagamento: "05/03/2026", valor: "1.850,00", juros: "", multa: "",
       desconto: "", categoria: "Aluguel ou financiamento", conta: "Conta corrente", conta_destino: "",
-      pessoa: "Imobiliária Exemplo", centro_custo: "Casa", forma_pagamento: "Boleto", observacao: "Aluguel de março",
+      pessoa: "Imobiliária Exemplo", centro_custo: "Pessoal", forma_pagamento: "Boleto", observacao: "Aluguel de março",
     },
     {
       tipo: "despesa", vencimento: "10/03/2026", pagamento: "14/03/2026", valor: "289,90", juros: "1,20", multa: "5,80",
-      desconto: "", categoria: "Energia", conta: "Conta corrente", conta_destino: "", pessoa: "", centro_custo: "Casa",
+      desconto: "", categoria: "Energia", conta: "Conta corrente", conta_destino: "", pessoa: "", centro_custo: "Pessoal",
       forma_pagamento: "Pix", observacao: "Paga com atraso",
     },
     {
       tipo: "receita", vencimento: "15/03/2026", pagamento: "15/03/2026", valor: "4.500,00", juros: "", multa: "",
       desconto: "", categoria: "Honorários e serviços", conta: "Conta corrente", conta_destino: "",
-      pessoa: "Cliente Exemplo", centro_custo: "Trabalho", forma_pagamento: "Transferência bancária", observacao: "",
+      pessoa: "Cliente Exemplo", centro_custo: "Profissional", forma_pagamento: "Transferência bancária", observacao: "",
     },
     {
       tipo: "despesa", vencimento: "20/04/2026", pagamento: "", valor: "149,90", juros: "", multa: "", desconto: "",
-      categoria: "Internet e telefone", conta: "Conta corrente", conta_destino: "", pessoa: "", centro_custo: "Casa",
+      categoria: "Internet e telefone", conta: "Conta corrente", conta_destino: "", pessoa: "", centro_custo: "Pessoal",
       forma_pagamento: "Boleto", observacao: "Em aberto: sem data de pagamento",
     },
     {

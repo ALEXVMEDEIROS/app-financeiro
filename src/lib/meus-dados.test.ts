@@ -16,7 +16,7 @@ const dados: Record<NomeTabela, Linha[]> = {
     { id: "k1", nome: "Energia", grupo_id: "g1", ativa: true },
     { id: "k2", nome: "Salário", grupo_id: "g2", ativa: true },
   ],
-  centros_de_custo: [{ id: "cc1", nome: "Casa", ativo: true }],
+  centros_de_custo: [{ id: "cc1", nome: "Pessoal", ativo: true }],
   formas_de_pagamento: [{ id: "f1", nome: "Pix", ativa: true }],
   pessoas: [{ id: "p1", nome: "Empresa; Ltda", tipo: "cliente", ativa: true }],
   empresas: [],
@@ -71,7 +71,7 @@ describe("lancamentosLegiveis", () => {
   it("em ordem de vencimento, com nomes, e volta pela importação sem erros", () => {
     const csv = lancamentosLegiveis(dados);
     const linhas = csv.replace(/^﻿/, "").trimEnd().split("\r\n");
-    expect(linhas[1]).toBe('despesa;01/03/2026;;289,90;1,20;;;Moradia · Energia;Banco B · Conta corrente;;;Casa;;"linha ""com"" aspas"');
+    expect(linhas[1]).toBe('despesa;01/03/2026;;289,90;1,20;;;Moradia · Energia;Banco B · Conta corrente;;;Pessoal;;"linha ""com"" aspas"');
     expect(linhas[3]).toBe("transferencia;10/03/2026;10/03/2026;1000,00;;;;;Banco A · Conta corrente;Banco B · Conta corrente;;;;");
 
     const cadastro: Cadastro = {
@@ -83,7 +83,7 @@ describe("lancamentosLegiveis", () => {
         { id: "c1", nome: "Conta corrente", instituicao: "Banco A", ativa: true },
         { id: "c2", nome: "Conta corrente", instituicao: "Banco B", ativa: true },
       ],
-      centros: [{ id: "cc1", nome: "Casa", ativo: true }],
+      centros: [{ id: "cc1", nome: "Pessoal", ativo: true }],
       formas: [{ id: "f1", nome: "Pix", ativa: true }],
       pessoas: [{ id: "p1", nome: "Empresa; Ltda" }],
     };
