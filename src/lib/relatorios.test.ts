@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarPercentual, resumir } from "./relatorios";
+import { formatarPercentual, montarPorCentro, resumir } from "./relatorios";
 
 const linhas = [
   { natureza: "receita", mes: 11, valor: "4500.00" },
@@ -103,5 +103,50 @@ describe("média", () => {
   it("divide e arredonda", () => {
     expect(media(1000, 3)).toBe(333.33);
     expect(media(1000, 0)).toBe(0);
+  });
+});
+
+describe("montarPorCentro", () => {
+  const cadastro = [
+    { id: "pro", nome: "Profissional", ativo: true },
+    { id: "pes", nome: "Pessoal", ativo: true },
+    { id: "velho", nome: "Antigo", ativo: false },
+  ];
+  const linhas = [
+    { centro_id: "pro", natureza: "receita", mes: 3, valor: "1000.10" },
+    { centro_id: "pro", natureza: "despesa", mes: 3, valor: 250 },
+    { centro_id: "pes", natureza: "despesa", mes: 4, valor: 300.2 },
+    { centro_id: null, natureza: "despesa", mes: 3, valor: 50 },
+  ];
+  const ano = [
+    { natureza: "receita", mes: 3, valor: 1500.1 },
+    { natureza: "despesa", mes: 3, valor: 300 },
+    { natureza: "despesa", mes: 4, valor: 300.2 },
+  ];
+
+  it("separa cada centro, com o que ficou sem centro no fim, e fecha com o resultado do ano", () => {
+    const r = montarPorCentro(linhas, ano, cadastro);
+    expect(r.centros.map((c) => [c.nome, c.resumo.resultado])).toEqual([
+      ["Pessoal", -300.2], ["Profissional", 750.1], ["Sem centro de custo", -50],
+    ]);
+    expect(r.empresas?.receitas).toBe(500);
+    expect(r.total.resultado).toBe(899.9);
+    const soma = r.centros.reduce((s, c) => s + c.resumo.resultado, 0) + (r.empresas?.resultado ?? 0);
+    expect(soma).toBeCloseTo(r.total.resultado, 2);
+    expect(r.sobrasTotal[2]).toBe(1200.1);
+    expect(r.sobrasEmpresas[2]).toBe(500);
+  });
+
+  it("de um mês só, e sem a linha das empresas quando não há", () => {
+    const r = montarPorCentro(linhas, ano, cadastro, 4);
+    expect(r.centros.find((c) => c.id === "pes")?.resumo.despesas).toBe(300.2);
+    expect(r.centros.find((c) => c.id === "pro")?.resumo.resultado).toBe(0);
+    expect(r.empresas).toBeNull();
+  });
+
+  it("centro desativado só aparece se tiver lançamento no ano", () => {
+    expect(montarPorCentro([], [], cadastro).centros.map((c) => c.nome)).toEqual(["Pessoal", "Profissional"]);
+    const r = montarPorCentro([{ centro_id: "velho", natureza: "receita", mes: 1, valor: 1 }], [], cadastro);
+    expect(r.centros[0].nome).toBe("Antigo");
   });
 });

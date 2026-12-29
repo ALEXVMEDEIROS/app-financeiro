@@ -9,6 +9,11 @@ export const RELATORIOS = [
     texto: "Receitas e despesas de cada mês por grupo e categoria, realizado ou previsto, e a lucratividade.",
   },
   {
+    href: "/relatorios/centros",
+    rotulo: "Por centro de custo",
+    texto: "Quanto entrou, saiu e sobrou no Pessoal e no Profissional, no mês ou no ano.",
+  },
+  {
     href: "/relatorios/fluxo",
     rotulo: "Fluxo de caixa",
     texto: "O saldo dia a dia no mês, com o que já aconteceu e o que está previsto, de todas as contas ou de uma.",

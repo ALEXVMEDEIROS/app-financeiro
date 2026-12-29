@@ -516,7 +516,8 @@ export function FormLancamento({
                 grupos={[{ grupo: "", opcoes: centros.map((c) => ({ valor: c.id, rotulo: c.rotulo })) }]}
                 ajuda={
                   <Ajuda titulo="Centro de custo">
-                    Separa o que é da sua vida pessoal e o que é da sua atividade profissional.
+                    Separa o que é da sua vida pessoal e o que é da sua atividade profissional. Em
+                    Relatórios, veja quanto sobrou em cada um.
                   </Ajuda>
                 }
               />

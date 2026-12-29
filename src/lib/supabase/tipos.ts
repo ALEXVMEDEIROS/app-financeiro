@@ -1562,6 +1562,15 @@ export type Database = {
           valor: number
         }[]
       }
+      resultado_por_centro: {
+        Args: { p_ano: number; p_empresa?: string; p_visao?: string }
+        Returns: {
+          centro_id: string
+          mes: number
+          natureza: string
+          valor: number
+        }[]
+      }
       saldo_divida_na_data: {
         Args: { p_data: string; p_divida: string }
         Returns: number
