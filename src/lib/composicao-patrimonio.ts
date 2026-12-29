@@ -1,5 +1,7 @@
 import { ehEmDolar, formatarDolar } from "@/lib/dolar";
-import { calcularPosicao, type Operacao } from "@/lib/investimentos";
+import type { GrupoDeInvestimento } from "@/lib/distribuicao";
+import { TIPO_PREVIDENCIA } from "@/lib/renda-fixa";
+import { calcularPosicao, ehCripto, type Operacao } from "@/lib/investimentos";
 import { formatarPercentual, valorDaParte } from "@/lib/empresas";
 import { carregarImoveis } from "@/lib/imoveis-venda-servidor";
 import { contaNaData, valorNaData } from "@/lib/patrimonio";
@@ -11,7 +13,7 @@ import type { createClient } from "@/lib/supabase/server";
 // dono em 09/12/2026). Segue as mesmas regras dos totais: conta exclusiva de um
 // investimento fica fora de Contas (o dinheiro entra pelo investimento).
 
-export type ItemComposicao = { nome: string; valor: number; nota?: string };
+export type ItemComposicao = { nome: string; valor: number; nota?: string; /** Só nos investimentos: o tipo, para a distribuição. */ grupo?: GrupoDeInvestimento };
 
 export type Composicao = {
   bens: ItemComposicao[];
@@ -47,7 +49,7 @@ export async function carregarComposicao(
       supabase.from("contas_financeiras").select("id, exclusiva_investimento, fora_do_saldo, data_saldo_inicial, empresa_id"),
       supabase.rpc("saldos_contas", { p_data_atual: hoje, p_data_prevista: hoje }),
       // Só os investimentos da pessoa: os da empresa ficam fora (R24).
-      supabase.from("ativos").select("id, codigo, nome").is("empresa_id", null),
+      supabase.from("ativos").select("id, codigo, nome, tipo").is("empresa_id", null),
       supabase.from("operacoes_ativos").select("ativo_id, tipo, data, quantidade, preco, custos, valor, criado_em"),
       supabase.from("cotacoes_ativos").select("ativo_id, data, preco"),
       supabase.from("empresas").select("id, nome, capital_social, participacao, data_saida"),
@@ -108,17 +110,17 @@ export async function carregarComposicao(
         (operacoesR.data ?? []).filter((o) => o.ativo_id === a.id) as Operacao[],
         (cotacoesR.data ?? []).filter((c) => c.ativo_id === a.id),
       );
-      return { nome: a.codigo, valor: p.quantidade > 0 ? (p.valorAtual ?? 0) : 0 };
+      return { nome: a.codigo, valor: p.quantidade > 0 ? (p.valorAtual ?? 0) : 0, grupo: (ehCripto(a) ? "cripto" : "renda_variavel") as GrupoDeInvestimento };
     })
     .filter((a) => a.valor !== 0);
   const titulos = rendaFixa.titulos
-    .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: ehEmDolar(t) ? formatarDolar(t.situacao.get(hoje)?.dolar?.valor ?? 0) : t.tipo === "fundo" ? "fundo" : "renda fixa" }))
+    .map((t) => ({ nome: t.nome, valor: t.situacao.get(hoje)?.valor ?? 0, nota: ehEmDolar(t) ? formatarDolar(t.situacao.get(hoje)?.dolar?.valor ?? 0) : t.tipo === "fundo" ? "fundo" : "renda fixa", grupo: (ehEmDolar(t) ? "dolar" : t.tipo === TIPO_PREVIDENCIA ? "previdencia" : "renda_fixa") as GrupoDeInvestimento }))
     .filter((t) => t.valor !== 0);
 
   // Investimento em imóveis da pessoa, pelo que foi investido no que ainda não foi vendido.
   const obras = imoveis
     .filter((i) => !i.empresa_id && i.apuracao.emAberto > 0)
-    .map((i) => ({ nome: i.nome, valor: i.apuracao.emAberto, nota: "investimento em imóvel, pelo valor investido" }));
+    .map((i) => ({ nome: i.nome, valor: i.apuracao.emAberto, nota: "investimento em imóvel, pelo valor investido", grupo: "imoveis" as const }));
 
   return {
     bens: bens.sort(maiorPrimeiro),
