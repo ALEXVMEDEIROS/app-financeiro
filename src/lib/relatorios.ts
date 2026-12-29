@@ -177,3 +177,70 @@ export function mesesParaMedia(ano: number, hoje: string): number {
 }
 
 export const media = (total: number, meses: number) => (meses > 0 ? Math.round((total / meses) * 100) / 100 : 0);
+
+// ---------------------------------------------------------------------------
+// Resultado por centro de custo (R26): Pessoal, Profissional e o que ficou sem centro.
+// ---------------------------------------------------------------------------
+
+export type LinhaCentro = LinhaResultado & { centro_id: string | null };
+
+export type ResultadoDoCentro = {
+  /** null = lançamentos sem centro de custo. */
+  id: string | null;
+  nome: string;
+  /** Do mês escolhido ou, sem mês, do ano. */
+  resumo: Resumo;
+  /** Sobra de cada mês, janeiro (0) a dezembro (11). */
+  sobras: number[];
+};
+
+export type PorCentro = {
+  centros: ResultadoDoCentro[];
+  /** Pró-labore, lucros e aportes (R24): transferências, que não têm centro. null quando não há. */
+  empresas: Resumo | null;
+  sobrasEmpresas: number[];
+  /** Igual ao do Resultado do ano. */
+  total: Resumo;
+  sobrasTotal: number[];
+};
+
+const diferenca = (a: number, b: number) => (centavos(a) - centavos(b)) / 100;
+
+/**
+ * Junta as linhas de resultado_por_centro com as de resultado_mensal (o total do ano).
+ * O que o total tem a mais são os movimentos entre a pessoa e as empresas.
+ */
+export function montarPorCentro(
+  linhas: LinhaCentro[],
+  linhasDoAno: LinhaResultado[],
+  cadastro: { id: string; nome: string; ativo: boolean }[],
+  mes?: number,
+): PorCentro {
+  const usados = new Set(linhas.map((l) => l.centro_id));
+  const lista: { id: string | null; nome: string }[] = cadastro
+    .filter((c) => c.ativo || usados.has(c.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    .map(({ id, nome }) => ({ id, nome }));
+  if (usados.has(null)) lista.push({ id: null, nome: "Sem centro de custo" });
+  const sobrasDe = (l: LinhaResultado[]) => doze().map((_, i) => resumir(l, i + 1).resultado);
+
+  const total = resumir(linhasDoAno, mes);
+  const sobrasTotal = sobrasDe(linhasDoAno);
+  const comCentro = resumir(linhas, mes);
+  const sobrasComCentro = sobrasDe(linhas);
+  const receitas = diferenca(total.receitas, comCentro.receitas);
+  const despesas = diferenca(total.despesas, comCentro.despesas);
+  return {
+    centros: lista.map((c) => {
+      const dele = linhas.filter((l) => l.centro_id === c.id);
+      return { ...c, resumo: resumir(dele, mes), sobras: sobrasDe(dele) };
+    }),
+    empresas:
+      receitas !== 0 || despesas !== 0
+        ? resumir([{ natureza: "receita", mes: 1, valor: receitas }, { natureza: "despesa", mes: 1, valor: despesas }])
+        : null,
+    sobrasEmpresas: sobrasTotal.map((v, i) => diferenca(v, sobrasComCentro[i])),
+    total,
+    sobrasTotal,
+  };
+}
