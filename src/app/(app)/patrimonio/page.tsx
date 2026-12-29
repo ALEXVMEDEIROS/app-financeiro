@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { InvestimentosDasEmpresas } from "@/components/investimentos-da-empresa";
 import { Ajuda } from "@/components/ui/ajuda";
+import { DistribuicaoPatrimonio } from "@/components/distribuicao-patrimonio";
 import { BalaoComposicao } from "@/components/balao-composicao";
 import { Valor } from "@/components/ui/valor";
 import { carregarComposicao } from "@/lib/composicao-patrimonio";
@@ -257,6 +258,8 @@ async function Conteudo() {
           </div>
         </dl>
       </section>
+
+      <DistribuicaoPatrimonio totais={agora} itens={itens} />
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Evolução">
         <h2 className="font-display text-lg font-bold">Evolução nos últimos {MESES_GRAFICO} meses</h2>

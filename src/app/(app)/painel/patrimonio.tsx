@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Ajuda } from "@/components/ui/ajuda";
 import { BalaoComposicao } from "@/components/balao-composicao";
+import { DistribuicaoPatrimonio } from "@/components/distribuicao-patrimonio";
 import { Valor } from "@/components/ui/valor";
 import { carregarComposicao } from "@/lib/composicao-patrimonio";
 import { formatarMoeda } from "@/lib/dinheiro";
@@ -61,6 +62,7 @@ export async function CartaoPatrimonio({ hoje }: { hoje: string }) {
           {mudou > 0 ? "Subiu" : "Caiu"} {formatarMoeda(Math.abs(mudou))} desde o fim do mês passado.
         </p>
       )}
+      {!semCadastro && <DistribuicaoPatrimonio totais={atual} itens={itens} compacta />}
       {semCadastro ? (
         <p className="text-sm text-muted">
           Por enquanto, só as contas.{" "}
